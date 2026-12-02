@@ -12,7 +12,7 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "kahanhai"
-database_id = "c6a98da2-7f42-4dcb-abd7-eecd29cdeaaa"   # scripts/provision.mjs puts the real id here on deploy
+database_id = "00000000-0000-0000-0000-000000000000"   # scripts/provision.mjs puts the real id here on deploy
 migrations_dir = "migrations"
 
 # One room per home for live chat, presence and location. Free plan supports SQLite-backed Durable Objects.
@@ -38,3 +38,4 @@ BILLING_MODE = "test"
 PRICE_MONTH = "99"
 PRICE_YEAR = "799"
 PRICE_HOME_MONTH = "49"
+PUSH_SUBJECT = "mailto:notify@kahanhai.app"
