@@ -87,10 +87,10 @@ Plans as built: **Free** is 4 people, 5 rooms (ready-made ones), 25 things, 15 m
 
 The web app already installs like an app. If you also want store-style apps, there are two workflows. Both build in GitHub's cloud, nothing on your computer.
 
-First add a repository **variable** (Settings > Secrets and variables > Actions > **Variables**): `KAHAN_API_URL` = your Cloudflare address.
+When you run either workflow, GitHub asks for your Cloudflare address (the one from step 4). Type it in. To skip typing it each time, save it once as a repository **variable** named `KAHAN_API_URL`.
 
-- **Android app:** Actions > **Android app** > Run workflow. The `.apk` is at the bottom of the run page. Install it on a phone to try it. Publishing on Google Play needs a signed release build, which you set up with your Play account.
-- **iPhone app:** Actions > **iPhone app** > Run workflow. GitHub lends a Mac for the build. It always produces `kahan-hai-unsigned.ipa` (you can sideload it with Sideloadly or AltStore). To get a signed build uploaded to TestFlight you need a paid Apple Developer account and these secrets: `IOS_CERT_P12_BASE64`, `IOS_CERT_PASSWORD`, `IOS_PROVISION_PROFILE_BASE64`, `IOS_TEAM_ID`, `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`, `APPSTORE_KEY_P8_BASE64`.
+- **Android app:** Actions > **Android app** > Run workflow, type your address. The `.apk` is at the bottom of the run page. Install it on a phone to try it. Publishing on Google Play needs a signed release build, which you set up with your Play account.
+- **iPhone app:** Actions > **iPhone app** > Run workflow, type your address. GitHub lends a Mac for the build. It always produces `kahan-hai-unsigned.ipa` (you can sideload it with Sideloadly or AltStore). To get a signed build uploaded to TestFlight you need a paid Apple Developer account and these secrets: `IOS_CERT_P12_BASE64`, `IOS_CERT_PASSWORD`, `IOS_PROVISION_PROFILE_BASE64`, `IOS_TEAM_ID`, `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`, `APPSTORE_KEY_P8_BASE64`.
 
 ## Running it on your own computer
 
@@ -127,7 +127,7 @@ How it works, briefly:
 
 - **Sign-in starts in test mode** (see above). Switch it before real use.
 - **Real SMS and Razorpay are written and covered by automated tests with fake providers, but not tried against the live services.** Do one real sign-in and one small real payment yourself before launch.
-- **The Android and iOS builds are untested.** They could not be built in the environment this was made in. The workflows are standard Capacitor, but expect to fix small things on first run.
+- **The Android and iOS apps are not built yet; you build them with one click each (see above).** I could not build them in the environment this was made in: it blocks the Android SDK downloads, and iPhone apps can only be built on a Mac. What I did check: the Android project generates cleanly from this code (icons, location, camera, microphone and notification permissions), and the app, running from a phone-app address, signs up, makes a home and chats live against the server. The final Gradle and Xcode build steps have not run, so expect to fix small things on the first run.
 - **Closed-app reminders work for the installed web app** (Android Chrome, iPhone Home Screen app). The store-style Android and iOS shells do not yet have native push, so for them reminders arrive while the app is open. Adding Firebase and Apple push is the next piece of work.
 - **Location is foreground only.** It shows where people are while their app is open, on a simple radar-style view (no map tiles, so nothing is sent to a map company). Background location is not built.
 - **Voice search** uses the browser's speech feature, which on some browsers sends audio to the browser maker. It is off until a person turns it on.
