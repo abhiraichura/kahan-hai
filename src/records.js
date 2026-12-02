@@ -1,0 +1,174 @@
+// Sealed records. The server keeps the sealed content (ct), who may read it, and a few plain hints
+// (kind, due time, who to nudge). It never sees names, places, notes or photos.
+import { HttpError, bad, json, readJson, newId, now } from './util.js';
+import { getMember, getHome, isManager } from './homes.js';
+import { effectivePlan, PLANS, LIMIT_KEYS, usage } from './plans.js';
+import { notifyHub } from './hubclient.js';
+
+const KINDS = new Set(['room', 'thing', 'memory', 'reminder', 'rsvp', 'place']);
+const OPEN_EDIT = new Set(['thing']);          // anyone who can see a thing may move it
+const REPEATS = new Set(['once', 'daily', 'weekdays', 'weekly', 'yearly']);
+const ID = /^[\w-]{6,48}$/;
+export const readable = (user) => ({ sql: "(aud = 'home' OR owner_id = ? OR instr(',' || aud || ',', ?) > 0)", args: [user, ',' + user + ','] });
+const canRead = (r, uid) => r.aud === 'home' || r.owner_id === uid || (',' + r.aud + ',').includes(',' + uid + ',');
+
+export async function nextSeq(env, homeId) {
+  return (await env.DB.prepare('INSERT INTO seq(home_id, n) VALUES (?, 1) ON CONFLICT(home_id) DO UPDATE SET n = n + 1 RETURNING n').bind(homeId).first()).n;
+}
+async function checkAud(env, homeId, aud, uid) {
+  aud = String(aud || 'home');
+  if (aud === 'home' || aud === 'me') return aud;
+  const ids = [...new Set(aud.split(',').filter(Boolean))];
+  if (!ids.length || ids.length > 12) throw bad('Pick who can see this');
+  const act = new Set((await env.DB.prepare("SELECT user_id FROM members WHERE home_id = ? AND status = 'active'").bind(homeId).all()).results.map((r) => r.user_id));
+  for (const i of ids) if (!act.has(i)) throw bad('Someone you picked is not in this home');
+  return ids.join(',');
+}
+const cleanMeta = (m = {}) => {
+  const o = {};
+  if (REPEATS.has(m.repeat)) o.repeat = m.repeat;
+  if (Number.isFinite(m.tz)) o.tz = Math.max(-840, Math.min(840, Math.round(m.tz)));
+  if (m.ask) o.ask = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem') o.pk = 'mem';
+  return o;
+};
+
+export async function putRecord(c) {
+  const { env, user } = c, hid = c.params.h, id = c.params.id;
+  if (!ID.test(id)) throw bad('Bad id');
+  const me = await getMember(env, hid, user.id), home = await getHome(env, hid), b = await readJson(c.req, 140000);
+  if (!KINDS.has(b.kind)) throw bad('Unknown kind');
+  if (typeof b.ct !== 'string' || !b.ct || b.ct.length > 90000) throw bad('Content is missing');
+  const ver = Number.isInteger(b.ver) && b.ver >= 1 && b.ver <= home.ver ? b.ver : home.ver;
+  const aud = await checkAud(env, hid, b.aud, user.id);
+  let wraps = null;
+  if (aud !== 'home' && aud !== 'me') { wraps = b.wraps && typeof b.wraps === 'object' ? JSON.stringify(b.wraps) : null; if (!wraps || wraps.length > 8000) throw bad('Keys for the people you picked are missing'); }
+  const meta = cleanMeta(b.meta);
+  let to = null, due = null;
+  if (b.to_user) { to = String(b.to_user); const tm = await env.DB.prepare("SELECT 1 x FROM members WHERE home_id = ? AND user_id = ? AND status = 'active'").bind(hid, to).first(); if (!tm) throw bad('That person is not in this home'); }
+  if (b.due != null) { due = Math.floor(Number(b.due)); if (!Number.isFinite(due) || due < 0 || due > now() + 400 * 86400e3 * 3) throw bad('That time does not look right'); if (!to) throw bad('Who is this for?'); }
+  const old = await env.DB.prepare('SELECT * FROM records WHERE home_id = ? AND id = ?').bind(hid, id).first();
+  if (old && !old.deleted) {
+    if (old.kind !== b.kind) throw bad('Kind cannot change');
+    if (!(isManager(me.role) || old.owner_id === user.id || (OPEN_EDIT.has(old.kind) && canRead(old, user.id)))) throw new HttpError(403, 'You cannot change this');
+    if (old.owner_id !== user.id && old.aud !== aud && !isManager(me.role)) throw new HttpError(403, 'Only the person who added this can change who sees it');
+  } else {
+    if (b.kind === 'room' && !isManager(me.role)) throw new HttpError(403, 'Only an owner or an adult can add rooms');
+    const plan = effectivePlan(home), lim = PLANS[plan], key = LIMIT_KEYS[b.kind];
+    if (key) { const u = await usage(env, hid); if (u[key] >= lim[key]) throw new HttpError(402, `Your ${plan === 'free' ? 'Free' : 'Plus'} plan has room for ${lim[key]} ${key}.`, { plan: { need: 'plus', what: key } }); }
+    if (b.kind === 'room' && meta.custom && !lim.customRooms) throw new HttpError(402, 'Your own rooms are part of Plus.', { plan: { need: 'plus', what: 'custom rooms' } });
+  }
+  const t = now(), rev = await nextSeq(env, hid), owner = old && !old.deleted ? old.owner_id : user.id;
+  await env.DB.prepare(`INSERT INTO records(home_id, id, kind, owner_id, aud, ct, wraps, ver, meta, due, to_user, rev, created_at, updated_at, deleted)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+    ON CONFLICT(home_id, id) DO UPDATE SET owner_id = excluded.owner_id, aud = excluded.aud, ct = excluded.ct, wraps = excluded.wraps, ver = excluded.ver, meta = excluded.meta, due = excluded.due, to_user = excluded.to_user,
+      fired_at = NULL, nag_at = NULL, nag_left = 0, acked_at = NULL, rev = excluded.rev, updated_at = excluded.updated_at, deleted = 0`)
+    .bind(hid, id, b.kind, owner, aud, b.ct, wraps, ver, JSON.stringify(meta), due, to, rev, old ? old.created_at : t, t).run();
+  await notifyHub(env, hid, { t: 'rev', rev, kind: b.kind, by: user.id }, c.ctx);
+  return json({ rev });
+}
+
+export async function deleteRecord(c) {
+  const { env, user } = c, hid = c.params.h, me = await getMember(env, hid, user.id);
+  const old = await env.DB.prepare('SELECT * FROM records WHERE home_id = ? AND id = ?').bind(hid, c.params.id).first();
+  if (!old || old.deleted) return json({ ok: true });
+  if (!(isManager(me.role) || old.owner_id === user.id)) throw new HttpError(403, 'Only the person who added this, or an adult, can delete it');
+  const rev = await nextSeq(env, hid);
+  await env.DB.prepare("UPDATE records SET deleted = 1, ct = '', wraps = NULL, due = NULL, nag_left = 0, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?").bind(rev, now(), hid, c.params.id).run();
+  await notifyHub(env, hid, { t: 'rev', rev, kind: old.kind, by: user.id }, c.ctx);
+  return json({ rev });
+}
+
+export async function listRecords(c) {
+  const { env, user, url } = c, hid = c.params.h; await getMember(env, hid, user.id);
+  const since = parseInt(url.searchParams.get('since') || '0', 10) || 0, r = readable(user.id);
+  const rows = (await env.DB.prepare(`SELECT id, kind, owner_id, aud, ct, wraps, ver, meta, due, to_user, fired_at, acked_at, rev, created_at, updated_at, deleted
+    FROM records WHERE home_id = ? AND rev > ? AND ${r.sql} ORDER BY rev LIMIT 300`).bind(hid, since, ...r.args).all()).results;
+  const top = (await env.DB.prepare('SELECT n FROM seq WHERE home_id = ?').bind(hid).first())?.n || 0;
+  const items = rows.map((x) => ({ ...x, wraps: x.wraps ? JSON.parse(x.wraps) : null, meta: x.meta ? JSON.parse(x.meta) : {} }));
+  const last = items.length ? items[items.length - 1].rev : since;
+  return json({ items, rev: items.length === 300 ? last : Math.max(last, top), more: items.length === 300 });
+}
+
+async function readableRecord(env, hid, id, uid) {
+  const r = await env.DB.prepare('SELECT * FROM records WHERE home_id = ? AND id = ? AND deleted = 0').bind(hid, id).first();
+  if (!r) throw new HttpError(404, 'Not found'); return r;
+}
+export async function ack(c) {
+  const { env, user } = c, hid = c.params.h; await getMember(env, hid, user.id);
+  const r = await readableRecord(env, hid, c.params.id);
+  if (r.to_user !== user.id) throw new HttpError(403, 'This reminder is for someone else');
+  const t = now(), rev = await nextSeq(env, hid);
+  await env.DB.batch([env.DB.prepare('UPDATE records SET acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t, rev, t, hid, r.id), env.DB.prepare('INSERT OR IGNORE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t)]);
+  await notifyHub(env, hid, { t: 'ack', id: r.id, u: user.id, at: t }, c.ctx);
+  return json({ ok: true, at: t });
+}
+export async function snooze(c) {
+  const { env, user } = c, hid = c.params.h, b = await readJson(c.req); await getMember(env, hid, user.id);
+  const r = await readableRecord(env, hid, c.params.id);
+  if (r.to_user !== user.id) throw new HttpError(403, 'This reminder is for someone else');
+  const min = Math.max(1, Math.min(180, parseInt(b.minutes, 10) || 10));
+  const rev = await nextSeq(env, hid);
+  await env.DB.prepare('UPDATE records SET nag_at = ?, nag_left = 1, acked_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(now() + min * 60e3, rev, now(), hid, r.id).run();
+  return json({ ok: true });
+}
+export async function listAcks(c) {
+  const { env, user, url } = c, hid = c.params.h; await getMember(env, hid, user.id);
+  const r = readable(user.id), since = parseInt(url.searchParams.get('since') || '0', 10) || now() - 7 * 86400e3;
+  const rows = (await env.DB.prepare(`SELECT a.rec_id, a.user_id, a.at FROM acks a JOIN records r ON r.home_id = a.home_id AND r.id = a.rec_id WHERE a.home_id = ? AND a.at > ? AND ${r.sql.replaceAll('aud', 'r.aud').replaceAll('owner_id', 'r.owner_id')} ORDER BY a.at DESC LIMIT 300`).bind(hid, since, ...r.args).all()).results;
+  return json({ acks: rows });
+}
+
+// ---------- photos and voice notes (sealed on the phone, stored as opaque bytes)
+export async function putBlob(c) {
+  const { env, user, req } = c, hid = c.params.h, id = c.params.id; if (!ID.test(id)) throw bad('Bad id');
+  const me = await getMember(env, hid, user.id), home = await getHome(env, hid);
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength < 16 || buf.byteLength > 1600000) throw new HttpError(413, 'That file is too large');
+  const aud = await checkAud(env, hid, req.headers.get('x-aud') || 'home', user.id);
+  const old = await env.DB.prepare('SELECT owner_id FROM blobs WHERE id = ? AND home_id = ?').bind(id, hid).first();
+  if (old && old.owner_id !== user.id && !isManager(me.role)) throw new HttpError(403, 'Not yours');
+  if (!old) {
+    const cap = effectivePlan(home) === 'plus' ? 5000 : 80, n = (await env.DB.prepare('SELECT COUNT(*) n FROM blobs WHERE home_id = ?').bind(hid).first()).n;
+    if (n >= cap) throw new HttpError(402, `Your plan has room for ${cap} photos and voice notes.`, { plan: { need: 'plus', what: 'photos and voice notes' } });
+  }
+  await env.DB.prepare('INSERT OR REPLACE INTO blobs(id, home_id, owner_id, aud, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, hid, user.id, aud, buf.byteLength, buf, now()).run();
+  return json({ ok: true });
+}
+export async function getBlob(c) {
+  const { env, user } = c, hid = c.params.h; await getMember(env, hid, user.id);
+  const r = await env.DB.prepare('SELECT * FROM blobs WHERE id = ? AND home_id = ?').bind(c.params.id, hid).first();
+  if (!r || !canRead(r, user.id)) throw new HttpError(404, 'Not found');
+  const d = r.data, bytes = d instanceof ArrayBuffer ? new Uint8Array(d) : Uint8Array.from(d);
+  return new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, max-age=31536000, immutable' } });
+}
+export async function deleteBlob(c) {
+  const { env, user } = c, hid = c.params.h, me = await getMember(env, hid, user.id);
+  const r = await env.DB.prepare('SELECT owner_id FROM blobs WHERE id = ? AND home_id = ?').bind(c.params.id, hid).first();
+  if (r && (r.owner_id === user.id || isManager(me.role))) await env.DB.prepare('DELETE FROM blobs WHERE id = ? AND home_id = ?').bind(c.params.id, hid).run();
+  return json({ ok: true });
+}
+
+// ---------- chat history, live places, day history
+export async function listMessages(c) {
+  const { env, user, url } = c, hid = c.params.h; await getMember(env, hid, user.id);
+  const before = parseInt(url.searchParams.get('before') || '0', 10) || now() + 1000, limit = Math.min(80, parseInt(url.searchParams.get('limit') || '40', 10) || 40);
+  const rows = (await env.DB.prepare('SELECT id, sender AS u, ts, ver, ct FROM messages WHERE home_id = ? AND ts < ? ORDER BY ts DESC LIMIT ?').bind(hid, before, limit).all()).results;
+  return json({ items: rows.reverse(), more: rows.length === limit });
+}
+export async function listLive(c) {
+  await getMember(c.env, c.params.h, c.user.id);
+  return json({ items: (await c.env.DB.prepare('SELECT user_id AS u, ver, ct, updated_at AS at FROM live WHERE home_id = ?').bind(c.params.h).all()).results });
+}
+export async function putVisit(c) {
+  const { env, user } = c, hid = c.params.h, b = await readJson(c.req, 30000); await getMember(env, hid, user.id);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(c.params.day) || typeof b.ct !== 'string' || !b.ct) throw bad('Bad day');
+  await env.DB.prepare('INSERT OR REPLACE INTO visits(home_id, user_id, day, ver, ct, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(hid, user.id, c.params.day, Math.max(1, parseInt(b.ver, 10) || 1), b.ct, now()).run();
+  return json({ ok: true });
+}
+export async function listVisits(c) {
+  const { env, user, url } = c, hid = c.params.h; await getMember(env, hid, user.id);
+  const home = await getHome(env, hid), days = PLANS[effectivePlan(home)].historyDays;
+  const from = new Date(now() - (days + 1) * 86400e3).toISOString().slice(0, 10), q = url.searchParams.get('from') || from;
+  const rows = (await env.DB.prepare('SELECT user_id AS u, day, ver, ct FROM visits WHERE home_id = ? AND day >= ? ORDER BY day DESC LIMIT 400').bind(hid, q < from ? from : q).all()).results;
+  return json({ items: rows, days });
+}

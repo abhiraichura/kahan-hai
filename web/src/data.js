@@ -1,0 +1,164 @@
+// What the app knows, read from the decrypted records. No network here.
+import { S, putRecord, deleteRecord, memberById, firstName, nameOf } from './state.js';
+import { t } from './i18n.js';
+import { uid, startOfDay, dayKey } from './util.js';
+
+// ---------- rooms
+export const PRESETS = [
+  { key: 'kitchen', name: 'Kitchen', ic: 'pot', shelves: ['Top cabinet', 'Under the sink', 'Counter', 'Fridge', 'Pantry'] },
+  { key: 'living', name: 'Living room', ic: 'sofa', shelves: ['TV unit', 'Side table', 'Drawer', 'Shelf'] },
+  { key: 'bedroom', name: 'Bedroom', ic: 'bed', shelves: ['Almirah, top shelf', 'Almirah, 2nd shelf', 'Almirah, bottom shelf', 'Bedside drawer', 'Under the bed'] },
+  { key: 'bedroom2', name: 'Second bedroom', ic: 'bed', shelves: ['Almirah, top shelf', 'Almirah, 2nd shelf', 'Almirah, bottom shelf', 'Bedside drawer'] },
+  { key: 'bath', name: 'Bathroom', ic: 'drop', shelves: ['Cabinet', 'Shelf', 'Under the basin'] },
+  { key: 'store', name: 'Store room', ic: 'bag', shelves: ['Top shelf', 'Boxes', 'Floor'] },
+  { key: 'study', name: 'Study', ic: 'book', shelves: ['Desk drawer', 'Bookshelf', 'Cupboard'] },
+  { key: 'pooja', name: 'Pooja room', ic: 'star', shelves: ['Shelf', 'Drawer'] },
+  { key: 'balcony', name: 'Balcony', ic: 'home', shelves: ['Shelf', 'Corner'] },
+  { key: 'garage', name: 'Parking', ic: 'bolt', shelves: ['Shelf', 'Box'] },
+];
+export const presetByKey = (k) => PRESETS.find((p) => p.key === k);
+export const rooms = () => [...S.rec.values()].filter((r) => r.kind === 'room').sort((a, b) => a.created - b.created);
+export const roomById = (id) => S.rec.get(id)?.kind === 'room' ? S.rec.get(id) : null;
+export const roomName = (r) => { const p = r?.d.preset && presetByKey(r.d.preset); return p && r.d.name === p.name ? t(p.name) : r?.d.name || ''; };
+export const shelvesOf = (r) => r?.d.shelves?.length ? r.d.shelves : ['Shelf 1', 'Shelf 2', 'Drawer'];
+export const shelfName = (s) => t(s);
+export const newRoom = (preset) => ({ name: preset.name, preset: preset.key, shelves: preset.shelves });
+export const addPresetRoom = (p) => putRecord('room', uid('r'), newRoom(p));
+export const addCustomRoom = (name, shelves) => putRecord('room', uid('r'), { name, custom: 1, shelves: shelves?.length ? shelves : ['Shelf 1', 'Shelf 2', 'Drawer'] }, { meta: { custom: 1 } });
+
+// ---------- things
+export const things = () => [...S.rec.values()].filter((r) => r.kind === 'thing');
+export const thingsIn = (roomId) => things().filter((x) => x.d.room === roomId);
+export const thingById = (id) => S.rec.get(id)?.kind === 'thing' ? S.rec.get(id) : null;
+export const whereIs = (th) => { const r = roomById(th.d.room); return [roomName(r), th.d.shelf ? shelfName(th.d.shelf) : ''].filter(Boolean).join(', '); };
+export async function saveThing(id, d, aud = 'home') { await putRecord('thing', id || uid('t'), d, { aud }); }
+export async function moveThing(th, room, shelf) {
+  const d = { ...th.d, room, shelf, trail: [{ at: Date.now(), by: S.me.id, room, shelf }, ...(th.d.trail || [])].slice(0, 12) };
+  await putRecord('thing', th.id, d, { aud: th.aud });
+}
+const OBJ_WORDS = [
+  ['passport', /passport|पासपोर्ट|visa|वीज़ा/i], ['key', /\bkeys?\b|chabi|chaabi|चाबी|चाबियाँ|lock|ताला/i], ['pill', /medicine|dawai|dawa|tablet|pill|गोली|दवा|दवाई|bp\b|insulin/i],
+  ['folder', /folder|file|document|certificate|deed|policy|insurance|papers|कागज|फाइल|बीमा|दस्तावेज/i], ['bottle', /bottle|flask|बोतल|thermos|oil|तेल|ghee|घी/i],
+  ['gift', /gift|तोहफा|उपहार|present/i], ['books', /book|diary|notebook|किताब|पुस्तक|कॉपी/i], ['idcard', /aadhaar|aadhar|pan\b|licen[cs]e|card|id\b|आधार|कार्ड|लाइसेंस/i],
+  ['wrench', /tool|drill|screw|plier|hammer|औज़ार|औजार|spanner/i], ['cup', /cup|mug|glass|कप|गिलास|tea|chai|चाय/i], ['plate', /plate|thali|dish|bowl|थाली|प्लेट|कटोरी|cooker|कुकर/i],
+  ['aid', /first aid|bandage|band-aid|dettol|plaster/i], ['tote', /bag|purse|wallet|बैग|पर्स|थैला/i],
+];
+export const objKey = (name) => { for (const [k, re] of OBJ_WORDS) if (re.test(name || '')) return k; return 'folder'; };
+
+// ---------- searching by typing or speaking ("Where is the passport?", "पासपोर्ट कहाँ है?")
+const STOP = new Set('where is the my a an of in on at to for are was were please find show me kahan kahaan kaha hai hain ka ki ke mera meri mere kya kidhar kidhar ye yeh hum humne rakha rakhi रखा रखी कहाँ कहां कहा है हैं का की के मेरा मेरी मेरे क्या कौन कहाँ-है'.split(/\s+/));
+const SYN = [['passport', 'pasport', 'पासपोर्ट'], ['key', 'keys', 'chabi', 'chaabi', 'चाबी', 'चाबियाँ', 'चाभी'], ['medicine', 'medicines', 'dawai', 'dawa', 'दवा', 'दवाई', 'tablet', 'गोली'], ['document', 'documents', 'papers', 'paper', 'कागज', 'कागज़', 'दस्तावेज'], ['charger', 'चार्जर'], ['remote', 'रिमोट'], ['bottle', 'बोतल'], ['gas', 'cylinder', 'सिलेंडर', 'गैस'], ['insurance', 'bima', 'बीमा'], ['aadhaar', 'aadhar', 'आधार'], ['wallet', 'purse', 'पर्स'], ['glasses', 'chashma', 'चश्मा'], ['phone', 'mobile', 'फोन', 'मोबाइल']];
+const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+const expand = (w) => { for (const g of SYN) if (g.includes(w)) return g; return [w]; };
+export function tokens(q) { return norm(q).split(' ').filter((w) => w && !STOP.has(w)); }
+export function search(q) {
+  const ws = tokens(q); if (!ws.length) return [];
+  const out = [];
+  const consider = (r, text, bonus = 0) => {
+    const hay = norm(text); let score = 0;
+    for (const w of ws) { const alts = expand(w); if (alts.some((a) => hay.split(' ').includes(a))) score += 3; else if (alts.some((a) => a.length > 2 && hay.includes(a))) score += 2; else return; }
+    out.push({ r, score: score + bonus });
+  };
+  for (const th of things()) consider(th, [th.d.name, th.d.note, th.d.shelf, roomName(roomById(th.d.room))].join(' '), 1);
+  for (const m of memories()) consider(m, [m.d.title, m.d.notes, m.d.area, m.d.role, (m.d.dishes || []).join(' ')].join(' '));
+  return out.sort((a, b) => b.score - a.score).slice(0, 12).map((x) => x.r);
+}
+// what a person is likely trying to add from a spoken sentence: "passport in the bedroom almirah second shelf"
+export function parseSaid(text) {
+  const n = norm(text), rs = rooms();
+  let room = null, shelf = null, best = 0;
+  for (const r of rs) { const nm = norm(roomName(r)); if (nm && n.includes(nm) && nm.length > best) { room = r; best = nm.length; } }
+  const words = { '1': ['first', 'top', 'pehli', 'ऊपर', 'पहली'], '2': ['second', '2nd', 'दूसरी', 'dusri'], '3': ['third', '3rd', 'bottom', 'तीसरी', 'neeche', 'नीचे'] };
+  if (room) {
+    for (const s of shelvesOf(room)) { const ns = norm(s); if (ns && n.includes(ns)) shelf = s; }
+    if (!shelf) { const sh = shelvesOf(room); for (const [i, ws] of Object.entries(words)) if (ws.some((w) => n.includes(w))) { shelf = sh.find((s) => norm(s).includes(['top', '2nd', 'bottom'][+i - 1])) || null; } }
+  }
+  let name = text.replace(/\b(in|inside|on|at|under|near)\b.*$/i, '').replace(/(में|पर|के अंदर|मैंने|रखा है|रखी है|रखा|रखी).*$/u, '').replace(/^(i (put|kept)|put|add|save)\s+/i, '').replace(/\b(the|my)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  return { name: name || text.trim(), room: room?.id || null, shelf };
+}
+
+// ---------- reminders
+export const reminders = () => [...S.rec.values()].filter((r) => r.kind === 'reminder');
+export const remindersFor = (uid_) => reminders().filter((r) => r.to === uid_);
+export const REMIND_TPL = [
+  { k: 'medicine', ic: 'pill', text: 'Time to take your medicine' }, { k: 'water', ic: 'drop', text: 'Drink some water' },
+  { k: 'call', ic: 'chat', text: 'Please call me when you are free' }, { k: 'own', ic: 'plus', text: '' },
+];
+export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = false, id }) {
+  const me = S.me.id, aud = to === me ? 'me' : `${me},${to}`;
+  await putRecord('reminder', id || uid('rem'), { text, tpl, at, repeat, ask, from: me }, { aud, to, due: at, meta: { repeat, ask: ask ? 1 : 0, tz: -new Date().getTimezoneOffset() } });
+}
+// the latest note one person left for another, for the sticky notes on the Family screen
+export const noteFor = (userId) => {
+  const mine = [...S.rec.values()].filter((r) => r.kind === 'reminder' && (r.to === userId) && (r.owner === S.me.id || r.to === S.me.id)).sort((a, b) => b.updated - a.updated)[0];
+  return mine || null;
+};
+export const ackOf = (r) => (r.ackedAt && (!r.firedAt || r.ackedAt >= r.firedAt) ? r.ackedAt : null);
+
+// ---------- Memory Bank
+export const MEM_TYPES = [
+  { k: 'place', name: 'Places', one: 'Place', ic: 'pin' }, { k: 'dish', name: 'Dishes', one: 'Dish', ic: 'food' }, { k: 'person', name: 'People', one: 'Person', ic: 'user' },
+  { k: 'lent', name: 'Lent', one: 'Lent or borrowed', ic: 'repeat' }, { k: 'gift', name: 'Gifts', one: 'Gift', ic: 'gift' }, { k: 'service', name: 'Services', one: 'Service', ic: 'tool' },
+];
+export const memories = () => [...S.rec.values()].filter((r) => r.kind === 'memory');
+export const memById = (id) => S.rec.get(id)?.kind === 'memory' ? S.rec.get(id) : null;
+export const isMine = (m) => m.aud === 'me';
+export const memoriesOf = (type, tab) => memories().filter((m) => (!type || m.d.type === type) && (tab === 'family' ? m.aud !== 'me' : m.aud === 'me' || m.owner === S.me.id)).sort((a, b) => b.updated - a.updated);
+export const linked = (m, type) => memories().filter((x) => x.d.placeRef === m.id && (!type || x.d.type === type));
+export async function saveMemory(id, d, o = {}) {
+  id = id || uid('mem'); const aud = o.aud || 'home'; let due = null, to = null, meta = {};
+  if (d.type === 'place' && d.planAt && d.status !== 'went' && d.status !== 'not') { due = d.planAt + 2 * 3600e3; to = d.planOwner || S.me.id; meta = { pk: 'mem' }; if (due < Date.now()) { due = Date.now() + 60e3; } }
+  if (d.type === 'lent' && d.returnBy && !d.returned) { due = d.returnBy; to = S.me.id; meta = { pk: 'mem' }; }
+  if (d.type === 'gift' && d.remindAt) { due = d.remindAt; to = S.me.id; meta = { pk: 'mem', repeat: d.yearly ? 'yearly' : 'once' }; }
+  if (due) meta.tz = -new Date().getTimezoneOffset();
+  await putRecord('memory', id, d, { aud, due, to, meta }); return id;
+}
+// planned places where somebody asked for my yes, or that I planned and should report back on
+export const rsvps = (memId) => [...S.rec.values()].filter((r) => r.kind === 'rsvp' && r.d.mem === memId);
+export const myRsvp = (memId) => S.rec.get(`rsvp_${memId}_${S.me.id}`);
+export async function answerRsvp(m, answer) { await putRecord('rsvp', `rsvp_${m.id}_${S.me.id}`, { mem: m.id, answer }, { aud: m.aud === 'me' ? 'me' : m.aud }); }
+export function needsMyYes() {
+  return memories().filter((m) => m.d.type === 'place' && m.d.askIn && m.owner !== S.me.id && m.d.planAt > Date.now() - 3600e3 && !myRsvp(m.id)).sort((a, b) => a.d.planAt - b.d.planAt);
+}
+export function didYouGo() {
+  return memories().filter((m) => m.d.type === 'place' && m.d.planAt && !m.d.status && m.owner === S.me.id && m.d.planAt + 2 * 3600e3 < Date.now() + 60e3).sort((a, b) => b.d.planAt - a.d.planAt);
+}
+// the line to show when walking into a place you wrote about
+export function nudgeText(m) {
+  const dishes = [...(m.d.dishes || []), ...linked(m, 'dish').map((x) => x.d.title)], ppl = linked(m, 'person');
+  const parts = [];
+  if (dishes.length) parts.push(t('Order {x}.', { x: [...new Set(dishes)].slice(0, 2).join(' and ') }));
+  for (const p of ppl.slice(0, 2)) parts.push(t('{n} is the {r}.', { n: p.d.title, r: p.d.role || t('person you met') }));
+  if (!parts.length && m.d.notes) parts.push(m.d.notes.slice(0, 80));
+  return parts.join(' ');
+}
+
+// ---------- what needs a person's attention (the dot on the bell)
+export function attention() {
+  const out = [];
+  if (S.members.some((m) => m.pending) && S.role !== 'child') for (const m of S.members.filter((x) => x.pending)) out.push({ k: 'join', m, text: t('{n} wants to join', { n: m.name }) });
+  if (S.role !== 'child') for (const m of S.members.filter((x) => x.needs_key && x.status === 'active' && x.id !== S.me.id)) out.push({ k: 'key', m, text: t('{n} is on a new phone', { n: m.name }) });
+  for (const m of needsMyYes()) out.push({ k: 'yes', mem: m, text: m.d.title });
+  for (const m of didYouGo()) out.push({ k: 'went', mem: m, text: m.d.title });
+  for (const r of reminders().filter((x) => x.to === S.me.id && x.firedAt && !ackOf(x) && x.meta.ask)) out.push({ k: 'done', r, text: r.d.text });
+  for (const th of things().filter((x) => x.d.low)) out.push({ k: 'low', th, text: th.d.name });
+  return out;
+}
+
+// ---------- the day: a timeline made of reminders, plans, arrivals and low stock
+export function dayItems(day = Date.now()) {
+  const s = startOfDay(day), e = s + 864e5, items = [];
+  for (const r of reminders()) {
+    const t0 = r.firedAt && r.firedAt >= s && r.firedAt < e ? r.firedAt : r.due && r.due >= s && r.due < e ? r.due : null;
+    if (!t0) continue;
+    const toMe = r.to === S.me.id, ack = ackOf(r) && ackOf(r) >= s ? ackOf(r) : null;
+    items.push({ at: t0, k: 'reminder', who: toMe ? r.owner : r.to, done: !!ack, doneAt: ack, a: toMe ? r.d.text : t('Reminder for {n}', { n: firstName(r.to) }), b: toMe ? t('From {n}', { n: firstName(r.owner) }) : r.d.text, rec: r });
+  }
+  for (const m of memories()) {
+    if (m.d.type === 'place' && m.d.planAt >= s && m.d.planAt < e) items.push({ at: m.d.planAt, k: 'plan', who: m.owner, done: m.d.status === 'went', a: m.d.title, b: m.d.status === 'went' ? t('You went') : t('Planned by {n}', { n: firstName(m.owner) }), rec: m });
+    if (m.d.type === 'lent' && m.d.returnBy >= s && m.d.returnBy < e && !m.d.returned) items.push({ at: m.d.returnBy, k: 'lent', who: m.owner, a: t('Ask for {x} back', { x: m.d.title }), b: m.d.to ? t('With {n}', { n: m.d.to }) : '', rec: m });
+  }
+  const dk = dayKey(day);
+  for (const v of S.visits.filter((x) => x.day === dk && x.u !== S.me.id)) for (const sg of v.segs || []) if (sg.p && sg.a >= s && sg.a < e && sg.k !== 'home') items.push({ at: sg.a, k: 'arrive', who: v.u, done: true, a: t('{n} reached {p}', { n: firstName(v.u), p: sg.p }), b: '' });
+  return items.sort((a, b) => a.at - b.at);
+}

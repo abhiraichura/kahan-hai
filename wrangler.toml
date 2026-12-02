@@ -1,0 +1,40 @@
+name = "kahan-hai"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+# The web app (built into web/dist) and the API are one Worker, one address, no CORS to fight with.
+[assets]
+directory = "./web/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kahanhai"
+database_id = "00000000-0000-0000-0000-000000000000"   # scripts/provision.mjs puts the real id here on deploy
+migrations_dir = "migrations"
+
+# One room per home for live chat, presence and location. Free plan supports SQLite-backed Durable Objects.
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "HomeHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["HomeHub"]
+
+# Every minute: send reminders that are due.
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+# How sign-in codes are delivered. "dev" shows the code on screen (for trying the app only).
+# Switch to "twilio", "msg91" or "webhook" before real use. See README.
+OTP_PROVIDER = "dev"
+OTP_CHANNEL = "sms"
+# "test" lets you switch Plus on without paying. Use "razorpay" once your keys are set.
+BILLING_MODE = "test"
+PRICE_MONTH = "99"
+PRICE_YEAR = "799"
+PRICE_HOME_MONTH = "49"

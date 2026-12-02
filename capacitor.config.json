@@ -1,0 +1,10 @@
+{
+  "appId": "com.kahanhai.app",
+  "appName": "Kahan Hai",
+  "webDir": "web/dist",
+  "backgroundColor": "#EFE9FB",
+  "loggingBehavior": "none",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false, "backgroundColor": "#EFE9FB" },
+  "ios": { "contentInset": "never", "backgroundColor": "#EFE9FB", "allowsLinkPreview": false }
+}

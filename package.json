@@ -1,0 +1,36 @@
+{
+  "name": "kahan-hai-cloud",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kahan Hai, connected: homes, family, reminders, chat, location and a Memory Bank. End-to-end encrypted.",
+  "scripts": {
+    "build": "node web/build.mjs",
+    "dev": "node web/build.mjs && wrangler dev --local --persist-to .state",
+    "migrate:local": "wrangler d1 migrations apply kahanhai --local --persist-to .state",
+    "test": "node test/unit.mjs && node test/api.mjs && node test/e2e.mjs",
+    "deploy": "node scripts/provision.mjs && node web/build.mjs && wrangler deploy",
+    "provision": "node scripts/provision.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "test:api": "node test/api.mjs",
+    "test:e2e": "node test/e2e.mjs",
+    "web:native": "KAHAN_API=$KAHAN_API node web/build.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/figtree": "^5.3.0",
+    "@fontsource/hind": "^5.3.0",
+    "esbuild": "^0.25.0",
+    "wrangler": "^4.0.0",
+    "@capacitor/cli": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/assets": "^4.0.0"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
