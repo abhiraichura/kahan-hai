@@ -1,0 +1,682 @@
+// Care Hub data & logic (end-to-end encrypted in `records` with kind='care')
+import { S, putRecord, deleteRecord, homeName, activeMembers, memberById } from './state.js';
+import { t, getLang } from './i18n.js';
+import { uid, clamp, te, td, b64u, rnd } from './util.js';
+import * as D from './data.js';
+
+const pad2 = (n) => String(n).padStart(2, '0');
+export const todayStr = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+export const addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00'); d.setDate(d.getDate() + n); return todayStr(d); };
+export const addMonths = (ds, n, prefDay) => {
+  const y = +ds.slice(0, 4), m = +ds.slice(5, 7) - 1 + n, day = prefDay || +ds.slice(8);
+  const d = new Date(y, m, 1, 12);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return todayStr(d);
+};
+export const daysUntil = (ds, from = todayStr()) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ds || '')) return null;
+  return Math.round((new Date(ds + 'T12:00:00').getTime() - new Date(from + 'T12:00:00').getTime()) / 864e5);
+};
+export const dow = (ds) => new Date(ds + 'T12:00:00').getDay();
+export const ymOf = (ds) => String(ds || todayStr()).slice(0, 7);
+export const ymDays = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate();
+export const ymAdd = (ym, n) => addMonths(ym + '-01', n, 1).slice(0, 7);
+export const rupee = (n) => Math.round(+n || 0);
+export const money = (n) => '₹' + Number(Math.round((+n || 0) * 100) / 100).toLocaleString('en-IN');
+export const locale = () => (getLang() === 'hi' ? 'hi-IN' : 'en-IN');
+export const monthLabel = (ym) => new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(new Date(ym + '-01T12:00:00'));
+export const fmtDate = (ds) => (/^\d{4}-\d{2}-\d{2}$/.test(ds || '') ? new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short' }).format(new Date(ds + 'T12:00:00')) : ds || '');
+export const fmtDateLong = (ds) => (/^\d{4}-\d{2}-\d{2}$/.test(ds || '') ? new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ds + 'T12:00:00')) : ds || '');
+export const relDate = (ds, from = todayStr()) => {
+  const d = daysUntil(ds, from);
+  if (d === null) return '';
+  if (d === 0) return t('Today'); if (d === 1) return t('Tomorrow'); if (d === -1) return t('Yesterday');
+  if (d > 1 && d <= 14) return t('In {n} days', { n: d });
+  if (d < -1 && d >= -14) return t('{n} days ago', { n: -d });
+  return fmtDate(ds);
+};
+export const cleanUpi = (v) => { v = String(v || '').trim().toLowerCase().replace(/\s+/g, ''); return /^[a-z0-9._-]{2,64}@[a-z][a-z0-9]{1,31}$/.test(v) ? v : ''; };
+export function upiLink(upi, name, amount, note) {
+  upi = cleanUpi(upi); const am = Math.round((+amount || 0) * 100) / 100; if (!upi || !(am > 0)) return '';
+  const e = encodeURIComponent;
+  return `upi://pay?pa=${upi.replace('@', '%40')}&pn=${e(String(name || '').slice(0, 40))}&am=${am.toFixed(2)}&cu=INR${note ? '&tn=' + e(String(note).slice(0, 40)) : ''}`;
+}
+const DATE_OK = /^\d{4}-\d{2}-\d{2}$/, YM_OK = /^\d{4}-\d{2}$/, TIME_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const careRecs = (mod) => [...S.rec.values()].filter((r) => r.kind === 'care' && r.d?.mod === mod);
+export const careById = (id) => { const r = S.rec.get(id); return r?.kind === 'care' ? r : null; };
+export const saveCare = (id, d, aud = 'home') => putRecord('care', id, d, { aud });
+export const delCare = (id) => deleteRecord(id);
+
+export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false }) {
+  const rid = 'crem_' + String(keyId).replace(/[^\w-]/g, '_').slice(0, 40);
+  if (!at || at < Date.now() - 60e3) { if (S.rec.get(rid)) await deleteRecord(rid).catch(() => {}); return; }
+  const target = to || S.me?.id; if (!target) return;
+  await D.sendReminder({ id: rid, to: target, text, tpl, at, repeat, ask }).catch(() => {});
+}
+
+// 1. STAFF / HELPERS & SALARY
+export const STAFF_JOBS = ['Maid', 'Cook', 'Driver', 'Nanny', 'Gardener', 'Security guard', 'Cleaner', 'Tutor', 'Nurse'];
+export const STAFF_PAY = { monthly: 'Monthly salary', daily: 'Per day', visit: 'Per visit' };
+export const ATT_LABEL = { P: 'Present', A: 'Absent', H: 'Half day', L: 'Paid leave' };
+export const ATT_FACTOR = { P: 1, H: 0.5, L: 1, A: 0 };
+
+export const staffList = () => careRecs('staff').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name));
+export const staffById = (id) => { const r = careById(id); return r?.d?.mod === 'staff' ? { ...r.d, id: r.id } : null; };
+export const staffAttDoc = (id) => careById('care_att_' + id)?.d || { mod: 'staff_att', staffId: id, days: {}, dayPay: {}, monthPay: {} };
+export const staffPayouts = (id) => careRecs('staff_pay').map((r) => ({ ...r.d, id: r.id })).filter((p) => !id || p.staffId === id).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+
+export function newStaffObj(d) {
+  const pay = d.pay || {};
+  const sd = d.salaryDay === 'last' || d.salaryDay === undefined || d.salaryDay === '' ? 'last' : Math.max(1, Math.min(28, +d.salaryDay || 1));
+  return {
+    mod: 'staff', name: (d.name || '').trim(), job: (d.job || '').trim(), phone: (d.phone || '').trim(), upi: cleanUpi(d.upi),
+    joined: DATE_OK.test(d.joined || '') ? d.joined : todayStr(), created: d.created || todayStr(),
+    pay: { type: STAFF_PAY[pay.type] ? pay.type : 'monthly', amount: Math.max(0, +pay.amount || 0) },
+    salaryDay: sd, payNext: !!d.payNext,
+    days: Array.isArray(d.days) && d.days.length ? [...new Set(d.days.map(Number).filter((x) => x >= 0 && x <= 6))].sort() : [0, 1, 2, 3, 4, 5, 6],
+    paidLeaves: Math.max(0, +d.paidLeaves || 0), perDay: d.perDay === 'month' ? 'month' : '30', active: d.active !== false, note: (d.note || '').trim(),
+  };
+}
+export async function saveStaff(id, d) { const recId = id || uid('care_st_'); await saveCare(recId, newStaffObj(d)); return recId; }
+export async function removeStaff(id) {
+  await delCare(id);
+  if (careById('care_att_' + id)) await delCare('care_att_' + id).catch(() => {});
+  for (const p of staffPayouts(id)) await delCare(p.id).catch(() => {});
+}
+export const staffWorksOn = (s, ds) => !s.days || !s.days.length || s.days.includes(dow(ds));
+export const dayPayOf = (id, ds) => staffAttDoc(id).dayPay?.[ds] || null;
+export const monthPayOf = (id, ym) => staffAttDoc(id).monthPay?.[ym] || null;
+
+export async function markAttendance(staffId, ds, v) {
+  const doc = structuredClone(staffAttDoc(staffId)); doc.days = doc.days || {};
+  if (!v || !ATT_LABEL[v]) delete doc.days[ds]; else doc.days[ds] = v;
+  const s = staffById(staffId);
+  if (s && ds < s.joined) await saveCare(staffId, { ...s, joined: ds });
+  await saveCare('care_att_' + staffId, doc);
+}
+export async function setDayPay(staffId, ds, amount, note = '') {
+  const doc = structuredClone(staffAttDoc(staffId)); doc.dayPay = doc.dayPay || {};
+  if (amount === '' || amount == null || !(+amount >= 0)) delete doc.dayPay[ds];
+  else doc.dayPay[ds] = { amount: Math.min(1e7, rupee(amount)), note: String(note || '').trim().slice(0, 60) };
+  const s = staffById(staffId);
+  if (s && ds < s.joined) await saveCare(staffId, { ...s, joined: ds });
+  await saveCare('care_att_' + staffId, doc);
+}
+export async function setMonthPay(staffId, ym, amount, note = '') {
+  const doc = structuredClone(staffAttDoc(staffId)); doc.monthPay = doc.monthPay || {};
+  if (amount === '' || amount == null || !(+amount >= 0)) delete doc.monthPay[ym];
+  else doc.monthPay[ym] = { amount: Math.min(1e7, rupee(amount)), note: String(note || '').trim().slice(0, 60) };
+  await saveCare('care_att_' + staffId, doc);
+}
+export function salaryDate(s, ym) {
+  const base = s.payNext ? ymAdd(ym, 1) : ym, last = ymDays(base);
+  return `${base}-${pad2(s.salaryDay === 'last' ? last : Math.min(+s.salaryDay || last, last))}`;
+}
+export function advanceBalance(id) {
+  let b = 0;
+  for (const p of staffPayouts(id)) { if (p.kind === 'advance') b += +p.amount || 0; if (p.kind === 'salary') b -= +p.recovered || 0; }
+  return Math.max(0, rupee(b));
+}
+function dayEarn(s, ds, m, today, custom) {
+  if (custom) return custom.amount;
+  if (s.pay.type === 'monthly') return 0;
+  if (!staffWorksOn(s, ds)) return m === 'P' ? s.pay.amount : m === 'H' ? s.pay.amount / 2 : 0;
+  if (m) return s.pay.amount * ATT_FACTOR[m];
+  return ds > today ? 0 : s.pay.amount;
+}
+export function staffMonth(id, ym, today = todayStr()) {
+  const s = staffById(id); if (!s) return null;
+  const nd = ymDays(ym), first = `${ym}-01`, last = `${ym}-${pad2(nd)}`, start = s.joined > first ? s.joined : first;
+  const att = staffAttDoc(id), marks = att.days || {}, payouts = staffPayouts(id);
+  const out = { id, ym, workDays: 0, present: 0, half: 0, absent: 0, paidLeave: 0, extra: 0, absentOn: [], customOn: [], gross: 0, deduction: 0, bonus: 0, manual: 0, dayExtra: 0, override: null, net: 0, paid: 0, recovered: 0, due: 0, advance: advanceBalance(id), state: 'none', payDate: salaryDate(s, ym), employed: start <= last };
+  if (!out.employed) return out;
+  let earned = 0;
+  for (let d = start; d <= last; d = addDays(d, 1)) {
+    const m = marks[d], works = staffWorksOn(s, d), future = d > today, cu = att.dayPay?.[d] || null;
+    if (cu) { out.customOn.push(d); if (s.pay.type === 'monthly') out.dayExtra += cu.amount; }
+    earned += dayEarn(s, d, m, today, cu);
+    if (!works) { if (m === 'P' || m === 'H') out.extra += m === 'H' ? 0.5 : 1; continue; }
+    out.workDays++;
+    if (m === 'A') { out.absent++; out.absentOn.push(d); }
+    else if (m === 'H') out.half++;
+    else if (m === 'L') out.paidLeave++;
+    else if (m === 'P' || !future || s.pay.type === 'monthly') out.present++;
+  }
+  const amt = s.pay.amount;
+  if (s.pay.type === 'monthly') {
+    const empDays = +last.slice(8) - +start.slice(8) + 1;
+    out.gross = rupee(amt * (empDays / nd));
+    const unit = amt / (s.perDay === 'month' ? nd : 30);
+    out.deduction = rupee(Math.max(0, out.absent + out.half * 0.5 - (s.paidLeaves || 0)) * unit);
+  } else out.gross = rupee(earned);
+  const mo = att.monthPay?.[ym] || null;
+  if (mo) { out.override = { amount: mo.amount, note: mo.note, worked: out.gross - out.deduction + out.dayExtra }; out.gross = rupee(mo.amount); out.deduction = 0; out.dayExtra = 0; }
+  for (const p of payouts) {
+    if (p.month !== ym) continue;
+    if (p.kind === 'bonus') out.bonus += +p.amount || 0;
+    else if (p.kind === 'deduction') out.manual += +p.amount || 0;
+    else if (p.kind === 'salary') { out.paid += +p.amount || 0; out.recovered += +p.recovered || 0; }
+  }
+  out.net = Math.max(0, rupee(out.gross - out.deduction + out.dayExtra + out.bonus - out.manual));
+  out.due = Math.max(0, rupee(out.net - out.paid - out.recovered));
+  const hasPay = payouts.some((p) => p.month === ym && p.kind === 'salary');
+  out.state = !out.net && !hasPay ? 'none' : hasPay && out.due <= 0 ? 'paid' : hasPay ? 'partial' : ymOf(today) < ym || today < out.payDate ? 'upcoming' : 'due';
+  return out;
+}
+export async function savePayout(id, d) {
+  const recId = id || uid('care_py_'), bal = d.kind === 'salary' ? advanceBalance(d.staffId) : 0;
+  const rec = d.kind === 'salary' ? Math.max(0, Math.min(rupee(d.recovered), bal + (+d.prevRecovered || 0))) : 0;
+  await saveCare(recId, { mod: 'staff_pay', staffId: d.staffId, kind: d.kind || 'salary', month: YM_OK.test(d.month || '') ? d.month : ymOf(todayStr()), amount: Math.max(0, rupee(d.amount)), recovered: rec, at: DATE_OK.test(d.at || '') ? d.at : todayStr(), note: String(d.note || '').trim().slice(0, 60) });
+  return recId;
+}
+export function staffTotals(ym = ymOf(todayStr()), today = todayStr()) {
+  let due = 0, net = 0, paid = 0, n = 0, owing = 0;
+  for (const s of staffList()) {
+    if (!s.active) continue;
+    const m = staffMonth(s.id, ym, today); if (!m || !m.employed) continue;
+    n++; net += m.net; paid += m.paid + m.recovered; due += m.due;
+    if (m.state === 'due' || m.state === 'partial') owing++;
+  }
+  return { n, net, paid, due, owing };
+}
+export const unmarkedToday = (ds = todayStr()) => staffList().filter((s) => s.active && s.joined <= ds && staffWorksOn(s, ds) && !(staffAttDoc(s.id).days || {})[ds]);
+export function staffStatement(id, ym, today = todayStr()) {
+  const s = staffById(id), m = staffMonth(id, ym, today); if (!s || !m) return '';
+  const L = [`${homeName()}: ${s.name}${s.job ? ` (${s.job})` : ''}`, `${t('Salary statement for {month}', { month: monthLabel(ym) })}`, ''];
+  if (s.pay.type === 'monthly') L.push(t('Working days {w}, present {p}, absent {a}, half days {hd}', { w: m.workDays, p: m.present, a: m.absent, hd: m.half }));
+  else L.push(t('Days counted {n} at {rate} each', { n: m.present + m.half * 0.5 + m.paidLeave + m.extra, rate: money(s.pay.amount) }));
+  if (m.absentOn.length) L.push(t('Absent on {dates}', { dates: m.absentOn.map(fmtDate).join(', ') }));
+  L.push('', `${t('Salary')}: ${money(m.gross)}${m.override ? ` (${t('fixed')})` : ''}`);
+  if (m.dayExtra) L.push(`${t('Extra pay')}: +${money(m.dayExtra)}`);
+  if (m.deduction) L.push(`${t('Deduction for leave')}: -${money(m.deduction)}`);
+  if (m.manual) L.push(`${t('Other deduction')}: -${money(m.manual)}`);
+  if (m.bonus) L.push(`${t('Bonus')}: +${money(m.bonus)}`);
+  if (m.recovered) L.push(`${t('Advance taken back')}: -${money(m.recovered)}`);
+  L.push(`${t('To pay')}: ${money(Math.max(0, m.net - m.recovered))}`);
+  if (m.paid) L.push(`${t('Paid')}: ${money(m.paid)}`);
+  if (m.due > 0) L.push(`${t('Balance')}: ${money(m.due)}`);
+  const adv = advanceBalance(id); if (adv) L.push(`${t('Advance still to recover')}: ${money(adv)}`);
+  return L.join('\n');
+}
+
+// 2. MEDICINES, STOCK, MEDICAL RECORDS & HEALTH CARD
+export const MED_FORMS = [['tablet', 'Tablet', 'tablet', 'tablets'], ['capsule', 'Capsule', 'capsule', 'capsules'], ['syrup', 'Syrup / liquid', 'ml', 'ml'], ['drops', 'Drops', 'drop', 'drops'], ['injection', 'Injection', 'injection', 'injections'], ['inhaler', 'Inhaler', 'puff', 'puffs'], ['cream', 'Cream', 'application', 'applications'], ['other', 'Other', 'dose', 'doses']];
+export const MED_MEALS = [['', 'Any time'], ['before', 'Before food'], ['with', 'With food'], ['after', 'After food'], ['bed', 'At bedtime']];
+export const MED_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const REC_TYPES = [['visit', 'Doctor visit', 'user'], ['test', 'Test / report', 'file'], ['vaccine', 'Vaccination', 'shield'], ['prescription', 'Prescription', 'book'], ['bill', 'Medical bill', 'tag'], ['other', 'Other', 'file']];
+export const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+export const medForm = (k) => MED_FORMS.find((x) => x[0] === k) || MED_FORMS[0];
+export const medQty = (q, form) => { const f = medForm(form); const v = Math.round((+q || 0) * 100) / 100; return `${v} ${t(v === 1 ? f[2] : f[3])}`; };
+
+export const medsList = () => careRecs('med').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name));
+export const medById = (id) => { const r = careById(id); return r?.d?.mod === 'med' ? { ...r.d, id: r.id } : null; };
+export const doseLogMonth = (ym) => careById('care_dlog_' + ym)?.d || { mod: 'dose_log', ym, log: {} };
+export const medRecords = () => careRecs('med_rec').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+export const healthOf = (who) => careById('care_hlth_' + (who || 'me'))?.d || { mod: 'health', who: who || 'me', blood: '', allergies: '', conditions: '', doctor: '', doctorPhone: '', emergency: '' };
+export const medPeople = () => {
+  const ms = activeMembers();
+  if (!ms.length) return [{ id: S.me?.id || 'me', name: S.me?.name || t('Me') }];
+  return ms.map((m) => ({ id: m.id, name: m.id === S.me?.id ? `${m.name} (${t('You')})` : m.name }));
+};
+export const medWhoName = (who) => (!who ? (S.me?.name || t('You')) : memberById(who)?.name || who);
+
+export async function saveMed(id, d) {
+  const recId = id || uid('care_md_');
+  const doses = (Array.isArray(d.doses) ? d.doses : []).filter((x) => x && TIME_OK.test(x.time || '')).map((x) => ({ time: x.time, qty: +x.qty > 0 ? Math.min(99, Math.round(+x.qty * 100) / 100) : 1, meal: MED_MEALS.some((m) => m[0] === x.meal) ? x.meal : '' })).sort((a, b) => a.time.localeCompare(b.time));
+  const stock = d.stock === '' || d.stock == null || !(+d.stock >= 0) ? null : Math.round(+d.stock * 100) / 100;
+  const obj = { mod: 'med', name: String(d.name || '').trim().slice(0, 50), strength: String(d.strength || '').trim().slice(0, 30), form: medForm(d.form)[0], who: String(d.who || S.me?.id || ''), doses: doses.length ? doses : [{ time: '08:00', qty: 1, meal: '' }], days: Array.isArray(d.days) && d.days.length && d.days.length < 7 ? [...new Set(d.days.map(Number))].sort() : 'daily', start: DATE_OK.test(d.start || '') ? d.start : todayStr(), end: DATE_OK.test(d.end || '') ? d.end : '', stock, refillAt: clamp(Math.round(+d.refillAt || 5), 1, 30), doctor: String(d.doctor || '').trim().slice(0, 40), note: String(d.note || '').trim().slice(0, 120), active: d.active !== false };
+  await saveCare(recId, obj);
+  const target = activeMembers().some((m) => m.id === obj.who) ? obj.who : S.me?.id;
+  for (let i = 0; i < 4; i++) {
+    const dose = obj.doses[i], key = `${recId}_d${i}`;
+    if (!obj.active || !dose) { await syncCarePush(key, { at: null }); continue; }
+    const [hh, mm] = dose.time.split(':').map(Number), dt = new Date(); dt.setHours(hh, mm, 0, 0);
+    if (dt.getTime() <= Date.now()) dt.setDate(dt.getDate() + 1);
+    const mealTxt = dose.meal ? ` (${t(MED_MEALS.find((x) => x[0] === dose.meal)?.[1] || '')})` : '';
+    await syncCarePush(key, { to: target, text: `${obj.name}${obj.strength ? ' ' + obj.strength : ''} — ${medQty(dose.qty, obj.form)}${mealTxt}`, at: dt.getTime(), repeat: 'daily', tpl: 'medicine', ask: true });
+  }
+  return recId;
+}
+export async function deleteMed(id) { await delCare(id); for (let i = 0; i < 4; i++) await syncCarePush(`${id}_d${i}`, { at: null }); }
+export const medOnDay = (m, ds) => m.active && m.start <= ds && (!m.end || ds <= m.end) && (m.days === 'daily' || m.days.includes(dow(ds)));
+export function dosesOn(ds = todayStr()) {
+  const log = doseLogMonth(ymOf(ds)).log?.[ds] || {}, out = [];
+  for (const m of medsList()) {
+    if (!medOnDay(m, ds)) continue;
+    for (const d of m.doses) {
+      const key = `${m.id}@${d.time}`, e = log[key], [hh, mm] = d.time.split(':').map(Number);
+      out.push({ key, med: m, time: d.time, qty: d.qty, meal: d.meal, who: m.who, state: e?.s || '', doneAt: e?.at || 0, at: new Date(`${ds}T${pad2(hh)}:${pad2(mm)}:00`).getTime() });
+    }
+  }
+  return out.sort((a, b) => a.time.localeCompare(b.time) || a.med.name.localeCompare(b.med.name));
+}
+export async function doseMark(medId, time, ds, state) {
+  const m = medById(medId); if (!m) return;
+  const dose = m.doses.find((x) => x.time === time); if (!dose) return;
+  const ym = ymOf(ds), doc = structuredClone(doseLogMonth(ym));
+  doc.log = doc.log || {}; const day = (doc.log[ds] = doc.log[ds] || {}), key = `${medId}@${time}`, prev = day[key];
+  let newStock = m.stock;
+  if (prev?.s === 'taken' && newStock != null) newStock = Math.round((newStock + (prev.q || 0)) * 100) / 100;
+  if (!state) delete day[key];
+  else { let q = 0; if (state === 'taken' && newStock != null) { q = Math.min(dose.qty, newStock); newStock = Math.round((newStock - q) * 100) / 100; } day[key] = { s: state, at: Date.now(), q }; }
+  await saveCare('care_dlog_' + ym, doc);
+  if (newStock !== m.stock) await saveCare(medId, { ...m, stock: newStock });
+}
+export const medDailyUse = (m) => { const per = m.doses.reduce((a, d) => a + d.qty, 0); return m.days === 'daily' ? per : per * m.days.length / 7; };
+export const medDaysLeft = (m) => { if (m.stock == null) return null; const u = medDailyUse(m); return u > 0 ? Math.floor(m.stock / u + 1e-9) : null; };
+export function medRefills(today = todayStr()) {
+  const out = [];
+  for (const m of medsList()) {
+    if (!m.active || m.stock == null || (m.end && m.end < today)) continue;
+    const days = medDaysLeft(m); if (days == null || days > m.refillAt) continue;
+    if (m.end && daysUntil(m.end, today) < days) continue;
+    out.push({ med: m, days });
+  }
+  return out.sort((a, b) => a.days - b.days);
+}
+export async function medRestock(id, addQty) { const m = medById(id); if (!m || !(+addQty > 0)) return; await saveCare(id, { ...m, stock: Math.round(((m.stock || 0) + +addQty) * 100) / 100 }); }
+export function medWeek(today = todayStr()) {
+  const r = { taken: 0, skipped: 0, missed: 0, total: 0 };
+  for (let i = 1; i <= 7; i++) for (const d of dosesOn(addDays(today, -i))) { r.total++; if (d.state === 'taken') r.taken++; else if (d.state === 'skipped') r.skipped++; else r.missed++; }
+  return r;
+}
+export async function saveMedRec(id, d) {
+  const recId = id || uid('care_mr_');
+  const obj = { mod: 'med_rec', who: String(d.who || S.me?.id || ''), type: d.type || 'visit', title: String(d.title || '').trim(), date: DATE_OK.test(d.date || '') ? d.date : todayStr(), doctor: String(d.doctor || '').trim(), note: String(d.note || '').trim(), followUp: DATE_OK.test(d.followUp || '') ? d.followUp : '' };
+  await saveCare(recId, obj);
+  if (obj.followUp) await syncCarePush(recId, { text: `${t('Follow-up')}: ${obj.title}${obj.doctor ? ' (' + obj.doctor + ')' : ''}`, at: new Date(obj.followUp + 'T09:00:00').getTime(), tpl: 'medicine' });
+  return recId;
+}
+export async function saveHealth(who, d) {
+  const k = who || 'me';
+  await saveCare('care_hlth_' + k, { mod: 'health', who: k, blood: d.blood || '', allergies: (d.allergies || '').trim(), conditions: (d.conditions || '').trim(), doctor: (d.doctor || '').trim(), doctorPhone: (d.doctorPhone || '').trim(), emergency: (d.emergency || '').trim() });
+}
+
+// 3. GOING OUT / ERRANDS
+export const ERRAND_KINDS = [['buy', 'Buy', 'cart'], ['pickup', 'Pick up', 'bag'], ['give', 'Give', 'gift'], ['do', 'Do', 'check']];
+export const URGENCY = [[3, 'Urgent'], [2, 'Soon'], [1, 'Whenever']];
+export const OUT_INTERVALS = [5, 10, 15, 30, 60];
+export const OUT_HOURS = [1, 2, 3, 4];
+
+export const errandsList = () => careRecs('errand').map((r) => ({ ...r.d, id: r.id }));
+export const outingState = () => careById('care_outing')?.d || null;
+export const outingActive = (now = Date.now()) => { const o = outingState(); return !!(o && o.active && o.until > now); };
+export const errandUrgency = (e, today = todayStr()) => {
+  if (!e.due) return e.urgency || 2;
+  const d = daysUntil(e.due, today); if (d == null) return e.urgency || 2;
+  return d <= 0 ? 3 : d <= 2 ? Math.max(e.urgency || 2, 2) : (e.urgency || 2);
+};
+export async function saveErrand(id, d) {
+  const recId = id || uid('care_er_');
+  await saveCare(recId, { mod: 'errand', title: String(d.title || '').trim(), kind: d.kind || 'buy', urgency: [1, 2, 3].includes(+d.urgency) ? +d.urgency : 2, place: String(d.place || '').trim(), who: String(d.who || '').trim(), note: String(d.note || '').trim(), due: DATE_OK.test(d.due || '') ? d.due : '', done: !!d.done, doneAt: d.doneAt || 0 });
+  return recId;
+}
+export function outingList(today = todayStr()) {
+  const o = outingState(), got = new Set((o?.active && o.got) || []), out = [];
+  for (const e of errandsList()) if (!e.done || got.has('e:' + e.id)) out.push({ key: 'e:' + e.id, src: 'errand', id: e.id, title: e.title, kind: e.kind, urgency: errandUrgency(e, today), place: e.place, who: e.who, note: e.note, due: e.due });
+  for (const th of D.things().filter((x) => x.d.low)) out.push({ key: 's:' + th.id, src: 'stock', id: th.id, title: th.d.name, kind: 'buy', urgency: 2, place: '', who: '', note: D.whereIs(th), due: '' });
+  for (const x of shopExtras()) out.push({ key: 'x:' + x.id, src: 'extra', id: x.id, title: x.name, kind: 'buy', urgency: 2, place: '', who: '', note: '', due: '' });
+  for (const r of medRefills(today)) out.push({ key: 'm:' + r.med.id, src: 'med', id: r.med.id, title: `${r.med.name} (${t('medicine')})`, kind: 'buy', urgency: r.days <= 2 ? 3 : 2, place: t('Pharmacy'), who: '', note: r.days <= 0 ? t('Finished') : t('{n} days left', { n: r.days }), due: '' });
+  for (const x of out) x.got = got.has(x.key);
+  return out.sort((a, b) => (a.got - b.got) || (b.urgency - a.urgency) || (a.due || '9999').localeCompare(b.due || '9999') || a.title.localeCompare(b.title));
+}
+export const outingLeft = () => outingList().filter((x) => !x.got);
+export async function outingStart({ hours = 2, interval = 15, place = '' }) {
+  const now = Date.now(), until = now + (+hours || 2) * 3600e3;
+  await saveCare('care_outing', { mod: 'outing', active: true, startedAt: now, until, interval: +interval || 15, place: place.trim(), got: [] });
+  const left = outingLeft();
+  if (left.length) await syncCarePush('outing_nudge', { text: `${left.length} ${t('left')}: ${left.slice(0, 3).map((x) => x.title).join(', ')}`, at: now + (+interval || 15) * 60e3, tpl: 'outing' });
+}
+export async function outingStop() {
+  const o = outingState(); if (o) await saveCare('care_outing', { ...o, active: false, until: 0 });
+  await syncCarePush('outing_nudge', { at: null });
+}
+export async function outingExtend(hours = 1) { const o = outingState(); if (!o) return; await saveCare('care_outing', { ...o, active: true, until: Math.max(o.until, Date.now()) + hours * 3600e3 }); }
+export async function outingToggle(key) {
+  const list = outingList(), x = list.find((i) => i.key === key); if (!x) return;
+  const on = !x.got;
+  if (x.src === 'errand') { const r = careById(x.id); if (r) await saveCare(x.id, { ...r.d, done: on, doneAt: on ? Date.now() : 0 }); }
+  else if (x.src === 'stock' && on) { const th = D.thingById(x.id); if (th) await D.saveThing(th.id, { ...th.d, low: false }, th.aud); }
+  else if (x.src === 'extra' && on) await removeShopExtra(x.id);
+  const o = outingState();
+  if (o?.active) { const s = new Set(o.got || []); if (on) s.add(key); else s.delete(key); await saveCare('care_outing', { ...o, got: [...s] }); }
+}
+
+// 4. BILLS, OCCASIONS & PERSONAL REMINDERS
+export const BILL_EVERY = { week: 'Every week', month: 'Every month', quarter: 'Every 3 months', half: 'Every 6 months', year: 'Every year', once: 'Once' };
+const BILL_STEP = { month: 1, quarter: 3, half: 6, year: 12 };
+export const REMIND_EVERY = { once: 'Once', daily: 'Every day', weekly: 'Every week', monthly: 'Every month', yearly: 'Every year' };
+
+export const billsList = () => careRecs('bill').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (a.done - b.done) || (a.due || '').localeCompare(b.due || ''));
+export const billState = (b, today = todayStr()) => (b.done ? 'paid' : b.due < today ? 'overdue' : b.due === today ? 'today' : daysUntil(b.due, today) <= (b.lead ?? 2) ? 'soon' : 'later');
+export function billNextDue(b) { if (b.every === 'once') return null; if (b.every === 'week') return addDays(b.due, 7); return addMonths(b.due, BILL_STEP[b.every] || 1, b.day); }
+export async function saveBill(id, d) {
+  const recId = id || uid('care_bl_'), due = DATE_OK.test(d.due || '') ? d.due : todayStr();
+  const obj = { mod: 'bill', name: String(d.name || '').trim(), amount: d.amount === '' || d.amount == null ? null : +d.amount, every: d.every || 'month', due, day: +due.slice(8), lead: d.lead == null ? 2 : +d.lead, note: String(d.note || '').trim(), paid: d.paid || [], done: !!d.done };
+  await saveCare(recId, obj);
+  const at = obj.done ? null : new Date(addDays(due, -(obj.lead || 0)) + 'T09:00:00').getTime();
+  await syncCarePush(recId, { text: `${obj.name}${obj.amount ? ' (' + money(obj.amount) + ')' : ''} — ${t('due')} ${fmtDate(due)}`, at: at && at < Date.now() ? new Date(due + 'T09:00:00').getTime() : at, tpl: 'bill' });
+  return recId;
+}
+export async function payBill(id, amount) {
+  const r = careById(id); if (!r) return;
+  const b = r.d, nd = billNextDue(b);
+  const paid = (b.paid || []).concat({ at: todayStr(), due: b.due, amount: amount == null || amount === '' ? b.amount : +amount }).slice(-24);
+  await saveBill(id, { ...b, paid, due: nd || b.due, done: nd === null });
+}
+export const occasionsList = () => {
+  const from = todayStr(), isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const nextAnnual = (ds) => { const md = ds.slice(-5); let y = +from.slice(0, 4); const mk = (yy) => (md === '02-29' && !isLeap(yy) ? `${yy}-02-28` : `${yy}-${md}`); let c = mk(y); if (c < from) c = mk(y + 1); return c; };
+  return careRecs('occasion').map((r) => { const o = r.d, d = o.repeat === 'once' ? o.date : nextAnnual(o.date); return { ...o, id: r.id, nextDate: d, days: daysUntil(d, from) ?? 999 }; }).filter((o) => o.repeat !== 'once' || o.days >= 0).sort((a, b) => a.days - b.days);
+};
+export async function saveOccasion(id, d) {
+  const recId = id || uid('care_oc_');
+  const obj = { mod: 'occasion', title: String(d.title || '').trim(), date: DATE_OK.test(d.date || '') ? d.date : todayStr(), kind: d.kind || 'birthday', repeat: d.repeat === 'once' ? 'once' : 'yearly', note: String(d.note || '').trim() };
+  await saveCare(recId, obj);
+  const at = new Date(obj.date + 'T09:00:00').getTime();
+  await syncCarePush(recId, { text: obj.title, at: at < Date.now() ? new Date(addDays(todayStr(), 1) + 'T09:00:00').getTime() : at, repeat: obj.repeat === 'yearly' ? 'yearly' : 'once' });
+  return recId;
+}
+export const todosList = () => careRecs('todo').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (a.done - b.done) || (a.date || '').localeCompare(b.date || ''));
+export async function saveTodo(id, d) {
+  const recId = id || uid('care_td_'), date = DATE_OK.test(d.date || '') ? d.date : todayStr();
+  const obj = { mod: 'todo', title: String(d.title || '').trim(), date, time: TIME_OK.test(d.time || '') ? d.time : '', repeat: d.repeat || 'once', note: String(d.note || '').trim(), day: +date.slice(8), done: !!d.done };
+  await saveCare(recId, obj);
+  await syncCarePush(recId, { text: obj.title, at: obj.done ? null : new Date(`${date}T${obj.time || '09:00'}:00`).getTime(), repeat: obj.repeat });
+  return recId;
+}
+export async function completeTodo(id) {
+  const r = careById(id); if (!r) return;
+  const x = r.d, step = x.repeat === 'daily' ? addDays(x.date, 1) : x.repeat === 'weekly' ? addDays(x.date, 7) : x.repeat === 'monthly' ? addMonths(x.date, 1, x.day) : x.repeat === 'yearly' ? addMonths(x.date, 12, x.day) : null;
+  if (step) await saveTodo(id, { ...x, date: step, done: false }); else await saveTodo(id, { ...x, done: true });
+}
+
+// 5. DELIVERIES
+export const DLV_KINDS = [['milk', 'Milk', 'drop', 'litre', 1, 60, 'daily'], ['paper', 'Newspaper', 'file', 'copy', 1, 6, 'daily'], ['water', 'Water can', 'drop', 'can', 1, 40, 'daily'], ['tiffin', 'Tiffin', 'food', 'box', 1, 80, 'daily'], ['flowers', 'Flowers', 'leaf', 'packet', 1, 10, 'daily'], ['gas', 'Gas cylinder', 'flame', 'cylinder', 1, 950, 'each'], ['other', 'Other', 'bag', 'piece', 1, 0, 'daily']];
+export const dlvKind = (k) => DLV_KINDS.find((x) => x[0] === k) || DLV_KINDS[DLV_KINDS.length - 1];
+export const dlvList = () => careRecs('delivery').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => a.mode.localeCompare(b.mode) || a.name.localeCompare(b.name));
+export const dlvById = (id) => { const r = careById(id); return r?.d?.mod === 'delivery' ? { ...r.d, id: r.id } : null; };
+export const dlvLogDoc = (id) => careById('care_dlx_' + id)?.d || { mod: 'dlv_log', did: id, ex: {}, pays: [] };
+const dlvQ = (n) => Math.round(clamp(+n || 0, 0, 99) * 4) / 4;
+const dlvRound = (n) => Math.round((+n || 0) * 100) / 100;
+
+export async function saveDelivery(id, d) {
+  const recId = id || uid('care_dl_'), k = dlvKind(d.kind), mode = d.mode === 'each' || d.mode === 'daily' ? d.mode : k[6];
+  const prev = id ? dlvById(id) : null, price = d.price === '' || d.price == null ? k[5] : Math.max(0, +d.price || 0);
+  let prices = prev?.prices ? [...prev.prices] : [];
+  if (prev && prev.price !== price) { if (!prices.length) prices = [[prev.start, prev.price]]; prices = prices.filter((p) => p[0] !== todayStr()).concat([[todayStr(), price]]).sort((a, b) => a[0].localeCompare(b[0])); }
+  await saveCare(recId, { mod: 'delivery', name: (d.name || '').trim() || t(k[1]), kind: k[0], icon: d.icon || k[2], mode, unit: (d.unit || k[3]).trim() || k[3], qty: dlvQ(d.qty) || k[4], price, prices, days: Array.isArray(d.days) && d.days.length ? [...new Set(d.days.map(Number))].sort() : [0, 1, 2, 3, 4, 5, 6], start: DATE_OK.test(d.start || '') ? d.start : todayStr().slice(0, 8) + '01', end: d.end || '', vendor: (d.vendor || '').trim(), phone: (d.phone || '').trim(), upi: cleanUpi(d.upi), note: (d.note || '').trim(), events: Array.isArray(d.events) ? d.events : (prev?.events || []), every: clamp(Math.round(+d.every || 45), 7, 365), lead: clamp(Math.round(d.lead ?? 5), 0, 30) });
+  return recId;
+}
+export function dlvPriceOn(d, ds) { const p = d.prices || []; if (!p.length) return d.price; const b = p.filter((x) => x[0] <= ds); return b.length ? b[b.length - 1][1] : p[0][1]; }
+export function dlvDay(d, ds) {
+  const ex = dlvLogDoc(d.id).ex?.[ds], pre = ds < d.start, post = !!d.end && ds > d.end, sched = !pre && !post && d.days.includes(dow(ds));
+  const usual = sched ? d.qty : 0, q = ex !== undefined ? ex : usual;
+  const kind = pre || post ? 'pre' : sched ? (q === 0 ? 'skip' : q !== usual ? 'chg' : 'ok') : (q > 0 ? 'chg' : 'off');
+  return { ds, sched, q, usual, kind, amount: dlvRound(q * dlvPriceOn(d, ds)) };
+}
+export async function dlvSetDay(d, ds, q) {
+  q = dlvQ(q); const doc = structuredClone(dlvLogDoc(d.id)); doc.ex = doc.ex || {};
+  const usual = d.days.includes(dow(ds)) ? d.qty : 0;
+  if (q === usual) delete doc.ex[ds]; else doc.ex[ds] = q;
+  await saveCare('care_dlx_' + d.id, doc);
+}
+export async function dlvPauseRange(d, from, to) {
+  const doc = structuredClone(dlvLogDoc(d.id)); doc.ex = doc.ex || {};
+  for (let ds = from, g = 0; ds <= to && g < 90; ds = addDays(ds, 1), g++) doc.ex[ds] = 0;
+  await saveCare('care_dlx_' + d.id, doc);
+}
+export function dlvMonth(d, ym, today = todayStr()) {
+  const cur = ymOf(today), last = ym === cur ? +today.slice(8) : ym < cur ? ymDays(ym) : 0;
+  let count = 0, qty = 0, amount = 0, skipped = 0, changed = 0;
+  for (let i = 1; i <= last; i++) { const x = dlvDay(d, `${ym}-${pad2(i)}`); if (x.q > 0) { count++; qty += x.q; amount += x.amount; } if (x.kind === 'skip') skipped++; else if (x.kind === 'chg') changed++; }
+  amount = dlvRound(amount);
+  const pays = (dlvLogDoc(d.id).pays || []).filter((p) => p.ym === ym), paid = dlvRound(pays.reduce((s, p) => s + (+p.amount || 0), 0)), due = Math.max(0, dlvRound(amount - paid));
+  const state = amount <= 0 && !paid ? 'none' : due <= 0 ? 'paid' : paid > 0 ? 'partial' : ym < cur ? 'due' : 'running';
+  return { ym, count, qty: dlvRound(qty), amount, paid, due, skipped, changed, state, pays };
+}
+export async function dlvPay(d, ym, amount, note = '') { const doc = structuredClone(dlvLogDoc(d.id)); doc.pays = doc.pays || []; doc.pays.push({ id: uid('dp'), ym, amount: dlvRound(+amount || 0), at: todayStr(), note: note.trim() }); await saveCare('care_dlx_' + d.id, doc); }
+export function dlvNext(d, today = todayStr()) {
+  const ev = (d.events || []).slice().sort((a, b) => a.at.localeCompare(b.at)); if (d.mode !== 'each' || !ev.length) return null;
+  const gaps = []; for (let i = 1; i < ev.length; i++) gaps.push(daysUntil(ev[i].at, ev[i - 1].at));
+  const rec = gaps.slice(-4).filter((g) => g > 0), gap = rec.length ? Math.round(rec.reduce((s, g) => s + g, 0) / rec.length) : d.every;
+  const last = ev[ev.length - 1].at, next = addDays(last, Math.max(7, gap));
+  return { last, gap, next, days: daysUntil(next, today) };
+}
+export async function dlvAddEvent(d, at, cost) {
+  const ev = (d.events || []).concat({ at: at || todayStr(), qty: 1, cost: cost === '' || cost == null ? d.price : +cost }).sort((a, b) => a.at.localeCompare(b.at)).slice(-60);
+  await saveCare(d.id, { ...d, events: ev });
+}
+export function dlvStatement(d, ym) {
+  const m = dlvMonth(d, ym), L = [`${d.name} — ${monthLabel(ym)}`];
+  if (d.vendor) L.push(d.vendor);
+  L.push(`${m.count} deliveries · ${m.qty} ${d.unit}`, `${t('Total')}: ${money(m.amount)}`);
+  if (m.paid) L.push(`${t('Paid')}: ${money(m.paid)}`);
+  L.push(`${t('To pay')}: ${money(m.due)}`);
+  return L.join('\n');
+}
+
+// 6. MEALS
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
+export const MEAL_LABEL = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' };
+export const DISH_TAGS = ['veg', 'egg', 'nonveg', 'jain', 'no onion-garlic', 'sweet', 'quick', 'light'];
+export const COMMON_DISHES = [
+  ['Poha', 'breakfast', 'veg,quick,light', 'poha,onion,potato,green chilli,curry leaves,lemon,oil'],
+  ['Upma', 'breakfast', 'veg,quick', 'sooji,onion,green chilli,curry leaves,oil'],
+  ['Aloo paratha', 'breakfast', 'veg', 'atta,potato,green chilli,coriander,ghee'],
+  ['Idli sambar', 'breakfast', 'veg,light', 'rice,toor dal,tomato,onion,tamarind'],
+  ['Masala dosa', 'breakfast', 'veg', 'rice,toor dal,potato,onion,oil'],
+  ['Besan chilla', 'breakfast', 'veg,quick', 'besan,onion,tomato,green chilli,oil'],
+  ['Thepla & dahi', 'breakfast,dinner', 'veg,quick', 'atta,methi,curd,turmeric,oil'],
+  ['Dhokla', 'breakfast,snack', 'veg,light', 'besan,curd,mustard seeds,green chilli'],
+  ['Dal tadka', 'lunch,dinner', 'veg,light', 'toor dal,onion,tomato,garlic,cumin,ghee'],
+  ['Dal makhani', 'dinner', 'veg', 'rajma,urad dal,tomato,butter,cream'],
+  ['Rajma chawal', 'lunch,dinner', 'veg', 'rajma,rice,onion,tomato,ginger,garlic'],
+  ['Chole', 'lunch,dinner', 'veg', 'chole,onion,tomato,ginger,garlic'],
+  ['Aloo gobi', 'lunch,dinner', 'veg', 'potato,cauliflower,onion,tomato,turmeric'],
+  ['Bhindi sabzi', 'lunch,dinner', 'veg', 'bhindi,onion,turmeric,cumin,oil'],
+  ['Palak paneer', 'dinner', 'veg', 'spinach,paneer,onion,tomato,garlic'],
+  ['Matar paneer', 'dinner', 'veg', 'paneer,peas,onion,tomato,ginger'],
+  ['Paneer bhurji', 'dinner', 'veg,quick', 'paneer,onion,tomato,green chilli'],
+  ['Mix veg', 'lunch,dinner', 'veg', 'potato,carrot,beans,peas,onion,tomato'],
+  ['Lauki sabzi', 'lunch,dinner', 'veg,light', 'lauki,tomato,cumin,turmeric'],
+  ['Kadhi chawal', 'lunch', 'veg', 'curd,besan,rice,turmeric,curry leaves'],
+  ['Khichdi', 'dinner', 'veg,light,no onion-garlic', 'rice,moong dal,turmeric,ghee,cumin'],
+  ['Veg pulao', 'lunch,dinner', 'veg', 'rice,carrot,beans,peas,onion,ghee'],
+  ['Pav bhaji', 'dinner,snack', 'veg', 'potato,peas,tomato,onion,butter,pav'],
+  ['Roti sabzi', 'lunch,dinner', 'veg', 'atta,potato,tomato,onion,oil'],
+  ['Egg bhurji', 'breakfast,dinner', 'egg,quick', 'egg,onion,tomato,green chilli'],
+  ['Chicken curry', 'lunch,dinner', 'nonveg', 'chicken,onion,tomato,ginger,garlic'],
+  ['Tomato soup', 'snack,dinner', 'veg,light', 'tomato,butter,pepper'],
+].map(([name, meal, tags, ing]) => ({ name, meal: meal.split(','), tags: tags.split(','), ingredients: ing.split(',') }));
+
+export const dishesList = () => careRecs('dish').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (b.fav - a.fav) || a.name.localeCompare(b.name));
+export const dishById = (id) => { const r = careById(id); return r?.d?.mod === 'dish' ? { ...r.d, id: r.id } : null; };
+export const mealPlanMonth = (ym) => careById('care_mp_' + ym)?.d || { mod: 'meal_plan', ym, days: {} };
+export const planGet = (ds) => { const p = mealPlanMonth(ymOf(ds)).days?.[ds] || {}; return { breakfast: p.breakfast || [], lunch: p.lunch || [], dinner: p.dinner || [], snack: p.snack || [] }; };
+export async function saveDish(id, d) {
+  const recId = id || uid('care_dh_');
+  const ings = (Array.isArray(d.ingredients) ? d.ingredients : String(d.ingredients || '').split(',')).map((x) => (typeof x === 'string' ? x.trim() : x?.name?.trim())).filter(Boolean);
+  await saveCare(recId, { mod: 'dish', name: String(d.name || '').trim(), meal: (d.meal || []).filter((m) => MEALS.includes(m)), tags: (d.tags || []).filter(Boolean), ingredients: ings, note: String(d.note || '').trim(), fav: !!d.fav, lastCooked: d.lastCooked || '', cooked: d.cooked || 0 });
+  return recId;
+}
+export async function planAdd(ds, meal, dishId) {
+  const ym = ymOf(ds), doc = structuredClone(mealPlanMonth(ym));
+  doc.days = doc.days || {}; doc.days[ds] = doc.days[ds] || {}; doc.days[ds][meal] = doc.days[ds][meal] || [];
+  if (!doc.days[ds][meal].includes(dishId)) doc.days[ds][meal].push(dishId);
+  await saveCare('care_mp_' + ym, doc);
+}
+export async function planRemove(ds, meal, dishId) {
+  const ym = ymOf(ds), doc = structuredClone(mealPlanMonth(ym));
+  if (!doc.days?.[ds]?.[meal]) return;
+  doc.days[ds][meal] = doc.days[ds][meal].filter((x) => x !== dishId);
+  await saveCare('care_mp_' + ym, doc);
+}
+export function dishStockStatus(dish) {
+  const ths = D.things(), have = [], missing = [], unknown = [];
+  for (const ing of dish.ingredients || []) {
+    const low = ing.toLowerCase(), hit = ths.find((x) => x.d.name.toLowerCase().includes(low) || low.includes(x.d.name.toLowerCase()));
+    if (!hit) unknown.push(ing); else if (hit.d.low) missing.push(ing); else have.push(ing);
+  }
+  const tracked = have.length + missing.length;
+  return { have, missing, unknown, tracked, ready: tracked > 0 && !missing.length };
+}
+export function suggestDish(meal, ds = todayStr(), skip = []) {
+  const planned = new Set(Object.values(planGet(ds)).flat());
+  const c = dishesList().filter((d) => (!d.meal.length || d.meal.includes(meal)) && !skip.includes(d.id) && !planned.has(d.id));
+  return c.length ? c.sort((a, b) => (dishStockStatus(b).ready - dishStockStatus(a).ready) || (b.fav - a.fav) || (a.lastCooked || '').localeCompare(b.lastCooked || ''))[0] : null;
+}
+export function menuText(ds) {
+  const p = planGet(ds), L = [t('Menu for {d}', { d: fmtDateLong(ds) })];
+  for (const m of MEALS) if (p[m].length) L.push(`${t(MEAL_LABEL[m])}: ${p[m].map((id) => dishById(id)?.name).filter(Boolean).join(', ')}`);
+  return L.length > 1 ? L.join('\n') : '';
+}
+
+// 7. HOME UPKEEP
+export const UP_UNITS = { day: 'Days', week: 'Weeks', month: 'Months', year: 'Years' };
+export const UP_TEMPLATES = [
+  ['LPG cylinder', 'flame', 6, 'week', 5], ['RO filter change', 'drop', 6, 'month', 7], ['Water tank cleaning', 'drop', 6, 'month', 7], ['AC service', 'plug', 6, 'month', 14],
+  ['Geyser check', 'bolt', 1, 'year', 14], ['Pest control', 'leaf', 3, 'month', 7], ['Chimney cleaning', 'broom', 6, 'month', 7], ['Inverter battery water', 'bolt', 2, 'month', 3],
+  ['Car service', 'car', 6, 'month', 10], ['Bike service', 'car', 6, 'month', 7], ['Car insurance renewal', 'shield', 1, 'year', 30], ['Pollution (PUC) certificate', 'car', 1, 'year', 14],
+  ['Home insurance renewal', 'home', 1, 'year', 30], ['Curtains & sofa wash', 'shirt', 6, 'month', 7], ['Medicine box expiry check', 'pill', 6, 'month', 3],
+];
+export const upkeepList = () => careRecs('upkeep').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (a.next || '').localeCompare(b.next || ''));
+export const upAdd = (ds, every, day) => (every.unit === 'day' ? addDays(ds, every.n) : every.unit === 'week' ? addDays(ds, 7 * every.n) : addMonths(ds, every.unit === 'year' ? 12 * every.n : every.n, day || +ds.slice(8)));
+export const upEveryText = (e) => (e.n === 1 ? t('Every {u}', { u: e.unit }) : t('Every {n} {u}s', { n: e.n, u: e.unit }));
+export function upkeepState(u, today = todayStr()) {
+  if (u.paused) return 'paused';
+  const d = daysUntil(u.next, today); if (d == null) return 'later';
+  return d < 0 ? 'overdue' : d === 0 ? 'today' : d <= (u.lead || 0) ? 'soon' : u.next.slice(0, 7) === today.slice(0, 7) ? 'month' : 'later';
+}
+export function upkeepGroups(today = todayStr()) {
+  const g = { overdue: [], month: [], later: [], paused: [] };
+  for (const u of upkeepList()) { const s = upkeepState(u, today); (s === 'paused' ? g.paused : s === 'overdue' ? g.overdue : s === 'later' ? g.later : g.month).push(u); }
+  return g;
+}
+export const upkeepSpend = (year = todayStr().slice(0, 4)) => upkeepList().reduce((a, u) => a + (u.history || []).filter((x) => (x.at || '').slice(0, 4) === year).reduce((b, x) => b + (+x.cost || 0), 0), 0);
+export async function saveUpkeep(id, d) {
+  const recId = id || uid('care_up_');
+  const every = { n: Math.max(1, Math.round(+(d.every?.n ?? d.n) || 1)), unit: UP_UNITS[d.every?.unit || d.unit] ? (d.every?.unit || d.unit) : 'month' };
+  const next = DATE_OK.test(d.next || '') ? d.next : addDays(todayStr(), 7);
+  const obj = { mod: 'upkeep', name: String(d.name || '').trim(), icon: d.icon || 'wrench', every, last: d.last || '', next, day: +(d.day || next.slice(8)), lead: clamp(Math.round(d.lead ?? 7), 0, 30), vendor: String(d.vendor || '').trim(), cost: d.cost === '' || d.cost == null ? null : +d.cost, note: String(d.note || '').trim(), paused: !!d.paused, history: (d.history || []).slice(-20) };
+  await saveCare(recId, obj);
+  const at = obj.paused ? null : new Date(addDays(next, -obj.lead) + 'T09:00:00').getTime();
+  await syncCarePush(recId, { text: `${obj.name} — ${t('due')} ${fmtDate(next)}`, at: at && at < Date.now() ? new Date(next + 'T09:00:00').getTime() : at });
+  return recId;
+}
+export async function upkeepDone(id, cost = null, note = '') {
+  const r = careById(id); if (!r) return;
+  const u = r.d, at = todayStr(), nx = upAdd(at, u.every, +at.slice(8));
+  const hist = (u.history || []).concat({ at, cost: cost === '' || cost == null ? u.cost : +cost, note }).slice(-20);
+  await saveUpkeep(id, { ...u, last: at, next: nx, cost: cost === '' || cost == null ? u.cost : +cost, history: hist });
+}
+
+// 8. ENCRYPTED DOCUMENT VAULT
+export const VAULT_KINDS = [['aadhaar', 'Aadhaar', 'file'], ['pan', 'PAN card', 'file'], ['passport', 'Passport', 'plane'], ['licence', 'Driving licence', 'car'], ['voter', 'Voter ID', 'file'], ['insurance', 'Insurance policy', 'shield'], ['motor', 'Vehicle insurance', 'shield'], ['puc', 'Pollution (PUC)', 'leaf'], ['property', 'Property papers', 'home'], ['rent', 'Rent agreement', 'home'], ['bank', 'Bank account', 'wallet'], ['warranty', 'Warranty card', 'tag'], ['other', 'Other', 'file']];
+export const vaultKind = (k) => VAULT_KINDS.find((x) => x[0] === k) || VAULT_KINDS[VAULT_KINDS.length - 1];
+export const vaultLockDoc = () => careById('care_vlock')?.d || null;
+export const vaultEntries = () => careRecs('vault_entry').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || a.label.localeCompare(b.label));
+export const vaultExpiryState = (e, today = todayStr()) => { if (!e.expiry) return 'none'; const d = daysUntil(e.expiry, today); return d == null ? 'none' : d < 0 ? 'expired' : d <= 30 ? 'soon' : 'ok'; };
+let vKey = null, vLast = 0;
+export const vaultIsOpen = () => { if (vKey && Date.now() - vLast > 5 * 60e3) vKey = null; return !!vKey; };
+export const vaultTouch = () => { if (vKey) vLast = Date.now(); };
+export const vaultLockNow = () => { vKey = null; };
+async function deriveVaultKey(secret, salt, iters = 200000) {
+  const base = await crypto.subtle.importKey('raw', te.encode('kh-vault:' + secret), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iters }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function vEnc(key, obj) { const iv = rnd(12), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(obj)))); return { iv: b64u.enc(iv), ct: b64u.enc(ct) }; }
+async function vDec(key, enc) { return JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u.dec(enc.iv) }, key, b64u.dec(enc.ct)))); }
+export async function vaultSetup(secret, mode = 'pin') {
+  const salt = rnd(16), iters = 200000, key = await deriveVaultKey(secret, salt, iters), check = await vEnc(key, { ok: 'kahan-vault' });
+  await saveCare('care_vlock', { mod: 'vault_lock', mode, salt: b64u.enc(salt), iters, check }, 'me');
+  vKey = key; vLast = Date.now();
+}
+export async function vaultUnlock(secret) {
+  const lock = vaultLockDoc(); if (!lock) return false;
+  const key = await deriveVaultKey(secret, b64u.dec(lock.salt), lock.iters || 200000);
+  try { const res = await vDec(key, lock.check); if (res?.ok !== 'kahan-vault') return false; vKey = key; vLast = Date.now(); return true; } catch { return false; }
+}
+export async function vaultSaveEntry(id, meta, body) {
+  if (!vaultIsOpen()) throw new Error(t('Unlock the vault first'));
+  const recId = id || uid('care_ve_'), enc = await vEnc(vKey, { holder: (body.holder || '').trim(), number: (body.number || '').trim(), notes: (body.notes || '').trim() });
+  const obj = { mod: 'vault_entry', kind: vaultKind(meta.kind)[0], label: (meta.label || '').trim() || t(vaultKind(meta.kind)[1]), expiry: DATE_OK.test(meta.expiry || '') ? meta.expiry : '', enc };
+  await saveCare(recId, obj, 'me');
+  if (obj.expiry) { const at = new Date(addDays(obj.expiry, -14) + 'T09:00:00').getTime(); await syncCarePush(recId, { text: `${obj.label} — ${t('expires')} ${fmtDate(obj.expiry)}`, at: at < Date.now() ? new Date(obj.expiry + 'T09:00:00').getTime() : at }); }
+  return recId;
+}
+export async function vaultOpenEntry(entry) { if (!vaultIsOpen()) throw new Error(t('Vault is locked')); vaultTouch(); return vDec(vKey, entry.enc); }
+export async function vaultRenewExpiry(id, newExpiry) { const r = careById(id); if (!r || !DATE_OK.test(newExpiry || '')) return; await saveCare(id, { ...r.d, expiry: newExpiry }, 'me'); }
+
+// 9. FESTIVALS
+export const FEST_GROUPS = [['hindu', 'Hindu'], ['muslim', 'Muslim'], ['christian', 'Christian'], ['sikh', 'Sikh'], ['buddhist', 'Buddhist'], ['national', 'National']];
+export const FESTIVALS = [
+  { id: 'lohri', n: 'Lohri', g: 'sikh', md: '01-13', tip: 'Bonfire, peanuts, gajak and rewri.' },
+  { id: 'sankranti', n: 'Makar Sankranti', g: 'hindu', d: { 2027: '01-15', 2028: '01-15' }, tip: 'Til-gud, khichdi and kites.' },
+  { id: 'pongal', n: 'Pongal', g: 'hindu', d: { 2027: '01-15', 2028: '01-15' }, tip: 'New rice, jaggery and sugarcane.' },
+  { id: 'republic', n: 'Republic Day', g: 'national', md: '01-26' },
+  { id: 'vasant', n: 'Vasant Panchami', g: 'hindu', d: { 2027: '02-11', 2028: '01-31' }, tip: 'Yellow clothes and Saraswati puja.' },
+  { id: 'shivaratri', n: 'Maha Shivaratri', g: 'hindu', d: { 2027: '03-06', 2028: '02-23' }, tip: 'Fasting and prayers.' },
+  { id: 'holi', n: 'Holi', g: 'hindu', d: { 2027: '03-22', 2028: '03-11' }, tip: 'Colours, gujiya and thandai.' },
+  { id: 'ugadi', n: 'Ugadi / Gudi Padwa', g: 'hindu', d: { 2027: '04-07', 2028: '03-27' }, tip: 'Mango leaves at the door.' },
+  { id: 'ramnavami', n: 'Ram Navami', g: 'hindu', d: { 2027: '04-15', 2028: '04-03' }, tip: 'Prasad and fasting.' },
+  { id: 'baisakhi', n: 'Baisakhi', g: 'sikh', d: { 2027: '04-14', 2028: '04-13' }, tip: 'Harvest festival and sweets.' },
+  { id: 'akshaya', n: 'Akshaya Tritiya', g: 'hindu', d: { 2027: '05-09', 2028: '04-27' }, tip: 'Auspicious day.' },
+  { id: 'buddha', n: 'Buddha Purnima', g: 'buddhist', d: { 2027: '05-20', 2028: '05-08' } },
+  { id: 'eidfitr', n: 'Eid-ul-Fitr', g: 'muslim', d: { 2027: '03-10', 2028: '02-27' }, tip: 'Sweets, new clothes and gifts.' },
+  { id: 'eidadha', n: 'Eid-ul-Adha', g: 'muslim', d: { 2027: '05-17', 2028: '05-06' }, tip: 'Prayers, family meals and gifts.' },
+  { id: 'rakhi', n: 'Raksha Bandhan', g: 'hindu', d: { 2027: '08-17', 2028: '08-05' }, tip: 'Rakhi and sweets.' },
+  { id: 'independence', n: 'Independence Day', g: 'national', md: '08-15' },
+  { id: 'janmashtami', n: 'Janmashtami', g: 'hindu', d: { 2027: '08-25', 2028: '08-13' }, tip: 'Decorations and makhan.' },
+  { id: 'ganesh', n: 'Ganesh Chaturthi', g: 'hindu', d: { 2027: '09-04', 2028: '08-23' }, tip: 'Idol, modak and flowers.' },
+  { id: 'onam', n: 'Onam', g: 'hindu', d: { 2027: '09-12', 2028: '09-01' }, tip: 'Sadya and flower rangoli.' },
+  { id: 'gandhi', n: 'Gandhi Jayanti', g: 'national', md: '10-02' },
+  { id: 'navratri', n: 'Navratri begins', g: 'hindu', d: { 2027: '09-30', 2028: '09-19' }, tip: 'Garba, fasting food and pooja.' },
+  { id: 'dussehra', n: 'Dussehra', g: 'hindu', d: { 2027: '10-09', 2028: '09-27' } },
+  { id: 'karwa', n: 'Karwa Chauth', g: 'hindu', d: { 2027: '10-18', 2028: '10-07' }, tip: 'Sargi, mehendi and moon.' },
+  { id: 'dhanteras', n: 'Dhanteras', g: 'hindu', d: { 2027: '10-27', 2028: '10-15' }, tip: 'Gold, silver or new utensils.' },
+  { id: 'diwali', n: 'Diwali', g: 'hindu', d: { 2027: '10-29', 2028: '10-17' }, tip: 'Lights, sweets and helper gifts.' },
+  { id: 'bhaidooj', n: 'Bhai Dooj', g: 'hindu', d: { 2027: '10-31', 2028: '10-19' }, tip: 'Tilak and sweets.' },
+  { id: 'chhath', n: 'Chhath Puja', g: 'hindu', d: { 2027: '11-04', 2028: '10-23' }, tip: 'Fasting, fruit and thekua.' },
+  { id: 'gurpurab', n: 'Guru Nanak Jayanti', g: 'sikh', d: { 2027: '11-14', 2028: '11-02' }, tip: 'Prayers and langar.' },
+  { id: 'christmas', n: 'Christmas', g: 'christian', md: '12-25', tip: 'Cake, lights and gifts.' },
+];
+export const festCfg = () => careById('care_fest')?.d || { mod: 'fest', follow: {}, lead: 7 };
+export async function saveFestCfg(cfg) { await saveCare('care_fest', { mod: 'fest', follow: cfg.follow || {}, lead: cfg.lead || 7 }); }
+export function festUpcoming(daysAhead = 365, from = todayStr()) {
+  const to = addDays(from, daysAhead), out = [];
+  for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) for (const f of FESTIVALS) { const md = f.md || f.d?.[y]; if (!md) continue; const ds = `${y}-${md}`; if (ds >= from && ds <= to) out.push({ f, ds, days: daysUntil(ds, from) }); }
+  return out.sort((a, b) => a.ds.localeCompare(b.ds));
+}
+
+// 10. SHOPPING, LEAVE CHECKLIST, HANDOVER & STILL THERE
+export const shopExtras = () => careById('care_shop')?.d?.items || [];
+export async function addShopExtra(name) { name = String(name || '').trim(); if (!name) return; await saveCare('care_shop', { mod: 'shop', items: shopExtras().concat({ id: uid('sx'), name, at: Date.now() }) }); }
+export async function removeShopExtra(id) { await saveCare('care_shop', { mod: 'shop', items: shopExtras().filter((x) => x.id !== id) }); }
+const DEFAULT_LEAVE = ['Turn off gas cylinder valve', 'Switch off geysers & AC mains', 'Lock balcony & back doors', 'Pause daily milk / newspaper delivery', 'Inform maid / helper', 'Water indoor plants', 'Pack daily medicines & chargers', 'Take house keys & ID cards'];
+export const leaveDoc = () => careById('care_leave')?.d || { mod: 'leave', items: DEFAULT_LEAVE.map((text, i) => ({ id: 'lc' + i, text, done: false })), away: null };
+export const awayActive = () => !!leaveDoc().away;
+export async function saveLeave(d) { await saveCare('care_leave', { mod: 'leave', items: d.items || [], away: d.away || null }); }
+export const stillThereList = (daysOld = 90) => D.things().filter((th) => (th.d.checkedAt || th.updated || th.created || 0) < Date.now() - daysOld * 864e5).sort((a, b) => (a.updated || 0) - (b.updated || 0));
+export function handoverText() {
+  const L = [`${homeName()} — ${t('Handover card')}`, ''];
+  const ms = activeMembers(); if (ms.length) L.push(`${t('Family')}: ${ms.map((m) => m.name).join(', ')}`);
+  const st = staffList().filter((s) => s.active); if (st.length) { L.push('', t('Helpers')); for (const s of st) L.push(`• ${s.name}${s.job ? ' (' + s.job + ')' : ''}${s.phone ? ' · ' + s.phone : ''}`); }
+  const dl = dlvList(); if (dl.length) { L.push('', t('Deliveries')); for (const d of dl) L.push(`• ${d.name}: ${d.qty} ${d.unit}${d.vendor ? ' · ' + d.vendor : ''}${d.phone ? ' · ' + d.phone : ''}`); }
+  const md = medsList().filter((m) => m.active); if (md.length) { L.push('', t('Daily medicines')); for (const m of md) L.push(`• ${m.name}${m.strength ? ' ' + m.strength : ''} (${medWhoName(m.who)}): ${m.doses.map((x) => x.time).join(', ')}`); }
+  const bl = billsList().filter((b) => !b.done).slice(0, 5); if (bl.length) { L.push('', t('Upcoming bills')); for (const b of bl) L.push(`• ${b.name}${b.amount ? ' ' + money(b.amount) : ''} — ${fmtDate(b.due)}`); }
+  const ths = D.things().slice(0, 15); if (ths.length) { L.push('', t('Key places')); for (const th of ths) L.push(`• ${th.d.name}: ${D.whereIs(th)}`); }
+  return L.join('\n');
+}
+export function careUpcoming(daysAhead = 14) {
+  const today = todayStr(), out = [];
+  for (const b of billsList().filter((x) => !x.done)) { const d = daysUntil(b.due, today); if (d != null && d <= daysAhead) out.push({ icon: 'card', title: b.name, sub: `${relDate(b.due)}${b.amount ? ' · ' + money(b.amount) : ''}`, late: d < 0, to: 'bills', d }); }
+  for (const u of upkeepList().filter((x) => !x.paused)) { const d = daysUntil(u.next, today); if (d != null && d <= daysAhead) out.push({ icon: u.icon || 'wrench', title: u.name, sub: relDate(u.next), late: d < 0, to: 'upkeep', d }); }
+  for (const r of medRefills(today)) out.push({ icon: 'pill', title: t('{n} running low', { n: r.med.name }), sub: r.days <= 0 ? t('Finished') : t('{n} days left', { n: r.days }), late: r.days <= 1, to: 'meds', d: r.days });
+  for (const o of occasionsList()) if (o.days <= daysAhead) out.push({ icon: o.kind === 'anniversary' ? 'heart' : 'gift', title: o.title, sub: relDate(o.nextDate), late: false, to: 'bills', d: o.days });
+  for (const td of todosList().filter((x) => !x.done)) { const d = daysUntil(td.date, today); if (d != null && d <= daysAhead) out.push({ icon: 'bell', title: td.title, sub: `${relDate(td.date)}${td.time ? ' · ' + td.time : ''}`, late: d < 0, to: 'bills', d }); }
+  for (const v of vaultEntries()) { const d = daysUntil(v.expiry, today); if (d != null && d <= 30) out.push({ icon: 'lock', title: v.label, sub: d < 0 ? t('Expired') : t('Expires {x}', { x: relDate(v.expiry) }), late: d < 0, to: 'vault', d }); }
+  const fcfg = festCfg(); for (const x of festUpcoming(daysAhead, today)) if (fcfg.follow?.[x.f.id]) out.push({ icon: 'lamp', title: x.f.n, sub: relDate(x.ds), late: false, to: 'festivals', d: x.days });
+  return out.sort((a, b) => a.d - b.d).slice(0, 8);
+}

@@ -11,7 +11,11 @@ export function nextDue(due, meta, t) {
   const rep = meta.repeat || 'once', tz = (meta.tz ?? 330) * 60e3;
   if (rep === 'once') return null;
   let d = due;
-  const step = () => { if (rep === 'yearly') { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() + 1); d = x.getTime(); } else d += rep === 'weekly' ? 7 * DAY : DAY; };
+  const step = () => {
+    if (rep === 'yearly') { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() + 1); d = x.getTime(); }
+    else if (rep === 'monthly') { const x = new Date(d); x.setUTCMonth(x.getUTCMonth() + 1); d = x.getTime(); }
+    else d += rep === 'weekly' ? 7 * DAY : DAY;
+  };
   step(); let guard = 0;
   while ((d <= t || (rep === 'weekdays' && [0, 6].includes(new Date(d + tz).getUTCDay()))) && guard++ < 800) step();
   return d;
@@ -31,7 +35,7 @@ export async function tick(env, t = Date.now(), o = {}) {
     if (!claim.meta.changes) continue;
     const wraps = r.wraps ? parse(r.wraps) : null;
     await send(r.to_user, { t: 'due', h: r.home_id, id: r.id, k: r.kind, ct: r.ct, ver: r.ver, w: wraps ? wraps[r.to_user] : undefined, o: r.owner_id, a: r.aud, ask: meta.ask ? 1 : 0, at: r.due }, { urgency: 'high', ttl: 6 * 3600 });
-    await notifyHub(env, r.home_id, { t: 'rev', rev, kind: r.kind }, null);
+    await notifyHub(env, r.home_id, { t: 'due', id: r.id, to: r.to_user, rev, kind: r.kind }, null);
   }
 
   const nags = (await DB.prepare('SELECT * FROM records WHERE deleted = 0 AND nag_left > 0 AND nag_at <= ? AND acked_at IS NULL LIMIT 200').bind(t).all()).results;
@@ -40,9 +44,9 @@ export async function tick(env, t = Date.now(), o = {}) {
     if (!claim.meta.changes) continue;
     const wraps = r.wraps ? parse(r.wraps) : null;
     await send(r.to_user, { t: 'due', h: r.home_id, id: r.id, k: r.kind, ct: r.ct, ver: r.ver, w: wraps ? wraps[r.to_user] : undefined, o: r.owner_id, a: r.aud, ask: 1, nag: 1, at: r.fired_at || t }, { urgency: 'high', ttl: 3600 });
+    await notifyHub(env, r.home_id, { t: 'due', id: r.id, to: r.to_user, nag: 1, kind: r.kind }, null);
   }
 
-  // Evening summary: counts only, and only for people who switched it on.
   const wrap = (await DB.prepare('SELECT id, tz, wrap_day FROM users WHERE wrap_opt = 1').all()).results;
   for (const u of wrap) {
     const local = new Date(t + u.tz * 60e3), day = localDay(t, u.tz);

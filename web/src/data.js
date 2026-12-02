@@ -60,7 +60,7 @@ export function search(q) {
     out.push({ r, score: score + bonus });
   };
   for (const th of things()) consider(th, [th.d.name, th.d.note, th.d.shelf, roomName(roomById(th.d.room))].join(' '), 1);
-  for (const m of memories()) consider(m, [m.d.title, m.d.notes, m.d.area, m.d.role, (m.d.dishes || []).join(' ')].join(' '));
+  for (const m of memories()) consider(m, [m.d.title, m.d.notes, m.d.area, m.d.where, m.d.role, (m.d.dishes || []).join(' ')].join(' '));
   return out.sort((a, b) => b.score - a.score).slice(0, 12).map((x) => x.r);
 }
 // what a person is likely trying to add from a spoken sentence: "passport in the bedroom almirah second shelf"

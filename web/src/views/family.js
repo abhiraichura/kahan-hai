@@ -59,10 +59,10 @@ sheets.pickDay = () => sheetFrame(`<div class="t1">${esc(t('Pick a day'))}</div>
 sheets.shareOpt = () => sheetFrame(`<div class="ib" style="width:54px;height:54px;border-radius:18px">${icon('pin', 24, 1.9)}</div><div class="t1" style="margin-top:14px">${esc(t('Share where you are?'))}</div><div class="bd" style="margin-top:8px;color:var(--ink2)">${esc(t('Your phone seals your location so only the people in this home can open it. We cannot read it, and we do not use a map company. You can switch it off any time.'))}</div><div class="bd" style="margin-top:8px;color:var(--ink2)">${esc(t('It shares while the app is open on this phone.'))}</div><div class="row" style="gap:10px;margin-top:18px"><button class="btn ac" data-a="shareYes" type="button" style="flex:1">${esc(t('Share with family'))}</button><button class="btn g" data-a="closeSheet" type="button" style="flex:1">${esc(t('Not now'))}</button></div>`);
 
 // ---------- reminder for one person
-const REPEAT = () => [['once', t('Once')], ['daily', t('Every day')], ['weekdays', t('Weekdays')], ['weekly', t('Every week')], ['yearly', t('Every year')]];
+const REPEAT = () => [['once', t('Once')], ['daily', t('Every day')], ['weekdays', t('Weekdays')], ['weekly', t('Every week')], ['monthly', t('Every month')], ['yearly', t('Every year')]];
 const quick = () => {
   const d = new Date(), at = (h, plus = 0) => { const x = new Date(); x.setDate(x.getDate() + plus); x.setHours(h, 0, 0, 0); return x.getTime(); };
-  const list = [[t('In 1 hour'), Date.now() + 3600e3 - (Date.now() % 60e3)]];
+  const list = [[t('In 2 min'), Date.now() + 120e3], [t('In 15 min'), Date.now() + 900e3], [t('In 1 hour'), Date.now() + 3600e3 - (Date.now() % 60e3)]];
   if (d.getHours() < 17) list.push([t('This evening'), at(19)]); list.push([t('Tomorrow morning'), at(8, 1)]);
   return list;
 };

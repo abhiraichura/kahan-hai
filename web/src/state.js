@@ -40,8 +40,8 @@ const hashCi = (id) => { let h = 0; for (const c of id) h = (h * 31 + c.charCode
 
 // ---------- sign in
 export const requestCode = (phone) => api('POST', '/api/auth/request', { phone });
-export async function verifyCode(phone, code) {
-  const r = await api('POST', '/api/auth/verify', { phone, code, device: (navigator.userAgent.match(/\(([^)]+)\)/) || [])[1]?.slice(0, 50) || 'phone' });
+const deviceName = () => (navigator.userAgent.match(/\(([^)]+)\)/) || [])[1]?.slice(0, 50) || 'phone';
+async function finishAuth(r) {
   net.token = r.token; S.session = { token: r.token, userId: r.user.id }; await kv.set('session', S.session);
   S.me = { ...r.user };
   await loadIdentity();
@@ -49,6 +49,15 @@ export async function verifyCode(phone, code) {
   else if (!S.kr) S.stage = 'unlock';                        // known person on a new phone
   else await afterSignIn();
   emit(); return r;
+}
+export async function verifyCode(phone, code) {
+  return finishAuth(await api('POST', '/api/auth/verify', { phone, code, device: deviceName() }));
+}
+export async function loginWithPassword(login, password) {
+  return finishAuth(await api('POST', '/api/auth/login', { login, password, device: deviceName() }));
+}
+export async function registerWithPassword(login, password) {
+  return finishAuth(await api('POST', '/api/auth/register', { login, password, device: deviceName() }));
 }
 async function loadIdentity() {
   const [priv, pub] = await Promise.all([kv.get('priv'), kv.get('pub')]);
@@ -129,7 +138,7 @@ export async function loadInfo() {
   S.info = info; S.role = info.me.role;
   // the server may hold newer keys for me (after someone left): load them
   const keys = await api('GET', `/api/homes/${hid}/keys`).catch(() => null);
-  if (keys) await S.kr.loadHome(hid, keys.keys);
+  if (keys?.keys?.length) { await S.kr.loadHome(hid, keys.keys); kv.set('hkeys:' + hid, keys.keys).catch(() => {}); }
   const out = [];
   for (const m of info.members) {
     let prof = {}; if (m.profile_ct) { try { prof = await S.kr.openHomeAny(hid, m.profile_ct, 'profile', m.user_id); } catch {} }
@@ -160,28 +169,43 @@ export function syncRecords() {
   const hid = S.hid;
   return syncing = (async () => {
     try {
+      let changed = false;
       for (let guard = 0; guard < 40; guard++) {
         const r = await api('GET', `/api/homes/${hid}/records?since=${S.rev}`); if (hid !== S.hid) return;
-        await ingest(r.items); S.rev = r.rev; if (!r.more) break;
+        if (r.items.length) { await ingest(r.items); changed = true; }
+        S.rev = r.rev; if (!r.more) break;
       }
-      saveCache(); emit();
+      if (changed) { saveCache(); emit(); }
     } finally { syncing = null; }
   })();
 }
 export async function putRecord(kind, id, obj, o = {}) {
   const hid = S.hid, aud = o.aud || 'home';
   const sealed = await S.kr.sealRecord(hid, id, obj, aud, S.members.filter((m) => m.status === 'active'));
-  const prev = S.rec.get(id);
-  S.rec.set(id, { id, kind, owner: prev?.owner || S.me.id, aud, ver: sealed.ver, meta: o.meta || {}, due: o.due ?? null, to: o.to || null, rev: prev?.rev || 0, created: prev?.created || Date.now(), updated: Date.now(), d: obj });
+  const prev = S.rec.get(id), nowTs = Date.now();
+  const localRec = { id, kind, owner: prev?.owner || S.me.id, aud, ver: sealed.ver, meta: o.meta || {}, due: o.due ?? null, to: o.to || null, firedAt: null, ackedAt: null, rev: prev?.rev || 0, created: prev?.created || nowTs, updated: nowTs, d: obj };
+  S.rec.set(id, localRec);
   emit();
   try {
     const r = await api('PUT', `/api/homes/${hid}/records/${id}`, { kind, aud, ct: sealed.ct, wraps: sealed.wraps, ver: sealed.ver, meta: o.meta || {}, due: o.due ?? null, to_user: o.to || null });
-    S.rev = Math.max(S.rev, r.rev - 1); syncRecords().then(loadInfo).catch(() => {});
+    localRec.rev = r.rev;
+    S.sealed.set(id, { id, kind, owner_id: localRec.owner, aud, ct: sealed.ct, wraps: sealed.wraps, ver: sealed.ver, meta: o.meta || {}, due: o.due ?? null, to_user: o.to || null, fired_at: null, acked_at: null, rev: r.rev, created_at: localRec.created, updated_at: nowTs, deleted: 0 });
+    if (!prev && S.info?.usage) {
+      const k = { room: 'rooms', thing: 'things', memory: 'memories' }[kind];
+      if (k) S.info.usage[k] = (S.info.usage[k] || 0) + 1;
+    }
+    if (r.rev > S.rev + 1) syncRecords().catch(() => {});
+    else { S.rev = Math.max(S.rev, r.rev); saveCache(); }
   } catch (e) { if (prev) S.rec.set(id, prev); else S.rec.delete(id); emit(); throw e; }
 }
 export async function deleteRecord(id) {
   const prev = S.rec.get(id); S.rec.delete(id); emit();
-  try { await api('DELETE', `/api/homes/${S.hid}/records/${id}`); S.sealed.delete(id); saveCache(); loadInfo().catch(() => {}); } catch (e) { if (prev) S.rec.set(id, prev); emit(); throw e; }
+  try {
+    const r = await api('DELETE', `/api/homes/${S.hid}/records/${id}`);
+    if (r?.rev) S.rev = Math.max(S.rev, r.rev);
+    if (prev && S.info?.usage) { const k = { room: 'rooms', thing: 'things', memory: 'memories' }[prev.kind]; if (k && S.info.usage[k] > 0) S.info.usage[k]--; }
+    S.sealed.delete(id); saveCache();
+  } catch (e) { if (prev) S.rec.set(id, prev); emit(); throw e; }
 }
 
 // ---------- chat
@@ -214,7 +238,8 @@ export function connectWs() {
 }
 async function onWs(m) {
   if (m.t === 'presence') { S.online = new Set(m.online); emit(); }
-  else if (m.t === 'rev') { if (m.by !== S.me.id || true) debouncedSync(); }
+  else if (m.t === 'rev') { if (m.by === S.me.id && m.rev && m.rev <= S.rev) return; debouncedSync(); }
+  else if (m.t === 'due') { debouncedSync(); if (m.to === S.me.id) window.dispatchEvent(new CustomEvent('kh:due', { detail: m })); }
   else if (m.t === 'msg') {
     if (S.msgs.some((x) => x.id === m.id)) { const x = S.msgs.find((y) => y.id === m.id); x.pending = false; emit(); return; }
     const x = await openMsg({ id: m.id, u: m.u, ts: m.ts, ver: m.ver, ct: m.ct }); S.msgs.push(x);
@@ -225,7 +250,7 @@ async function onWs(m) {
   else if (m.t === 'loc') { if (m.ct == null) S.live.delete(m.u); else { try { S.live.set(m.u, { ...(await S.kr.openHome(S.hid, m.ver, m.ct, 'live', m.u)), at: m.at }); } catch {} } emit(); }
   else if (m.t === 'members') { await refreshMe(); await loadInfo().catch(() => {}); }
 }
-let sT; const debouncedSync = () => { clearTimeout(sT); sT = setTimeout(() => { syncRecords().then(loadInfo).catch(() => {}); loadAcks().catch(() => {}); }, 250); };
+let sT; const debouncedSync = () => { clearTimeout(sT); sT = setTimeout(() => { syncRecords().catch(() => {}); }, 350); };
 export async function loadLive() {
   const r = await api('GET', `/api/homes/${S.hid}/live`);
   for (const it of r.items) { try { S.live.set(it.u, { ...(await S.kr.openHome(S.hid, it.ver, it.ct, 'live', it.u)), at: it.at }); } catch {} }

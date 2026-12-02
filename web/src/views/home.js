@@ -4,6 +4,9 @@ import { t, getLang } from '../i18n.js';
 import { esc, longDate, clock, clockShort, greetingHour, ago, startOfDay, plural } from '../util.js';
 import { house, arc, objSvg, av, stack } from '../art/draw.js';
 import * as D from '../data.js';
+import * as C from '../care.js';
+import { pushState, enablePush } from '../push.js';
+let homePush = ''; let homePushAt = 0;
 
 const roomsForHouse = () => D.rooms().map((r) => ({ id: r.id, name: D.roomName(r), n: D.thingsIn(r.id).length }));
 const resultRow = (r) => {
@@ -11,6 +14,7 @@ const resultRow = (r) => {
   return `<button class="thing gl" data-a="${th ? 'thing' : 'mem'}" data-id="${r.id}" type="button"><span class="ib">${th ? objSvg(D.objKey(r.d.name), 34, 28) : icon(ty?.ic || 'mark', 20, 1.9)}</span><span class="tt"><div class="t2">${esc(r.d.name || r.d.title)}</div><div class="cp">${esc(th ? D.whereIs(r) : [ty && t(ty.one), r.d.area].filter(Boolean).join(', '))}</div></span>${icon('chev', 18, 2)}</button>`;
 };
 views.home = () => {
+  if (Date.now() - homePushAt > 12000) { homePushAt = Date.now(); pushState().then((s) => { if (s !== homePush) { homePush = s; emit(); } }); }
   const me = memberById(S.me.id), rs = roomsForHouse(), att = D.attention(), q = F('q', ''), found = q ? D.search(q) : [];
   const total = D.things().length, name = me?.name || S.me.name || '';
   const hour = new Date().getHours();
@@ -24,8 +28,11 @@ views.home = () => {
     body = `<div class="gl card" style="margin:16px 22px 0;border-radius:32px;padding:14px 12px 10px"><div class="row2" style="padding:2px 8px 0"><div><div class="t2">${esc(homeName())}</div><div class="cp" style="margin-top:2px">${esc(t('{r} rooms, {n} things', { r: rs.length, n: total }))}</div></div>${stack(activeMembers().slice(0, 4).map((m) => [m.name, colorOf(m)]), 28)}</div>
       <div style="height:236px;margin-top:2px">${house(rs, null, '4 8 332 286')}</div>
       ${emptyHouse ? `<div style="padding:0 8px 8px">${btn(t('Add your first room'), 'openRooms', { cls: 'w s' })}</div>` : `<div class="stripe" style="padding:0 6px 6px">${extra.map((r) => `<button class="chip" data-a="room" data-id="${r.id}" type="button">${esc(r.name)} <span class="cp">${r.n}</span></button>`).join('')}${isManager() ? `<button class="chip" data-a="openRooms" type="button">${icon('plus', 15, 2.2)}${esc(t('Room'))}</button>` : ''}</div>`}</div>
+      ${C.awayActive() ? `<div class="gl gs card s" style="margin:14px 22px 0;box-shadow:0 10px 34px rgba(90,70,160,.10),inset 0 0 0 1.5px rgba(106,85,232,.4)"><div class="row2"><div class="row" style="gap:10px"><span class="ib lav">${icon('plane', 20, 1.9)}</span><div><div class="t2">${esc(t('You are away'))}</div><div class="cp">${esc(t('Everyone has what they need.'))}</div></div></div><button class="btn s" data-a="goto" data-to="leave" type="button">${esc(t('Open'))}</button></div></div>` : ''}
+      ${C.outingActive() ? `<div class="gl gs card s" style="margin:14px 22px 0;box-shadow:0 10px 34px rgba(29,106,86,.14),inset 0 0 0 1.5px rgba(29,106,86,.45)"><div class="row2"><div class="row" style="gap:10px"><span class="ib teal">${icon('bag', 20, 1.9)}</span><div><div class="t2">${esc(t('You are heading out'))}</div><div class="cp">${esc(t('{n} things left', { n: C.outingLeft().length }))}</div></div></div><button class="btn s ac" data-a="goto" data-to="errands" type="button">${esc(t('List'))}</button></div></div>` : ''}
+      ${homePush === 'off' ? `<div class="gl card s" style="margin:14px 22px 0"><div class="row2"><div class="row" style="gap:10px;min-width:0"><span class="ib amber">${icon('bell', 19, 2)}</span><div style="min-width:0"><div class="t2">${esc(t('Turn on notifications'))}</div><div class="cp">${esc(t('So reminders reach this phone when closed'))}</div></div></div><button class="btn s ac" data-a="homeEnablePush" type="button">${esc(t('Turn on'))}</button></div></div>` : ''}
       ${attentionCard(att)}
-      <div class="px" style="margin-top:14px"><button class="btn g w" data-a="openToday" type="button">${icon('cal', 18, 2)}${esc(t('See the whole day'))}</button></div>`;
+      <div class="px grid2" style="margin-top:14px;gap:10px"><button class="btn g" data-a="openToday" type="button" style="padding:0 14px">${icon('cal', 18, 2)}${esc(t('Whole day'))}</button><button class="btn g" data-a="goto" data-to="errands" type="button" style="padding:0 14px">${icon('bag', 18, 2)}${esc(t('Heading out'))}</button></div>`;
   }
   return { html: head + hi + search + body, nav: 'h', variant: '', title: homeName(), keepScroll: true };
 };
@@ -117,4 +124,5 @@ Object.assign(A, {
   ack: async (d) => { const { api } = await import('../api.js'); await api('POST', `/api/homes/${S.hid}/records/${d.id}/ack`, {}); const r = S.rec.get(d.id); if (r) r.ackedAt = Date.now(); emit(); toast(t('Marked done')); },
   bought: async (d) => { const th = D.thingById(d.id); await D.saveThing(th.id, { ...th.d, low: false }, th.aud); toast(t('Good')); },
   openInvite: () => { closeSheet(); go('invite'); },
+  homeEnablePush: async () => { await enablePush(); homePush = 'on'; emit(); toast(t('Notifications are on for this phone!')); },
 });

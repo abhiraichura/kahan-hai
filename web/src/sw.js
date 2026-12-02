@@ -1,5 +1,3 @@
-// Service worker: keeps the app opening offline, and shows reminders and messages that arrive while the app is closed.
-// Push payloads are sealed; this worker opens them with the key stored on this phone.
 import { kv } from './db.js';
 import { Keyring } from './crypto.js';
 const V = typeof __V__ !== 'undefined' ? __V__ : 'dev', CACHE = 'kh-' + V;
@@ -13,37 +11,64 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok && (u.pathname.startsWith('/fonts/') || u.pathname.startsWith('/icons/'))) caches.open(CACHE).then((c) => c.put(e.request, r.clone())); return r; })));
 });
 
-const L = { en: {}, hi: { done: 'हो गया', later: '10 मिनट बाद', reminder: 'याद दिलाना', msg: 'परिवार का संदेश', wrap: 'आज घर में' } };
 async function keyring(h) {
-  const [priv, pub, sess, me] = await Promise.all([kv.get('priv'), kv.get('pub'), kv.get('session'), kv.get('me')]);
+  const [priv, pub, sess, me, extraKeys] = await Promise.all([kv.get('priv'), kv.get('pub'), kv.get('session'), kv.get('me'), h ? kv.get('hkeys:' + h) : null]);
   if (!priv || !pub || !sess) return null;
-  const kr = new Keyring(priv, pub, sess.userId), home = me?.homes?.find((x) => x.id === h); if (home) await kr.loadHome(h, home.keys);
+  const kr = new Keyring(priv, pub, sess.userId);
+  const home = me?.homes?.find((x) => x.id === h);
+  if (home?.keys?.length) await kr.loadHome(h, home.keys);
+  if (extraKeys?.length) await kr.loadHome(h, extraKeys);
   return { kr, sess };
 }
-const name = async (h, uid) => { return null; };
+
 async function describe(p) {
-  const k = await keyring(p.h).catch(() => null); let title = 'Kahan Hai', body = '', tag = p.id || 'kh';
+  if (p.t === 'test') return { title: 'Kahan Hai', body: 'Notifications are working on this phone.', tag: 'kh-test' };
   if (p.t === 'wrap') return { title: 'Today at home', body: `${p.things} things moved, ${p.done} reminders done.`, tag: 'wrap' };
-  if (!k || !k.kr.hasHome(p.h)) return { title: p.t === 'msg' ? 'New message from your family' : 'You have a reminder', body: 'Open Kahan Hai to read it.', tag };
+  const tag = p.id || ('kh-' + Date.now());
+  const k = await keyring(p.h).catch(() => null);
+  if (!k) return { title: p.t === 'msg' ? 'New family message' : 'Kahan Hai reminder', body: 'Open Kahan Hai to read it.', tag };
   try {
-    if (p.t === 'msg') { const d = await k.kr.openHome(p.h, p.ver, p.ct, 'msg', p.id); const prof = null; title = 'Family chat'; body = d.k === 'text' ? d.t : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Photo' : d.k === 'poll' ? d.q : 'New message'; }
-    else if (p.t === 'due') {
-      const d = await k.kr.openRecord(p.h, p.id, { aud: p.a || 'home', ver: p.ver, ct: p.ct, wraps: p.w ? { [k.sess.userId]: p.w } : null });
-      if (p.k === 'reminder') { title = d.tpl === 'medicine' ? 'Medicine' : d.tpl === 'water' ? 'Water' : 'Reminder'; body = d.text; }
-      else if (p.k === 'memory') { title = d.type === 'place' ? 'Did you go?' : d.type === 'lent' ? 'Time to ask for it back' : 'Memory'; body = d.type === 'place' ? `Did you go to ${d.title}?` : d.title; }
+    if (p.t === 'msg') {
+      if (!k.kr.hasHome(p.h)) return { title: 'Family chat', body: 'New message from your family', tag };
+      const d = await k.kr.openHome(p.h, p.ver, p.ct, 'msg', p.id);
+      const body = d.k === 'text' ? d.t : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Photo' : d.k === 'poll' ? d.q : 'New message';
+      return { title: 'Family chat', body, tag };
     }
-  } catch { title = 'You have a reminder'; body = 'Open Kahan Hai to read it.'; }
-  return { title, body, tag };
+    if (p.t === 'due' || p.t === 'rem_set') {
+      const d = await k.kr.openRecord(p.h, p.id, { aud: p.a || 'home', ver: p.ver, ct: p.ct, wraps: p.w ? { [k.sess.userId]: p.w } : null });
+      if (p.t === 'rem_set') return { title: 'New reminder set for you', body: d.text || 'Open Kahan Hai to see it.', tag: 'set-' + tag };
+      if (p.k === 'reminder') {
+        const title = d.tpl === 'medicine' ? 'Medicine reminder' : d.tpl === 'water' ? 'Water reminder' : d.tpl === 'bill' ? 'Bill due' : d.tpl === 'outing' ? 'Heading out' : 'Reminder';
+        return { title, body: d.text || 'Time for your reminder', tag };
+      }
+      if (p.k === 'memory') {
+        const title = d.type === 'place' ? 'Did you go?' : d.type === 'lent' ? 'Time to ask for it back' : 'Memory reminder';
+        return { title, body: d.type === 'place' ? `Did you go to ${d.title}?` : d.title, tag };
+      }
+      if (p.k === 'care') return { title: d.title || d.name || 'Care reminder', body: d.note || 'Open Care to check.', tag };
+    }
+  } catch {}
+  return { title: p.t === 'rem_set' ? 'New family reminder' : 'You have a reminder', body: 'Open Kahan Hai to read it.', tag };
 }
+
 self.addEventListener('push', (e) => {
-  let p = {}; try { p = e.data.json(); } catch {}
+  let p = {}; try { p = e.data ? e.data.json() : {}; } catch {}
   e.waitUntil((async () => {
-    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (p.t === 'msg' && wins.some((w) => w.visibilityState === 'visible')) return;       // already looking at the app
-    const m = await describe(p), actions = p.t === 'due' && p.k === 'reminder' && p.ask ? [{ action: 'done', title: 'Done' }, { action: 'later', title: 'In 10 minutes' }] : [];
-    await self.registration.showNotification(m.title, { body: m.body, tag: m.tag, renotify: !!p.nag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: p, actions, requireInteraction: !!p.ask });
+    try {
+      const m = await describe(p);
+      const opts = { body: m.body, tag: m.tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: p };
+      if (p.nag) opts.renotify = true;
+      if (p.t === 'due' && p.k === 'reminder' && p.ask) {
+        opts.actions = [{ action: 'done', title: 'Done' }, { action: 'later', title: 'In 10 min' }];
+      }
+      try { await self.registration.showNotification(m.title, opts); }
+      catch { delete opts.actions; delete opts.renotify; await self.registration.showNotification(m.title, opts); }
+    } catch {
+      await self.registration.showNotification('Kahan Hai', { body: 'You have a new update.', icon: '/icons/icon-192.png', data: p });
+    }
   })());
 });
+
 self.addEventListener('notificationclick', (e) => {
   const p = e.notification.data || {}; e.notification.close();
   e.waitUntil((async () => {
@@ -52,8 +77,9 @@ self.addEventListener('notificationclick', (e) => {
       if (sess) await fetch(`/api/homes/${p.h}/records/${p.id}/${e.action === 'done' ? 'ack' : 'snooze'}`, { method: 'POST', headers: { authorization: 'Bearer ' + sess.token, 'content-type': 'application/json' }, body: JSON.stringify({ minutes: 10 }) }).catch(() => {});
       return;
     }
-    const url = p.t === 'msg' ? '/#/chat' : p.t === 'due' && p.k === 'memory' ? '/#/mem/' + p.id : '/#/home';
+    const url = p.t === 'msg' ? '/#/chat' : p.t === 'due' && p.k === 'memory' ? '/#/mem/' + p.id : p.k === 'care' ? '/#/care' : '/#/home';
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (wins.length) { await wins[0].focus(); wins[0].navigate?.(url); } else await self.clients.openWindow(url);
+    if (wins.length) { await wins[0].focus(); wins[0].postMessage?.({ go: url.replace(/^\/#\//, '') }); }
+    else await self.clients.openWindow(url);
   })());
 });

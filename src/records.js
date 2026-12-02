@@ -4,10 +4,11 @@ import { HttpError, bad, json, readJson, newId, now } from './util.js';
 import { getMember, getHome, isManager } from './homes.js';
 import { effectivePlan, PLANS, LIMIT_KEYS, usage } from './plans.js';
 import { notifyHub } from './hubclient.js';
+import { pushToUser } from './push.js';
 
-const KINDS = new Set(['room', 'thing', 'memory', 'reminder', 'rsvp', 'place']);
-const OPEN_EDIT = new Set(['thing']);          // anyone who can see a thing may move it
-const REPEATS = new Set(['once', 'daily', 'weekdays', 'weekly', 'yearly']);
+const KINDS = new Set(['room', 'thing', 'memory', 'reminder', 'rsvp', 'place', 'care']);
+const OPEN_EDIT = new Set(['thing', 'care']);          // anyone who can see a thing may move it
+const REPEATS = new Set(['once', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly']);
 const ID = /^[\w-]{6,48}$/;
 export const readable = (user) => ({ sql: "(aud = 'home' OR owner_id = ? OR instr(',' || aud || ',', ?) > 0)", args: [user, ',' + user + ','] });
 const canRead = (r, uid) => r.aud === 'home' || r.owner_id === uid || (',' + r.aud + ',').includes(',' + uid + ',');
@@ -28,7 +29,7 @@ const cleanMeta = (m = {}) => {
   const o = {};
   if (REPEATS.has(m.repeat)) o.repeat = m.repeat;
   if (Number.isFinite(m.tz)) o.tz = Math.max(-840, Math.min(840, Math.round(m.tz)));
-  if (m.ask) o.ask = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem') o.pk = 'mem';
+  if (m.ask) o.ask = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem' || m.pk === 'care') o.pk = m.pk;
   return o;
 };
 
@@ -64,6 +65,25 @@ export async function putRecord(c) {
       fired_at = NULL, nag_at = NULL, nag_left = 0, acked_at = NULL, rev = excluded.rev, updated_at = excluded.updated_at, deleted = 0`)
     .bind(hid, id, b.kind, owner, aud, b.ct, wraps, ver, JSON.stringify(meta), due, to, rev, old ? old.created_at : t, t).run();
   await notifyHub(env, hid, { t: 'rev', rev, kind: b.kind, by: user.id }, c.ctx);
+  if (b.kind === 'reminder' && to && to !== user.id && due) {
+    const wObj = wraps ? JSON.parse(wraps) : null;
+    const isNow = due <= t + 45e3;
+    const pushJob = (async () => {
+      if (isNow) {
+        const { nextDue } = await import('./cron.js');
+        const next = nextDue(due, meta, t);
+        const claim = await env.DB.prepare('UPDATE records SET due = ?, fired_at = ?, acked_at = NULL, nag_left = ?, nag_at = ?, updated_at = ? WHERE home_id = ? AND id = ? AND due = ?')
+          .bind(next, t, meta.ask ? 2 : 0, meta.ask ? t + 10 * 60e3 : null, t, hid, id, due).run();
+        if (claim.meta.changes) {
+          await pushToUser(env, to, { t: 'due', h: hid, id, k: b.kind, ct: b.ct, ver, w: wObj ? wObj[to] : undefined, o: user.id, a: aud, ask: meta.ask ? 1 : 0, at: due }, { urgency: 'high', ttl: 6 * 3600 });
+          await notifyHub(env, hid, { t: 'due', id, to, rev, kind: b.kind }, null);
+        }
+      } else {
+        await pushToUser(env, to, { t: 'rem_set', h: hid, id, k: b.kind, ct: b.ct, ver, w: wObj ? wObj[to] : undefined, o: user.id, a: aud, at: due }, { urgency: 'normal', ttl: 3600 });
+      }
+    })().catch(() => {});
+    if (c.ctx?.waitUntil) c.ctx.waitUntil(pushJob); else await pushJob;
+  }
   return json({ rev });
 }
 

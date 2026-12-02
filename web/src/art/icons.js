@@ -60,6 +60,22 @@ export const P = {
   poll:'M5 20V10M12 20V4M19 20v-7',
   qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2M14 18h2v2M18 18h2v2',
   moon:'M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z',
+  flame:'M12 3c2 3 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-4 2-5.5 0 2 1.5 2.5 1.5 2.5C10.5 7 11 4.5 12 3z',
+  car:'M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11M3 11h18v6H3zM6.5 17a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM17.5 17a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
+  plane:'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z',
+  cart:'M6 6h15l-1.5 9h-12zM6 6L4.5 3H2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  list:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  lamp:'M12 3v3M5 14a7 7 0 0 0 14 0H5zM9 20h6M12 17v3',
+  file:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h6M9 17h4',
+  wrench:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.7-3.7a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.7 3.7z',
+  alert:'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+  leaf:'M17 8C8 10 5.9 16.2 3.8 21.4l1.9.6C7 19 8.5 17 11 16c5-2 9-5 9-12-3 1-6 1-9 2',
+  plug:'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0V8zM12 18v3',
+  wallet:'M3 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zM16 12h5v4h-5a2 2 0 0 1 0-4z',
+  shirt:'M16 3l5 3-2 4-3-1.5V21H8V8.5L5 10 3 6l5-3a4 4 0 0 0 8 0z',
+  broom:'M19 3l-7 7M8 14l6-6 3 3-6 6-5 4-2-2z',
+  paw:'M12 14c-3 0-5 2-5 4.5S8.5 21 12 21s5-1 5-2.5S15 14 12 14zM6.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM10 7.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM14 7.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+  care:'M12 21s-7.5-4.8-7.5-10.5A4.2 4.2 0 0 1 12 7.8a4.2 4.2 0 0 1 7.5 2.7C19.5 16.2 12 21 12 21z',
   out:'M10 4H5v16h5M15 8l4 4-4 4M19 12H9'
 };
-export const ic = (n, s = 22, sw = 1.9, extra = '') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}><path d="${P[n]}"/></svg>`;
+export const ic = (n, s = 22, sw = 1.9, extra = '') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}><path d="${P[n] || P.spark}"/></svg>`;
