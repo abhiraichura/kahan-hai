@@ -1,5 +1,5 @@
 import { HttpError, json, now } from './util.js';
-import { authenticate, requestCode, verifyCode, registerPassword, loginPassword, logout, me, putKeys, putPrefs, addPush, removePush, testPush, deleteMe } from './auth.js';
+import { authenticate, requestCode, verifyCode, logout, me, putKeys, putPrefs, addPush, removePush, testPush, deleteMe } from './auth.js';
 import * as H from './homes.js';
 import * as R from './records.js';
 import * as B from './billing.js';
@@ -15,8 +15,6 @@ const add = (method, path, fn, open = false) => route.push({ method, re: new Reg
 add('GET', '/api/config', async (c) => json({ vapid: (await secrets(c.env)).vapid.pub, otp: providerName(c.env), billing: c.env.BILLING_MODE || 'test', prices: { month: +(c.env.PRICE_MONTH || 99), year: +(c.env.PRICE_YEAR || 799), home: +(c.env.PRICE_HOME_MONTH || 49) }, plans: PLANS, v: 2 }), true);
 add('POST', '/api/auth/request', requestCode, true);
 add('POST', '/api/auth/verify', verifyCode, true);
-add('POST', '/api/auth/register', registerPassword, true);
-add('POST', '/api/auth/login', loginPassword, true);
 add('POST', '/api/auth/logout', logout);
 add('GET', '/api/me', me);
 add('PUT', '/api/me/keys', putKeys);

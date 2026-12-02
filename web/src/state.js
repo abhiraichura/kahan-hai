@@ -40,8 +40,8 @@ const hashCi = (id) => { let h = 0; for (const c of id) h = (h * 31 + c.charCode
 
 // ---------- sign in
 export const requestCode = (phone) => api('POST', '/api/auth/request', { phone });
-const deviceName = () => (navigator.userAgent.match(/\(([^)]+)\)/) || [])[1]?.slice(0, 50) || 'phone';
-async function finishAuth(r) {
+export async function verifyCode(phone, code) {
+  const r = await api('POST', '/api/auth/verify', { phone, code, device: (navigator.userAgent.match(/\(([^)]+)\)/) || [])[1]?.slice(0, 50) || 'phone' });
   net.token = r.token; S.session = { token: r.token, userId: r.user.id }; await kv.set('session', S.session);
   S.me = { ...r.user };
   await loadIdentity();
@@ -49,15 +49,6 @@ async function finishAuth(r) {
   else if (!S.kr) S.stage = 'unlock';                        // known person on a new phone
   else await afterSignIn();
   emit(); return r;
-}
-export async function verifyCode(phone, code) {
-  return finishAuth(await api('POST', '/api/auth/verify', { phone, code, device: deviceName() }));
-}
-export async function loginWithPassword(login, password) {
-  return finishAuth(await api('POST', '/api/auth/login', { login, password, device: deviceName() }));
-}
-export async function registerWithPassword(login, password) {
-  return finishAuth(await api('POST', '/api/auth/register', { login, password, device: deviceName() }));
 }
 async function loadIdentity() {
   const [priv, pub] = await Promise.all([kv.get('priv'), kv.get('pub')]);

@@ -40,61 +40,6 @@ export async function verifyCode(c) {
   return json({ token, user: { id: user.id, pub: user.pub ? JSON.parse(user.pub) : null, wrapped_priv: user.wrapped_priv ? JSON.parse(user.wrapped_priv) : null }, isNew });
 }
 
-
-const normLogin = (v) => {
-  const s = String(v || '').trim().toLowerCase();
-  if (!/^[a-z0-9._@+-]{3,80}$/.test(s)) throw bad('Use a valid email or username (3–80 letters, numbers, . _ - @).');
-  return s;
-};
-async function hashPassword(password, saltBytes, iters = 100000) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(password)), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations: iters }, key, 256);
-  return b64u.enc(new Uint8Array(bits));
-}
-async function issueSession(env, user, device) {
-  const token = 'kh_' + b64u.enc(rand(32));
-  await env.DB.prepare('INSERT INTO sessions(token_hash, user_id, device, created_at, seen_at) VALUES (?, ?, ?, ?, ?)')
-    .bind(await sha256(token), user.id, String(device || '').slice(0, 60), now(), now()).run();
-  return token;
-}
-
-export async function registerPassword(c) {
-  const { env, req } = c, b = await readJson(req);
-  const login = normLogin(b.login), password = String(b.password || '');
-  if (password.length < 6 || password.length > 128) throw bad('Password must be at least 6 characters.');
-  const { pepper } = await secrets(env), lh = await hmacHex(pepper, 'acct:' + login);
-  const ip = req.headers.get('cf-connecting-ip') || 'local';
-  await limit(env, 'pwip:' + ip, 40, 900e3);
-  const existing = await env.DB.prepare('SELECT id FROM users WHERE phone_hash = ?').bind(lh).first();
-  if (existing) throw new HttpError(409, 'That email or username is already taken. Sign in instead.');
-  const id = newId(10), salt = rand(16), iters = 100000, h = await hashPassword(password, salt, iters);
-  await env.DB.batch([
-    env.DB.prepare('INSERT INTO users(id, phone_hash, created_at) VALUES (?, ?, ?)').bind(id, lh, now()),
-    env.DB.prepare('INSERT OR REPLACE INTO kv(k, v) VALUES (?, ?)').bind('pw:' + id, JSON.stringify({ s: b64u.enc(salt), h, i: iters })),
-  ]);
-  const user = { id, pub: null, wrapped_priv: null };
-  const token = await issueSession(env, user, b.device);
-  return json({ token, user, isNew: true });
-}
-
-export async function loginPassword(c) {
-  const { env, req } = c, b = await readJson(req);
-  const login = normLogin(b.login), password = String(b.password || '');
-  if (!password) throw bad('Enter your password.');
-  const { pepper } = await secrets(env), lh = await hmacHex(pepper, 'acct:' + login);
-  const ip = req.headers.get('cf-connecting-ip') || 'local';
-  await limit(env, 'pw:' + lh, 12, 900e3); await limit(env, 'pwip:' + ip, 60, 900e3);
-  const user = await env.DB.prepare('SELECT id, pub, wrapped_priv FROM users WHERE phone_hash = ?').bind(lh).first();
-  if (!user) throw new HttpError(401, 'Wrong email/username or password.');
-  const row = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind('pw:' + user.id).first();
-  if (!row) throw new HttpError(401, 'Wrong email/username or password.');
-  let rec; try { rec = JSON.parse(row.v); } catch { throw new HttpError(401, 'Wrong email/username or password.'); }
-  const got = await hashPassword(password, b64u.dec(rec.s), rec.i || 100000);
-  if (!safeEq(got, rec.h)) throw new HttpError(401, 'Wrong email/username or password.');
-  const token = await issueSession(env, user, b.device);
-  return json({ token, user: { id: user.id, pub: user.pub ? JSON.parse(user.pub) : null, wrapped_priv: user.wrapped_priv ? JSON.parse(user.wrapped_priv) : null }, isNew: false });
-}
-
 export async function logout(c) {
   await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(c.user.token_hash).run();
   return json({ ok: true });
@@ -152,7 +97,6 @@ export async function deleteMe(c) {
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM pushsubs WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM home_keys WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM members WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM live WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM visits WHERE user_id = ?').bind(user.id),
-    env.DB.prepare('DELETE FROM kv WHERE k = ?').bind('pw:' + user.id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
   ]);
   return json({ ok: true });
