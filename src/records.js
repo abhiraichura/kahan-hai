@@ -8,7 +8,7 @@ import { pushToUser } from './push.js';
 
 const KINDS = new Set(['room', 'thing', 'memory', 'reminder', 'rsvp', 'place', 'care']);
 const OPEN_EDIT = new Set(['thing', 'care']);          // anyone who can see a thing may move it
-const REPEATS = new Set(['once', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly']);
+const REPEATS = new Set(['once', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'interval']);
 const ID = /^[\w-]{6,48}$/;
 export const readable = (user) => ({ sql: "(aud = 'home' OR owner_id = ? OR instr(',' || aud || ',', ?) > 0)", args: [user, ',' + user + ','] });
 const canRead = (r, uid) => r.aud === 'home' || r.owner_id === uid || (',' + r.aud + ',').includes(',' + uid + ',');
@@ -29,6 +29,10 @@ const cleanMeta = (m = {}) => {
   const o = {};
   if (REPEATS.has(m.repeat)) o.repeat = m.repeat;
   if (Number.isFinite(m.tz)) o.tz = Math.max(-840, Math.min(840, Math.round(m.tz)));
+  if (o.repeat === 'interval') {
+    if (Number.isFinite(Number(m.every))) o.every = Math.max(1, Math.min(240, Math.round(Number(m.every))));
+    if (Number.isFinite(Number(m.until)) && Number(m.until) > 0) o.until = Math.floor(Number(m.until));
+  }
   if (m.ask) o.ask = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem' || m.pk === 'care') o.pk = m.pk;
   return o;
 };
@@ -126,10 +130,15 @@ export async function snooze(c) {
   const { env, user } = c, hid = c.params.h, b = await readJson(c.req); await getMember(env, hid, user.id);
   const r = await readableRecord(env, hid, c.params.id);
   if (r.to_user !== user.id) throw new HttpError(403, 'This reminder is for someone else');
-  const min = Math.max(1, Math.min(180, parseInt(b.minutes, 10) || 10));
-  const rev = await nextSeq(env, hid);
-  await env.DB.prepare('UPDATE records SET nag_at = ?, nag_left = 1, acked_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(now() + min * 60e3, rev, now(), hid, r.id).run();
-  return json({ ok: true });
+  const min = Math.max(1, Math.min(240, parseInt(b.minutes, 10) || 10));
+  const t = now(), rev = await nextSeq(env, hid);
+  let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
+  if (meta.repeat === 'interval') {
+    await env.DB.prepare('UPDATE records SET due = ?, nag_at = NULL, nag_left = 0, acked_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t + min * 60e3, rev, t, hid, r.id).run();
+  } else {
+    await env.DB.prepare('UPDATE records SET nag_at = ?, nag_left = 1, acked_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t + min * 60e3, rev, t, hid, r.id).run();
+  }
+  return json({ ok: true, due: t + min * 60e3 });
 }
 export async function listAcks(c) {
   const { env, user, url } = c, hid = c.params.h; await getMember(env, hid, user.id);

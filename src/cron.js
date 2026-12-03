@@ -10,6 +10,12 @@ const parse = (s) => { try { return s ? JSON.parse(s) : {}; } catch { return {};
 export function nextDue(due, meta, t) {
   const rep = meta.repeat || 'once', tz = (meta.tz ?? 330) * 60e3;
   if (rep === 'once') return null;
+  if (rep === 'interval') {
+    const stepMs = Math.max(1, Math.min(240, Math.round(Number(meta.every) || 15))) * 60e3;
+    let d = due + stepMs;
+    while (d <= t) d += stepMs;
+    return meta.until && d > meta.until ? null : d;
+  }
   let d = due;
   const step = () => {
     if (rep === 'yearly') { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() + 1); d = x.getTime(); }
