@@ -142,9 +142,26 @@ export function attention() {
   if (S.role !== 'child') for (const m of S.members.filter((x) => x.needs_key && x.status === 'active' && x.id !== S.me.id)) out.push({ k: 'key', m, text: t('{n} is on a new phone', { n: m.name }) });
   for (const m of needsMyYes()) out.push({ k: 'yes', mem: m, text: m.d.title });
   for (const m of didYouGo()) out.push({ k: 'went', mem: m, text: m.d.title });
-  for (const r of reminders().filter((x) => x.to === S.me.id && x.firedAt && !ackOf(x) && x.meta.ask)) out.push({ k: 'done', r, text: r.d.text });
+  const received = reminders()
+    .filter((x) => x.to === S.me.id && x.firedAt && !ackOf(x))
+    .sort((a, b) => (b.firedAt || 0) - (a.firedAt || 0));
+  for (const r of received) out.push({ k: 'done', r, text: r.d.text });
   for (const th of things().filter((x) => x.d.low)) out.push({ k: 'low', th, text: th.d.name });
   return out;
+}
+export function receivedHistory() {
+  const ackMap = new Map();
+  for (const a of S.acks || []) {
+    if (a.user_id === S.me.id && !ackMap.has(a.rec_id)) ackMap.set(a.rec_id, a.at);
+  }
+  return reminders()
+    .filter((x) => x.to === S.me.id && (x.firedAt || ackMap.has(x.id)))
+    .map((r) => {
+      const doneAt = ackOf(r) || ackMap.get(r.id) || null;
+      return { r, at: r.firedAt || doneAt || r.updated, doneAt };
+    })
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 30);
 }
 
 // ---------- the day: a timeline made of reminders, plans, arrivals and low stock

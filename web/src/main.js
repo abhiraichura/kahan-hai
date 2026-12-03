@@ -20,7 +20,13 @@ async function start() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
-  if (S.stage === 'ready') { syncPrefs(); ensurePushSynced(); }
+  if (S.stage === 'ready') {
+    syncPrefs(); ensurePushSynced();
+    if ((location.hash || '').includes('notif=')) {
+      const { openSheet } = await import('./ui.js');
+      openSheet('bell');
+    }
+  }
   emit();
 }
 const refreshAll = async () => {
@@ -43,6 +49,15 @@ window.addEventListener('kh:due', async (e) => {
   const txt = rec?.d?.text || rec?.d?.title || t('You have a reminder');
   toast(`${t('Reminder')}: ${txt}`, 6000);
 });
-navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.go) go(e.data.go); });
+navigator.serviceWorker?.addEventListener('message', async (e) => {
+  if (!e.data?.go) return;
+  const target = e.data.go;
+  await refreshAll().catch(() => {});
+  go(target);
+  if (target.includes('notif=')) {
+    const { openSheet } = await import('./ui.js');
+    openSheet('bell');
+  }
+});
 if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') window.__S = S;
 start();

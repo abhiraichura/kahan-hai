@@ -48,7 +48,10 @@ function attItem(a) {
   if (a.k === 'went') return `<div class="t1" style="margin-top:4px">${esc(t('Did you go to {x}?', { x: mem.d.title }))}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s" data-a="went" data-id="${mem.id}" type="button">${esc(t('Yes, we went'))}</button><button class="btn s g" data-a="notWent" data-id="${mem.id}" type="button">${esc(t('Not yet'))}</button></div>`;
   if (a.k === 'join') return `<div class="t1" style="margin-top:4px">${esc(a.text)}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s" data-a="approve" data-id="${a.m.id}" type="button">${esc(t('Approve'))}</button><button class="btn s g" data-a="openInvite" type="button">${esc(t('Look'))}</button></div>`;
   if (a.k === 'key') return `<div class="t1" style="margin-top:4px">${esc(a.text)}</div><div class="cp">${esc(t('Share access so their things open on the new phone.'))}</div><div style="margin-top:12px"><button class="btn s" data-a="shareAccess" data-id="${a.m.id}" type="button">${esc(t('Share access'))}</button></div>`;
-  if (a.k === 'done') return `<div class="t1" style="margin-top:4px">${esc(a.r.d.text)}</div><div class="cp">${esc(t('From {n}', { n: firstName(a.r.owner) }))}</div><div style="margin-top:12px"><button class="btn s ac" data-a="ack" data-id="${a.r.id}" type="button">${esc(t('Done'))}</button></div>`;
+  if (a.k === 'done') {
+    const goTo = a.r.d?.tpl === 'medicine' ? 'meds' : a.r.d?.tpl === 'bill' ? 'bills' : a.r.d?.tpl === 'outing' ? 'errands' : '';
+    return `<div class="t1" style="margin-top:4px">${esc(a.r.d.text)}</div><div class="cp">${esc(a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }))}${a.r.firedAt ? ` · ${esc(ago(a.r.firedAt))}` : ''}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s ac" data-a="ack" data-id="${a.r.id}" type="button">${esc(t('Done'))}</button>${goTo ? `<button class="btn s g" data-a="goto" data-to="${goTo}" type="button">${esc(t('Open'))}</button>` : ''}</div>`;
+  }
   if (a.k === 'low') return `<div class="t1" style="margin-top:4px">${esc(t('{x} is running low', { x: a.th.d.name }))}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s" data-a="bought" data-id="${a.th.id}" type="button">${esc(t('I got it'))}</button></div>`;
   return '';
 }
@@ -72,8 +75,17 @@ sheets.today = () => {
     <div class="tl"><i class="rail"></i>${rows}${!items.length ? `<div class="e"><span class="tm"></span><i class="dt"></i><div class="a" style="color:var(--ink2)">${esc(t('Nothing planned yet. Add a reminder from Family.'))}</div></div>` : ''}</div>`);
 };
 sheets.bell = () => {
-  const att = D.attention();
-  return sheetFrame(`<div class="row2" style="margin-bottom:12px"><div class="t1">${esc(t('Needs you'))}</div><button class="gb gl" data-a="closeSheet" type="button" aria-label="${esc(t('Close'))}">${icon('x', 20, 2)}</button></div>${att.length ? att.map((a) => `<div class="card s" style="background:rgba(255,255,255,.7);margin-bottom:10px">${attItem(a)}</div>`).join('') : empty('check', t('All quiet'), t('Nothing needs you right now.'))}`);
+  const att = D.attention(), hist = D.receivedHistory();
+  const histHtml = hist.length ? `<div class="lbl" style="margin:16px 4px 8px">${esc(t('Notification history'))}</div>${hist.map(({ r, at, doneAt }) => {
+    const goTo = r.d?.tpl === 'medicine' ? 'meds' : r.d?.tpl === 'bill' ? 'bills' : r.d?.tpl === 'outing' ? 'errands' : '';
+    return `<div class="card s" style="background:rgba(255,255,255,.55);margin-bottom:8px">
+      <div class="row2" style="align-items:flex-start"><div style="min-width:0;flex:1"><div class="t2">${esc(r.d.text)}</div><div class="cp" style="margin-top:2px">${esc(r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(r.owner) }))} · ${esc(ago(at))}</div></div>${doneAt ? pill(t('Done {t}', { t: clock(doneAt) }), 'ok') : pill(t('New'), 'mg')}</div>
+      ${!doneAt || goTo ? `<div class="row" style="gap:8px;margin-top:10px">${!doneAt ? `<button class="btn s ac" data-a="ack" data-id="${r.id}" type="button">${esc(t('Mark done'))}</button>` : ''}${goTo ? `<button class="btn s g" data-a="goto" data-to="${goTo}" type="button">${esc(t('Open'))}</button>` : ''}</div>` : ''}
+    </div>`;
+  }).join('')}` : '';
+  return sheetFrame(`<div class="row2" style="margin-bottom:12px"><div class="t1">${esc(t('Notifications'))}</div><button class="gb gl" data-a="closeSheet" type="button" aria-label="${esc(t('Close'))}">${icon('x', 20, 2)}</button></div>
+    ${att.length ? att.map((a) => `<div class="card s" style="background:rgba(255,255,255,.78);margin-bottom:10px">${attItem(a)}</div>`).join('') : (!hist.length ? empty('check', t('All quiet'), t('Nothing needs you right now.')) : `<div class="cp" style="padding:4px 4px 8px">${esc(t('All caught up. Past reminders stay below.'))}</div>`)}
+    ${histHtml}`);
 };
 sheets.homes = () => `${sheetFrame(`<div class="t1" style="margin-bottom:12px">${esc(t('Your homes'))}</div>${S.homes.filter((h) => h.status === 'active').map((h) => `<button class="thing gl" data-a="pickHome" data-id="${h.id}" type="button" style="margin-bottom:10px"><span class="ib">${icon('home', 21, 1.9)}</span><span class="tt"><div class="t2">${esc(h.name || t('Home'))}</div><div class="cp">${esc(t(h.role === 'owner' ? 'Owner' : h.role === 'adult' ? 'Adult' : h.role === 'elder' ? 'Elder' : 'Child'))} · ${esc(h.plan === 'plus' ? 'Plus' : 'Free')}</div></span>${h.id === S.hid ? icon('check', 20, 2.4) : ''}</button>`).join('')}
   <div class="grid2" style="margin-top:6px"><button class="btn g s" data-a="goto" data-to="invite" type="button">${icon('people', 17, 2)}${esc(t('Add family'))}</button><button class="btn g s" data-a="goto" data-to="plans" type="button">${icon('card', 17, 2)}${esc(t('Plans'))}</button><button class="btn g s" data-a="goto" data-to="settings" type="button">${icon('user', 17, 2)}${esc(t('Settings'))}</button><button class="btn g s" data-a="addHome" type="button">${icon('plus', 17, 2)}${esc(t('Another home'))}</button></div>`)}`;
@@ -121,7 +133,7 @@ Object.assign(A, {
   rsvp: async (d) => { await D.answerRsvp(D.memById(d.id), d.v); toast(t('Told {n}', { n: firstName(D.memById(d.id).owner) })); },
   approve: async (d) => { const { approveMember } = await import('../state.js'); await approveMember(S.members.find((m) => m.id === d.id)); toast(t('They are in')); },
   shareAccess: async (d) => { const { shareAccess } = await import('../state.js'); await shareAccess(S.members.find((m) => m.id === d.id)); toast(t('Access shared')); },
-  ack: async (d) => { const { api } = await import('../api.js'); await api('POST', `/api/homes/${S.hid}/records/${d.id}/ack`, {}); const r = S.rec.get(d.id); if (r) r.ackedAt = Date.now(); emit(); toast(t('Marked done')); },
+  ack: async (d) => { const { api } = await import('../api.js'); const at = Date.now(); await api('POST', `/api/homes/${S.hid}/records/${d.id}/ack`, {}); const r = S.rec.get(d.id); if (r) r.ackedAt = at; S.acks = [{ rec_id: d.id, user_id: S.me.id, at }, ...(S.acks || [])]; emit(); toast(t('Marked done')); },
   bought: async (d) => { const th = D.thingById(d.id); await D.saveThing(th.id, { ...th.d, low: false }, th.aud); toast(t('Good')); },
   openInvite: () => { closeSheet(); go('invite'); },
   homeEnablePush: async () => { await enablePush(); homePush = 'on'; emit(); toast(t('Notifications are on for this phone!')); },

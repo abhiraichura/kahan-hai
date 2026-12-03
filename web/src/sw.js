@@ -21,13 +21,11 @@ async function keyring(h) {
   ]);
   if (!sess) return null;
   const kr = new Keyring(priv, pub, sess.userId);
-  // 1. Direct raw AES home keys (fast, 100% reliable on iOS Safari SW)
   if (rawKeys && h) {
     for (const [ver, b64] of Object.entries(rawKeys)) {
       try { kr.addHomeKey(h, Number(ver), b64u.dec(b64)); } catch {}
     }
   }
-  // 2. Fallback: unwrap from home_keys if priv is available
   if (priv && pub && h && !kr.hasHome(h)) {
     const home = me?.homes?.find((x) => x.id === h);
     if (home?.keys?.length) await kr.loadHome(h, home.keys).catch(() => {});
@@ -36,37 +34,51 @@ async function keyring(h) {
   return { kr, sess, names: names || {} };
 }
 
+function targetRoute(p, d) {
+  if (p.t === 'msg') return '/#/chat';
+  if (p.id === 'crem_outing_nudge' || d?.tpl === 'outing') return '/#/errands';
+  if (d?.tpl === 'medicine' || String(p.id || '').startsWith('crem_care_md_') || String(p.id || '').startsWith('crem_care_mr_')) return '/#/meds';
+  if (d?.tpl === 'bill' || String(p.id || '').startsWith('crem_care_bl_') || String(p.id || '').startsWith('crem_care_oc_') || String(p.id || '').startsWith('crem_care_td_')) return '/#/bills';
+  if (String(p.id || '').startsWith('crem_care_up_')) return '/#/upkeep';
+  if (String(p.id || '').startsWith('crem_care_ve_')) return '/#/vault';
+  if (p.t === 'due' && p.k === 'memory') return '/#/mem/' + p.id;
+  if (p.k === 'care') return '/#/care';
+  if (p.t === 'due' || p.t === 'rem_set') return '/#/home?notif=' + encodeURIComponent(p.id || '1');
+  return '/#/home';
+}
+
 async function describe(p) {
-  if (p.t === 'test') return { title: 'Kahan Hai', body: 'Notifications are working on this phone.', tag: 'kh-test' };
-  if (p.t === 'wrap') return { title: 'Today at home', body: `${p.things} things moved, ${p.done} reminders done.`, tag: 'wrap' };
+  if (p.t === 'test') return { title: 'Kahan Hai', body: 'Notifications are working on this phone.', tag: 'kh-test', route: '/#/settings' };
+  if (p.t === 'wrap') return { title: 'Today at home', body: `${p.things} things moved, ${p.done} reminders done.`, tag: 'wrap', route: '/#/home' };
   const tag = p.t === 'due' ? `${p.id || 'due'}-${p.at || Date.now()}` : (p.id || ('kh-' + Date.now()));
   const k = await keyring(p.h).catch(() => null);
-  if (!k) return { title: p.t === 'msg' ? 'Family chat' : 'Kahan Hai reminder', body: 'Open Kahan Hai to read it.', tag };
+  if (!k) return { title: p.t === 'msg' ? 'Family chat' : 'Kahan Hai reminder', body: 'Open Kahan Hai to read it.', tag, route: targetRoute(p, null) };
   try {
     if (p.t === 'msg') {
       const sender = k.names[p.u] || 'Family chat';
-      if (!k.kr.hasHome(p.h)) return { title: sender, body: 'New message from your family', tag };
+      if (!k.kr.hasHome(p.h)) return { title: sender, body: 'New message from your family', tag, route: '/#/chat' };
       const d = p.ver && k.kr.homeKey(p.h, p.ver)
         ? await k.kr.openHome(p.h, p.ver, p.ct, 'msg', p.id)
         : await k.kr.openHomeAny(p.h, p.ct, 'msg', p.id);
       const body = d.k === 'text' ? d.t : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Sent a photo' : d.k === 'poll' ? `Poll: ${d.q}` : 'New message';
-      return { title: sender, body, tag };
+      return { title: sender, body, tag, route: '/#/chat' };
     }
     if (p.t === 'due' || p.t === 'rem_set') {
       const d = await k.kr.openRecord(p.h, p.id, { aud: p.a || 'home', ver: p.ver, ct: p.ct, wraps: p.w ? { [k.sess.userId]: p.w } : null });
-      if (p.t === 'rem_set') return { title: `Reminder from ${k.names[p.o] || 'family'}`, body: d.text || 'Open Kahan Hai to see it.', tag: 'set-' + tag };
+      const route = targetRoute(p, d);
+      if (p.t === 'rem_set') return { title: `Reminder from ${k.names[p.o] || 'family'}`, body: d.text || 'Open Kahan Hai to see it.', tag: 'set-' + tag, route };
       if (p.k === 'reminder') {
         const title = d.tpl === 'medicine' ? 'Medicine reminder' : d.tpl === 'water' ? 'Water reminder' : d.tpl === 'bill' ? 'Bill due' : d.tpl === 'outing' ? 'Heading out' : 'Reminder';
-        return { title, body: d.text || 'Time for your reminder', tag };
+        return { title, body: d.text || 'Time for your reminder', tag, route };
       }
       if (p.k === 'memory') {
         const title = d.type === 'place' ? 'Did you go?' : d.type === 'lent' ? 'Time to ask for it back' : 'Memory reminder';
-        return { title, body: d.type === 'place' ? `Did you go to ${d.title}?` : d.title, tag };
+        return { title, body: d.type === 'place' ? `Did you go to ${d.title}?` : d.title, tag, route };
       }
-      if (p.k === 'care') return { title: d.title || d.name || 'Care reminder', body: d.note || 'Open Care to check.', tag };
+      if (p.k === 'care') return { title: d.title || d.name || 'Care reminder', body: d.note || 'Open Care to check.', tag, route };
     }
   } catch {}
-  return { title: p.t === 'msg' ? (k.names[p.u] || 'Family chat') : 'You have a reminder', body: 'Open Kahan Hai to read it.', tag };
+  return { title: p.t === 'msg' ? (k.names[p.u] || 'Family chat') : 'You have a reminder', body: 'Open Kahan Hai to read it.', tag, route: targetRoute(p, null) };
 }
 
 self.addEventListener('push', (e) => {
@@ -74,7 +86,8 @@ self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     try {
       const m = await describe(p);
-      const opts = { body: m.body, tag: m.tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: p };
+      const data = { ...p, _route: m.route };
+      const opts = { body: m.body, tag: m.tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data };
       if (p.nag) opts.renotify = true;
       if (p.t === 'due' && p.k === 'reminder' && p.ask) {
         opts.actions = [{ action: 'done', title: 'Done' }, { action: 'later', title: 'In 10 min' }];
@@ -95,9 +108,13 @@ self.addEventListener('notificationclick', (e) => {
       if (sess) await fetch(`/api/homes/${p.h}/records/${p.id}/${e.action === 'done' ? 'ack' : 'snooze'}`, { method: 'POST', headers: { authorization: 'Bearer ' + sess.token, 'content-type': 'application/json' }, body: JSON.stringify({ minutes: 10 }) }).catch(() => {});
       return;
     }
-    const url = p.t === 'msg' ? '/#/chat' : p.id === 'crem_outing_nudge' ? '/#/errands' : p.t === 'due' && p.k === 'memory' ? '/#/mem/' + p.id : p.k === 'care' ? '/#/care' : '/#/home';
+    const url = p._route || targetRoute(p, null);
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (wins.length) { await wins[0].focus(); wins[0].postMessage?.({ go: url.replace(/^\/#\//, '') }); }
-    else await self.clients.openWindow(url);
+    if (wins.length) {
+      await wins[0].focus();
+      wins[0].postMessage?.({ go: url.replace(/^\/#\//, '') });
+    } else {
+      await self.clients.openWindow(url);
+    }
   })());
 });
