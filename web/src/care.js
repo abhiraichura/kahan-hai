@@ -48,11 +48,11 @@ export const careById = (id) => { const r = S.rec.get(id); return r?.kind === 'c
 export const saveCare = (id, d, aud = 'home') => putRecord('care', id, d, { aud });
 export const delCare = (id) => deleteRecord(id);
 
-export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false }) {
+export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, every, until }) {
   const rid = 'crem_' + String(keyId).replace(/[^\w-]/g, '_').slice(0, 40);
   if (!at || at < Date.now() - 60e3) { if (S.rec.get(rid)) await deleteRecord(rid).catch(() => {}); return; }
   const target = to || S.me?.id; if (!target) return;
-  await D.sendReminder({ id: rid, to: target, text, tpl, at, repeat, ask }).catch(() => {});
+  await D.sendReminder({ id: rid, to: target, text, tpl, at, repeat, ask, every, until }).catch(() => {});
 }
 
 // 1. STAFF / HELPERS & SALARY
@@ -310,6 +310,7 @@ export const errandUrgency = (e, today = todayStr()) => {
 export async function saveErrand(id, d) {
   const recId = id || uid('care_er_');
   await saveCare(recId, { mod: 'errand', title: String(d.title || '').trim(), kind: d.kind || 'buy', urgency: [1, 2, 3].includes(+d.urgency) ? +d.urgency : 2, place: String(d.place || '').trim(), who: String(d.who || '').trim(), note: String(d.note || '').trim(), due: DATE_OK.test(d.due || '') ? d.due : '', done: !!d.done, doneAt: d.doneAt || 0 });
+  if (outingActive()) await syncOutingNudge(outingState());
   return recId;
 }
 export function outingList(today = todayStr()) {
@@ -322,17 +323,59 @@ export function outingList(today = todayStr()) {
   return out.sort((a, b) => (a.got - b.got) || (b.urgency - a.urgency) || (a.due || '9999').localeCompare(b.due || '9999') || a.title.localeCompare(b.title));
 }
 export const outingLeft = () => outingList().filter((x) => !x.got);
+export const outingNextAt = () => S.rec.get('crem_outing_nudge')?.due || null;
+
+async function syncOutingNudge(o, overrideAt = null) {
+  const now = Date.now(), left = outingLeft();
+  if (!o?.active || o.until <= now || !left.length) {
+    await syncCarePush('outing_nudge', { at: null });
+    return;
+  }
+  const every = clamp(Math.round(+o.interval || 15), 1, 240);
+  const existingDue = S.rec.get('crem_outing_nudge')?.due;
+  let at = overrideAt;
+  if (!at) {
+    if (o.snoozedUntil && o.snoozedUntil > now) at = o.snoozedUntil;
+    else if (existingDue && existingDue > now) at = existingDue;
+    else at = now + every * 60e3;
+  }
+  const listTxt = left.slice(0, 4).map((x) => x.title).join(', ') + (left.length > 4 ? ` +${left.length - 4}` : '');
+  const text = `${left.length} ${t('left')}${o.place ? ` (${o.place})` : ''}: ${listTxt}`;
+  await syncCarePush('outing_nudge', { text, at, repeat: 'interval', every, until: o.until, tpl: 'outing' });
+}
+
 export async function outingStart({ hours = 2, interval = 15, place = '' }) {
-  const now = Date.now(), until = now + (+hours || 2) * 3600e3;
-  await saveCare('care_outing', { mod: 'outing', active: true, startedAt: now, until, interval: +interval || 15, place: place.trim(), got: [] });
-  const left = outingLeft();
-  if (left.length) await syncCarePush('outing_nudge', { text: `${left.length} ${t('left')}: ${left.slice(0, 3).map((x) => x.title).join(', ')}`, at: now + (+interval || 15) * 60e3, tpl: 'outing' });
+  const now = Date.now(), every = clamp(Math.round(+interval || 15), 1, 240), until = now + clamp(+hours || 2, 0.5, 12) * 3600e3;
+  const o = { mod: 'outing', active: true, startedAt: now, until, interval: every, snoozedUntil: 0, place: place.trim(), got: [] };
+  await saveCare('care_outing', o);
+  await syncOutingNudge(o, now + every * 60e3);
+}
+export async function outingSnooze(minutes) {
+  const o = outingState(); if (!o?.active) return null;
+  const mins = clamp(Math.round(+minutes || 15), 1, 240);
+  const at = Date.now() + mins * 60e3;
+  const next = { ...o, snoozedUntil: at };
+  await saveCare('care_outing', next);
+  await syncOutingNudge(next, at);
+  return at;
+}
+export async function outingResume() {
+  const o = outingState(); if (!o?.active) return;
+  const at = Date.now() + clamp(Math.round(+o.interval || 15), 1, 240) * 60e3;
+  const next = { ...o, snoozedUntil: 0 };
+  await saveCare('care_outing', next);
+  await syncOutingNudge(next, at);
 }
 export async function outingStop() {
-  const o = outingState(); if (o) await saveCare('care_outing', { ...o, active: false, until: 0 });
+  const o = outingState(); if (o) await saveCare('care_outing', { ...o, active: false, until: 0, snoozedUntil: 0 });
   await syncCarePush('outing_nudge', { at: null });
 }
-export async function outingExtend(hours = 1) { const o = outingState(); if (!o) return; await saveCare('care_outing', { ...o, active: true, until: Math.max(o.until, Date.now()) + hours * 3600e3 }); }
+export async function outingExtend(hours = 1) {
+  const o = outingState(); if (!o) return;
+  const next = { ...o, active: true, until: Math.max(o.until, Date.now()) + hours * 3600e3 };
+  await saveCare('care_outing', next);
+  await syncOutingNudge(next);
+}
 export async function outingToggle(key) {
   const list = outingList(), x = list.find((i) => i.key === key); if (!x) return;
   const on = !x.got;
@@ -340,7 +383,12 @@ export async function outingToggle(key) {
   else if (x.src === 'stock' && on) { const th = D.thingById(x.id); if (th) await D.saveThing(th.id, { ...th.d, low: false }, th.aud); }
   else if (x.src === 'extra' && on) await removeShopExtra(x.id);
   const o = outingState();
-  if (o?.active) { const s = new Set(o.got || []); if (on) s.add(key); else s.delete(key); await saveCare('care_outing', { ...o, got: [...s] }); }
+  if (o?.active) {
+    const s = new Set(o.got || []); if (on) s.add(key); else s.delete(key);
+    const next = { ...o, got: [...s] };
+    await saveCare('care_outing', next);
+    await syncOutingNudge(next);
+  }
 }
 
 // 4. BILLS, OCCASIONS & PERSONAL REMINDERS

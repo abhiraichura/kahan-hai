@@ -84,9 +84,11 @@ export const REMIND_TPL = [
   { k: 'medicine', ic: 'pill', text: 'Time to take your medicine' }, { k: 'water', ic: 'drop', text: 'Drink some water' },
   { k: 'call', ic: 'chat', text: 'Please call me when you are free' }, { k: 'own', ic: 'plus', text: '' },
 ];
-export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = false, id }) {
+export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = false, id, every, until }) {
   const me = S.me.id, aud = to === me ? 'me' : `${me},${to}`;
-  await putRecord('reminder', id || uid('rem'), { text, tpl, at, repeat, ask, from: me }, { aud, to, due: at, meta: { repeat, ask: ask ? 1 : 0, tz: -new Date().getTimezoneOffset() } });
+  const meta = { repeat, ask: ask ? 1 : 0, tz: -new Date().getTimezoneOffset() };
+  if (repeat === 'interval') { meta.every = Math.max(1, Math.min(240, Math.round(+every || 15))); if (until) meta.until = Math.floor(+until); }
+  await putRecord('reminder', id || uid('rem'), { text, tpl, at, repeat, every: meta.every, until: meta.until, ask, from: me }, { aud, to, due: at, meta });
 }
 // the latest note one person left for another, for the sticky notes on the Family screen
 export const noteFor = (userId) => {

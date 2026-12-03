@@ -39,7 +39,7 @@ async function keyring(h) {
 async function describe(p) {
   if (p.t === 'test') return { title: 'Kahan Hai', body: 'Notifications are working on this phone.', tag: 'kh-test' };
   if (p.t === 'wrap') return { title: 'Today at home', body: `${p.things} things moved, ${p.done} reminders done.`, tag: 'wrap' };
-  const tag = p.id || ('kh-' + Date.now());
+  const tag = p.t === 'due' ? `${p.id || 'due'}-${p.at || Date.now()}` : (p.id || ('kh-' + Date.now()));
   const k = await keyring(p.h).catch(() => null);
   if (!k) return { title: p.t === 'msg' ? 'Family chat' : 'Kahan Hai reminder', body: 'Open Kahan Hai to read it.', tag };
   try {
@@ -95,7 +95,7 @@ self.addEventListener('notificationclick', (e) => {
       if (sess) await fetch(`/api/homes/${p.h}/records/${p.id}/${e.action === 'done' ? 'ack' : 'snooze'}`, { method: 'POST', headers: { authorization: 'Bearer ' + sess.token, 'content-type': 'application/json' }, body: JSON.stringify({ minutes: 10 }) }).catch(() => {});
       return;
     }
-    const url = p.t === 'msg' ? '/#/chat' : p.t === 'due' && p.k === 'memory' ? '/#/mem/' + p.id : p.k === 'care' ? '/#/care' : '/#/home';
+    const url = p.t === 'msg' ? '/#/chat' : p.id === 'crem_outing_nudge' ? '/#/errands' : p.t === 'due' && p.k === 'memory' ? '/#/mem/' + p.id : p.k === 'care' ? '/#/care' : '/#/home';
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (wins.length) { await wins[0].focus(); wins[0].postMessage?.({ go: url.replace(/^\/#\//, '') }); }
     else await self.clients.openWindow(url);
