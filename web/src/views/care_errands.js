@@ -1,7 +1,7 @@
 import { S, emit, toast } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, backBar, field, input, select, seg, chips, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
-import { esc, clockShort } from '../util.js';
+import { esc, clockShort, clock } from '../util.js';
 import * as C from '../care.js';
 
 const urgPill = (u) => (u === 3 ? pill(t('Urgent'), 'bad') : u === 2 ? pill(t('Soon'), 'mg') : '');
@@ -10,10 +10,22 @@ const kindLbl = (k) => t(C.ERRAND_KINDS.find((x) => x[0] === k)?.[1] || 'Buy');
 views.errands = () => {
   const list = C.outingList(), left = list.filter((x) => !x.got), active = C.outingActive(), o = C.outingState();
   const groupBy = F('er_grp', 'urgency');
+  const snoozed = active && o.snoozedUntil && o.snoozedUntil > Date.now();
+  const nextAt = C.outingNextAt();
+  const statusLine = active
+    ? (snoozed
+        ? t('Snoozed until {s} · then every {i} min until {u}', { s: clock(o.snoozedUntil), i: o.interval || 15, u: clockShort(o.until) })
+        : t('Every {i} min until {u}{nx}', { i: o.interval || 15, u: clockShort(o.until), nx: nextAt && nextAt > Date.now() ? ` · ${t('Next')} ${clock(nextAt)}` : '' }))
+    : '';
   const outCard = active
     ? `<div class="gl gs card" style="margin:14px 22px 0;box-shadow:inset 0 0 0 1.5px rgba(29,106,86,.45)">
-        <div class="row2"><div><div class="lbl">${esc(t('Heading out'))}</div><div class="t1" style="margin-top:2px">${esc(left.length ? t('{n} left', { n: left.length }) : t('All done!'))}${o.place ? ` · ${esc(o.place)}` : ''}</div><div class="cp">${esc(t('Until {x}', { x: clockShort(o.until) }))}</div></div>${pill(t('Live'), 'ok')}</div>
-        <div class="row" style="gap:8px;margin-top:12px"><button class="btn s" data-a="erStop" type="button" style="flex:1">${esc(t('I’m back home'))}</button><button class="btn s g" data-a="erExtend" type="button">${esc(t('+1 hr'))}</button></div>
+        <div class="row2"><div><div class="lbl">${esc(t('Heading out'))}</div><div class="t1" style="margin-top:2px">${esc(left.length ? t('{n} left', { n: left.length }) : t('All done!'))}${o.place ? ` · ${esc(o.place)}` : ''}</div><div class="cp" style="margin-top:2px">${esc(statusLine)}</div></div>${pill(snoozed ? t('Snoozed') : t('Live'), snoozed ? 'mg' : 'ok')}</div>
+        <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button class="btn s ac" data-a="erSnoozeOpen" type="button">${icon('clock', 15, 2)}${esc(t('Snooze'))}</button>
+          ${snoozed ? `<button class="btn s g" data-a="erResume" type="button">${esc(t('Resume'))}</button>` : ''}
+          <button class="btn s g" data-a="erExtend" type="button">${esc(t('+1 hr'))}</button>
+          <button class="btn s" data-a="erStop" type="button" style="flex:1">${esc(t('I’m back'))}</button>
+        </div>
       </div>`
     : `<div class="px" style="margin-top:14px"><button class="btn ac w" data-a="erStartOpen" type="button">${icon('bag', 18, 2)}${esc(t('I’m heading out'))}${left.length ? ` (${left.length})` : ''}</button></div>`;
 
@@ -58,11 +70,21 @@ sheets.erForm = (sh) => {
 };
 
 sheets.erStart = () => sheetFrame(`<div class="row2"><div class="t1">${esc(t('Heading out'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
-  <div class="cp" style="margin-top:4px">${esc(t('We will keep your list pinned on Home and nudge you if anything is left.'))}</div>
+  <div class="cp" style="margin-top:4px">${esc(t('Keeps reminding you repeatedly until you are back or everything is ticked off.'))}</div>
   ${field(t('Where are you going? (optional)'), input('es_place', { ph: t('Market, Town…') }))}
   ${field(t('Out for how long?'), chips('es_hrs', C.OUT_HOURS.map((h) => [String(h), `${h} hr`]), '2'))}
-  ${field(t('Nudge after'), chips('es_int', C.OUT_INTERVALS.map((m) => [String(m), `${m} min`]), '15'))}
+  ${field(t('Repeat nudge every'), chips('es_int', C.OUT_INTERVALS.map((m) => [String(m), `${m} min`]), '5'))}
   <div style="margin-top:18px">${btn(t('Start heading out'), 'erStartGo', { cls: 'w ac' })}</div>`);
+
+sheets.erSnooze = () => {
+  const o = C.outingState() || {}, curMin = String(F('sn_min', '15'));
+  const picks = [5, 10, 15, 20, 30, 45];
+  return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Snooze nudge'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
+    <div class="cp" style="margin-top:4px">${esc(t('Reminds you after your snooze time, then resumes every {i} min until {u}.', { i: o.interval || 15, u: o.until ? clockShort(o.until) : '' }))}</div>
+    <div class="fld"><span class="lbl">${esc(t('Snooze for'))}</span><div class="stripe" style="margin-top:8px">${picks.map((m) => `<button type="button" class="chip ${curMin === String(m) ? 'on' : ''}" data-a="pick" data-k="sn_min" data-v="${m}">${m} min</button>`).join('')}</div></div>
+    ${field(t('Or custom minutes'), input('sn_min', { type: 'number', inputmode: 'numeric', ph: '15', enter: 'erSnoozeGo' }))}
+    <div style="margin-top:18px">${btn(t('Snooze for {m} min', { m: Math.max(1, parseInt(curMin, 10) || 15) }), 'erSnoozeGo', { cls: 'w ac' })}</div>`);
+};
 
 Object.assign(A, {
   erAdd: () => { resetF({ ef_title: '', ef_kind: 'buy', ef_urg: '2', ef_place: '', ef_who: '', ef_due: '', ef_note: '' }); openSheet('erForm'); },
@@ -70,8 +92,18 @@ Object.assign(A, {
   erSave: async () => { const title = F('ef_title', '').trim(); if (!title) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveErrand(id, { title, kind: F('ef_kind', 'buy'), urgency: +F('ef_urg', 2), place: F('ef_place', ''), who: F('ef_who', ''), due: F('ef_due', ''), note: F('ef_note', '') }); toast(t('Saved')); },
   erDel: async (d) => { closeSheet(); await C.delCare(d.id); toast(t('Deleted')); },
   erToggle: async (d) => { await C.outingToggle(d.k); },
-  erStartOpen: () => { setF('es_place', ''); setF('es_hrs', '2'); setF('es_int', '15'); openSheet('erStart'); },
-  erStartGo: async () => { closeSheet(); await C.outingStart({ hours: +F('es_hrs', 2), interval: +F('es_int', 15), place: F('es_place', '') }); toast(t('Heading out mode is on')); },
+  erStartOpen: () => { setF('es_place', ''); setF('es_hrs', '1'); setF('es_int', '5'); openSheet('erStart'); },
+  erStartGo: async () => { const mins = +F('es_int', 5), hrs = +F('es_hrs', 1); closeSheet(); await C.outingStart({ hours: hrs, interval: mins, place: F('es_place', '') }); toast(t('Nudging every {m} min for {h} hr', { m: mins, h: hrs })); },
+  erSnoozeOpen: () => { setF('sn_min', '15'); openSheet('erSnooze'); },
+  erSnoozeGo: async () => {
+    const mins = parseInt(F('sn_min', '15'), 10);
+    if (!mins || mins < 1 || mins > 240) { toast(t('Enter between 1 and 240 minutes')); return; }
+    closeSheet();
+    const at = await C.outingSnooze(mins);
+    const o = C.outingState();
+    toast(t('Snoozed until {t}, then every {i} min', { t: clock(at), i: o?.interval || 15 }));
+  },
+  erResume: async () => { await C.outingResume(); toast(t('Resumed regular nudges')); },
   erStop: async () => { await C.outingStop(); toast(t('Welcome back home!')); },
   erExtend: async () => { await C.outingExtend(1); toast(t('Extended by 1 hour')); },
 });
