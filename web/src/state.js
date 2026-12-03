@@ -40,8 +40,8 @@ const hashCi = (id) => { let h = 0; for (const c of id) h = (h * 31 + c.charCode
 
 // ---------- sign in
 export const requestCode = (phone) => api('POST', '/api/auth/request', { phone });
-export async function verifyCode(phone, code) {
-  const r = await api('POST', '/api/auth/verify', { phone, code, device: (navigator.userAgent.match(/\(([^)]+)\)/) || [])[1]?.slice(0, 50) || 'phone' });
+const deviceName = () => (navigator.userAgent.match(/\(([^)]+)\)/) || [])[1]?.slice(0, 50) || 'phone';
+async function finishAuth(r) {
   net.token = r.token; S.session = { token: r.token, userId: r.user.id }; await kv.set('session', S.session);
   S.me = { ...r.user };
   await loadIdentity();
@@ -49,6 +49,15 @@ export async function verifyCode(phone, code) {
   else if (!S.kr) S.stage = 'unlock';                        // known person on a new phone
   else await afterSignIn();
   emit(); return r;
+}
+export async function verifyCode(phone, code) {
+  return finishAuth(await api('POST', '/api/auth/verify', { phone, code, device: deviceName() }));
+}
+export async function loginWithPassword(login, password) {
+  return finishAuth(await api('POST', '/api/auth/login', { login, password, device: deviceName() }));
+}
+export async function registerWithPassword(login, password) {
+  return finishAuth(await api('POST', '/api/auth/register', { login, password, device: deviceName() }));
 }
 async function loadIdentity() {
   const [priv, pub] = await Promise.all([kv.get('priv'), kv.get('pub')]);
@@ -102,7 +111,7 @@ export async function refreshMe() {
   catch (e) { if (e.status === 401) return; me = await kv.get('me'); if (!me) throw e; S.offline = true; }
   S.me = me.user; S.homes = me.homes;
   if (me.user.pub && S.kr && me.user.pub.x !== S.kr.pub.x) { S.kr = null; S.stage = 'unlock'; return; }   // keys were replaced from another phone
-  for (const h of S.homes) if (h.status === 'active') { await S.kr.loadHome(h.id, h.keys); try { h.name = await S.kr.openHomeAny(h.id, h.name_ct, 'name'); } catch { h.name = ''; h.locked = true; } }
+  for (const h of S.homes) if (h.status === 'active') { await S.kr.loadHome(h.id, h.keys); cacheSwKeys(h.id); try { h.name = await S.kr.openHomeAny(h.id, h.name_ct, 'name'); } catch { h.name = ''; h.locked = true; } }
   S.stage = 'ready';
   const active = S.homes.filter((h) => h.status === 'active'), want = localStorage.getItem('kh.hid');
   const pick = active.find((h) => h.id === S.hid) || active.find((h) => h.id === want) || active[0];
@@ -129,13 +138,13 @@ export async function loadInfo() {
   S.info = info; S.role = info.me.role;
   // the server may hold newer keys for me (after someone left): load them
   const keys = await api('GET', `/api/homes/${hid}/keys`).catch(() => null);
-  if (keys?.keys?.length) { await S.kr.loadHome(hid, keys.keys); kv.set('hkeys:' + hid, keys.keys).catch(() => {}); }
+  if (keys?.keys?.length) { await S.kr.loadHome(hid, keys.keys); kv.set('hkeys:' + hid, keys.keys).catch(() => {}); cacheSwKeys(hid); }
   const out = [];
   for (const m of info.members) {
     let prof = {}; if (m.profile_ct) { try { prof = await S.kr.openHomeAny(hid, m.profile_ct, 'profile', m.user_id); } catch {} }
     out.push({ id: m.user_id, role: m.role, status: m.status, needs_key: !!m.needs_key, pub: m.pub, name: prof.name || m.pending_name || t('Someone'), ci: prof.ci ?? hashCi(m.user_id), joined: m.joined_at, pending: m.status === 'pending' });
   }
-  S.members = out; S.me = { ...S.me, name: out.find((m) => m.id === S.me.id)?.name };
+  S.members = out; S.me = { ...S.me, name: out.find((m) => m.id === S.me.id)?.name }; kv.set('mnames:' + hid, Object.fromEntries(out.map((m) => [m.id, m.name]))).catch(() => {});
   const h = S.homes.find((x) => x.id === hid); if (h) { h.plan = info.home.plan; h.role = info.me.role; h.ver = info.home.ver; }
   emit();
 }
@@ -209,10 +218,28 @@ export async function loadMessages(before) {
   if (before) S.msgs = [...items, ...S.msgs]; else S.msgs = items;
   S.moreMsgs = r.more; emit();
 }
+function cacheSwKeys(hid) {
+  const m = S.kr?.homes?.get(hid);
+  if (!m || !m.size) return;
+  const out = {};
+  for (const [ver, raw] of m) out[ver] = b64u.enc(raw);
+  kv.set('hraw:' + hid, out).catch(() => {});
+}
+async function ensureWs(timeoutMs = 4500) {
+  if (S.ws && S.ws.readyState === 1) return true;
+  if (!S.ws || S.ws.readyState > 1) connectWs();
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    if (S.ws && S.ws.readyState === 1) return true;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  return !!(S.ws && S.ws.readyState === 1);
+}
 export async function sendMsg(d) {
   const id = uid('m'), sealed = await S.kr.sealHome(S.hid, d, 'msg', id);
   const m = { id, u: S.me.id, ts: Date.now(), d, pending: true }; S.msgs.push(m); emit();
-  if (!wsSend({ t: 'msg', id, ct: sealed.ct, ver: sealed.ver })) { S.msgs.pop(); emit(); throw new ApiError(0, {}); }
+  const ok = (await ensureWs()) && wsSend({ t: 'msg', id, ct: sealed.ct, ver: sealed.ver });
+  if (!ok) { S.msgs = S.msgs.filter((x) => x.id !== id); emit(); throw new ApiError(0, {}); }
   return id;
 }
 export const wsSend = (o) => { if (S.ws && S.ws.readyState === 1) { S.ws.send(JSON.stringify(o)); return true; } return false; };

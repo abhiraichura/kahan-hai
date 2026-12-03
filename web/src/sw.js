@@ -1,5 +1,6 @@
 import { kv } from './db.js';
 import { Keyring } from './crypto.js';
+import { b64u } from './util.js';
 const V = typeof __V__ !== 'undefined' ? __V__ : 'dev', CACHE = 'kh-' + V;
 const SHELL = ['/', '/app.js?v=' + V, '/app.css?v=' + V, '/manifest.webmanifest', '/icons/icon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())); });
@@ -12,13 +13,27 @@ self.addEventListener('fetch', (e) => {
 });
 
 async function keyring(h) {
-  const [priv, pub, sess, me, extraKeys] = await Promise.all([kv.get('priv'), kv.get('pub'), kv.get('session'), kv.get('me'), h ? kv.get('hkeys:' + h) : null]);
-  if (!priv || !pub || !sess) return null;
+  const [priv, pub, sess, me, extraKeys, rawKeys, names] = await Promise.all([
+    kv.get('priv'), kv.get('pub'), kv.get('session'), kv.get('me'),
+    h ? kv.get('hkeys:' + h) : null,
+    h ? kv.get('hraw:' + h) : null,
+    h ? kv.get('mnames:' + h) : null,
+  ]);
+  if (!sess) return null;
   const kr = new Keyring(priv, pub, sess.userId);
-  const home = me?.homes?.find((x) => x.id === h);
-  if (home?.keys?.length) await kr.loadHome(h, home.keys);
-  if (extraKeys?.length) await kr.loadHome(h, extraKeys);
-  return { kr, sess };
+  // 1. Direct raw AES home keys (fast, 100% reliable on iOS Safari SW)
+  if (rawKeys && h) {
+    for (const [ver, b64] of Object.entries(rawKeys)) {
+      try { kr.addHomeKey(h, Number(ver), b64u.dec(b64)); } catch {}
+    }
+  }
+  // 2. Fallback: unwrap from home_keys if priv is available
+  if (priv && pub && h && !kr.hasHome(h)) {
+    const home = me?.homes?.find((x) => x.id === h);
+    if (home?.keys?.length) await kr.loadHome(h, home.keys).catch(() => {});
+    if (extraKeys?.length) await kr.loadHome(h, extraKeys).catch(() => {});
+  }
+  return { kr, sess, names: names || {} };
 }
 
 async function describe(p) {
@@ -26,17 +41,20 @@ async function describe(p) {
   if (p.t === 'wrap') return { title: 'Today at home', body: `${p.things} things moved, ${p.done} reminders done.`, tag: 'wrap' };
   const tag = p.id || ('kh-' + Date.now());
   const k = await keyring(p.h).catch(() => null);
-  if (!k) return { title: p.t === 'msg' ? 'New family message' : 'Kahan Hai reminder', body: 'Open Kahan Hai to read it.', tag };
+  if (!k) return { title: p.t === 'msg' ? 'Family chat' : 'Kahan Hai reminder', body: 'Open Kahan Hai to read it.', tag };
   try {
     if (p.t === 'msg') {
-      if (!k.kr.hasHome(p.h)) return { title: 'Family chat', body: 'New message from your family', tag };
-      const d = await k.kr.openHome(p.h, p.ver, p.ct, 'msg', p.id);
-      const body = d.k === 'text' ? d.t : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Photo' : d.k === 'poll' ? d.q : 'New message';
-      return { title: 'Family chat', body, tag };
+      const sender = k.names[p.u] || 'Family chat';
+      if (!k.kr.hasHome(p.h)) return { title: sender, body: 'New message from your family', tag };
+      const d = p.ver && k.kr.homeKey(p.h, p.ver)
+        ? await k.kr.openHome(p.h, p.ver, p.ct, 'msg', p.id)
+        : await k.kr.openHomeAny(p.h, p.ct, 'msg', p.id);
+      const body = d.k === 'text' ? d.t : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Sent a photo' : d.k === 'poll' ? `Poll: ${d.q}` : 'New message';
+      return { title: sender, body, tag };
     }
     if (p.t === 'due' || p.t === 'rem_set') {
       const d = await k.kr.openRecord(p.h, p.id, { aud: p.a || 'home', ver: p.ver, ct: p.ct, wraps: p.w ? { [k.sess.userId]: p.w } : null });
-      if (p.t === 'rem_set') return { title: 'New reminder set for you', body: d.text || 'Open Kahan Hai to see it.', tag: 'set-' + tag };
+      if (p.t === 'rem_set') return { title: `Reminder from ${k.names[p.o] || 'family'}`, body: d.text || 'Open Kahan Hai to see it.', tag: 'set-' + tag };
       if (p.k === 'reminder') {
         const title = d.tpl === 'medicine' ? 'Medicine reminder' : d.tpl === 'water' ? 'Water reminder' : d.tpl === 'bill' ? 'Bill due' : d.tpl === 'outing' ? 'Heading out' : 'Reminder';
         return { title, body: d.text || 'Time for your reminder', tag };
@@ -48,7 +66,7 @@ async function describe(p) {
       if (p.k === 'care') return { title: d.title || d.name || 'Care reminder', body: d.note || 'Open Care to check.', tag };
     }
   } catch {}
-  return { title: p.t === 'rem_set' ? 'New family reminder' : 'You have a reminder', body: 'Open Kahan Hai to read it.', tag };
+  return { title: p.t === 'msg' ? (k.names[p.u] || 'Family chat') : 'You have a reminder', body: 'Open Kahan Hai to read it.', tag };
 }
 
 self.addEventListener('push', (e) => {
