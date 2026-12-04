@@ -84,12 +84,12 @@ export const REMIND_TPL = [
   { k: 'medicine', ic: 'pill', text: 'Time to take your medicine' }, { k: 'water', ic: 'drop', text: 'Drink some water' },
   { k: 'call', ic: 'chat', text: 'Please call me when you are free' }, { k: 'own', ic: 'plus', text: '' },
 ];
-export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = false, id, every, until, extra = {}, notify = 'me', toUsers = null }) {
+export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = false, stopOnAck = false, id, every, until, extra = {}, notify = 'me', toUsers = null }) {
   const me = S.me.id;
   const activeIds = (S.members || []).filter((m) => m.status === 'active').map((m) => m.id);
   const isFamily = notify === 'family';
   const aud = isFamily ? 'home' : (to === me ? 'me' : `${me},${to || me}`);
-  const meta = { repeat, ask: ask ? 1 : 0, tz: -new Date().getTimezoneOffset() };
+  const meta = { repeat, ask: ask ? 1 : 0, ...(stopOnAck ? { stopOnAck: 1 } : {}), tz: -new Date().getTimezoneOffset() };
   if (repeat === 'interval') { meta.every = Math.max(1, Math.min(1440, Math.round(+every || 15))); if (until) meta.until = Math.floor(+until); }
   const targetList = Array.isArray(toUsers) && toUsers.length ? toUsers : (isFamily ? (activeIds.length ? activeIds : [me]) : [to || me]);
   if (isFamily && targetList.length) meta.to_users = targetList.join(',');

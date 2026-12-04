@@ -5,8 +5,8 @@ import { esc } from '../util.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
 
-// ===================== DELIVERIES =====================
-views.deliveries = () => {
+// ===================== GROCERIES & DELIVERIES (UNIFIED HUB) =====================
+function renderDeliveriesBody() {
   const tab = F('dl_tab', 'today'), ym = F('dl_ym', C.ymOf(C.todayStr())), list = C.dlvList(), daily = list.filter((d) => d.mode === 'daily'), each = list.filter((d) => d.mode === 'each');
   const sel = daily.find((d) => d.id === F('dl_id')) || daily[0] || null, today = C.todayStr();
   let body = '';
@@ -22,7 +22,7 @@ views.deliveries = () => {
       const n = C.dlvNext(d, today);
       return `<div class="gl card s row2"><div><div class="t2">${esc(d.name)}</div><div class="cp">${n ? esc(t('Next around {d} (every ~{g}d)', { d: C.fmtDate(n.next), g: n.gap })) : esc(t('Log first delivery to track gap'))}</div></div><button class="btn s ac" data-a="dlEachDone" data-id="${d.id}" type="button">${esc(t('Came today'))}</button></div>`;
     }).join('');
-    body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${dRows}${eRows}</div>`;
+    body = `<div class="px" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">${dRows}${eRows}</div>`;
   } else if (tab === 'month' && sel) {
     const m = C.dlvMonth(sel, ym, today), nd = C.ymDays(ym), firstDow = C.dow(ym + '-01'), upi = C.upiLink(sel.upi, sel.vendor || sel.name, m.due, `${sel.name} ${ym}`);
     const picker = `<div class="px scroll-x" style="margin-top:12px">${daily.map((d) => `<button type="button" class="chip ${d.id === sel.id ? 'on' : ''}" data-a="pick" data-k="dl_id" data-v="${d.id}">${esc(d.name)}</button>`).join('')}</div>`;
@@ -36,15 +36,77 @@ views.deliveries = () => {
         <div class="stripe" style="margin-top:12px"><button class="btn s ac" data-a="dlPayOpen" data-id="${sel.id}" data-ym="${ym}" type="button">${esc(t('Record payment'))}</button>${m.paid > 0 ? `<button class="btn s g" data-a="dlUndoPay" data-id="${sel.id}" data-ym="${ym}" type="button">${esc(t('Undo paid'))}</button>` : ''}<button class="btn s g" data-a="dlPauseOpen" data-id="${sel.id}" type="button">${esc(t('Pause while away'))}</button><button class="btn s g" data-a="dlCopyStmt" data-id="${sel.id}" data-ym="${ym}" type="button">${icon('copy', 15, 2)}${esc(t('Bill text'))}</button>${upi ? `<a class="btn s mg" href="${esc(upi)}">${esc(t('UPI'))}</a>` : ''}</div></div>
       <div class="gl card" style="margin:12px 22px 0;padding:14px"><div class="cal7">${cells}</div></div>`;
   } else {
-    body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${list.map((d) => `<button class="thing gl" data-a="dlEdit" data-id="${d.id}" type="button"><span class="ib teal">${icon(d.icon || 'drop', 20, 1.9)}</span><span class="tt"><div class="t2">${esc(d.name)}</div><div class="cp">${esc([`${d.qty} ${d.unit}`, C.money(d.price), d.vendor].filter(Boolean).join(' · '))}</div></span>${icon('chev', 18, 2)}</button>`).join('')}</div>`;
+    body = `<div class="px" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">${list.map((d) => `<button class="thing gl" data-a="dlEdit" data-id="${d.id}" type="button"><span class="ib teal">${icon(d.icon || 'drop', 20, 1.9)}</span><span class="tt"><div class="t2">${esc(d.name)}</div><div class="cp">${esc([`${d.qty} ${d.unit}`, C.money(d.price), d.vendor].filter(Boolean).join(' · '))}</div></span>${icon('chev', 18, 2)}</button>`).join('')}</div>`;
   }
+  return (list.length ? `<div class="px scroll-x" style="margin-top:12px">${[['today', t('Today')], ['month', t('Monthly bill')], ['items', t('All vendors')]].map(([k, l]) => `<button type="button" class="chip ${tab === k ? 'on' : ''}" data-a="pick" data-k="dl_tab" data-v="${k}">${esc(l)}</button>`).join('')}</div>` : '') + body;
+}
+
+function renderFoodBody() {
+  const list = C.foodList();
+  const expSoon = list.filter((x) => x.daysLeft != null && x.daysLeft <= 3).length;
+  if (!list.length) {
+    return `<div class="px" style="margin-top:18px">${empty('leaf', t('No food items tracked yet'), t('Add milk, paneer, bread, vegetables or packaged food with expiry dates — sorted so what expires soonest is always first.'), btn(t('Add food item'), 'fdAdd', { cls: 'ac' }))}</div>`;
+  }
+  return `<div class="px stat3" style="margin-top:14px">
+      <div class="gl stat"><b>${list.length}</b><span>${esc(t('Items'))}</span></div>
+      <div class="gl stat"><b>${expSoon}</b><span>${esc(t('≤ 3 days'))}</span></div>
+      <div class="gl stat"><b>${C.money(list.reduce((s, x) => s + (+x.price || 0), 0))}</b><span>${esc(t('Value'))}</span></div>
+    </div>
+    <div class="px" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">${list.map((f) => {
+      const d = f.daysLeft;
+      const badge = d == null ? '' : d < 0 ? pill(t('Expired'), 'bad') : d === 0 ? pill(t('Today'), 'bad') : d <= 3 ? pill(t('{n}d left', { n: d }), 'mg') : pill(t('{n}d left', { n: d }), 'ok');
+      return `<div class="gl card s row2"><button style="flex:1;text-align:left;min-width:0" data-a="fdEdit" data-id="${f.id}" type="button"><div class="t2">${esc(f.name)}${f.weight ? ` <span class="cp">(${esc(f.weight)})</span>` : ''}</div><div class="cp">${esc([t('Exp {d}', { d: C.fmtDate(f.expiry) }), f.price != null ? C.money(f.price) : '', f.cat, f.storage, f.note].filter(Boolean).join(' · '))}</div></button>${badge}<button class="gb" data-a="fdDel" data-id="${f.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`;
+    }).join('')}</div>`;
+}
+
+function renderGroceryBody() {
+  const ym = F('gr_ym', C.ymOf(C.todayStr()));
+  const ana = C.groceryAnalysis(ym);
+  const cmpText = ana.prevTotal > 0
+    ? (ana.diff > 0
+        ? t('{x} more than last month ({p}% up)', { x: C.money(ana.diff), p: ana.pct })
+        : ana.diff < 0
+          ? t('{x} less than last month ({p}% down)', { x: C.money(Math.abs(ana.diff)), p: Math.abs(ana.pct) })
+          : t('Same spend as last month'))
+    : t('No prior month data yet for comparison');
+  const mNav = `<div class="px row2" style="margin-top:12px"><button class="gb gl" data-a="grYm" data-d="-1" type="button">${icon('back', 18, 2)}</button><div class="t2">${esc(C.monthLabel(ym))}</div><button class="gb gl" data-a="grYm" data-d="1" type="button">${icon('chev', 18, 2)}</button></div>`;
+  const catHtml = ana.cats.length ? `<div class="sec"><div class="t2">${esc(t('By category'))}</div></div><div class="px" style="display:flex;flex-direction:column;gap:8px">${ana.cats.map(([cat, amt]) => {
+    const pct = ana.curTotal > 0 ? Math.round((amt / ana.curTotal) * 100) : 0;
+    return `<div class="gl card s"><div class="row2"><div class="t2">${esc(t(cat))}</div><div class="t2">${C.money(amt)} <span class="cp">(${pct}%)</span></div></div><div style="height:6px;border-radius:3px;background:rgba(31,27,46,.08);margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--ac);border-radius:3px"></div></div></div>`;
+  }).join('')}</div>` : '';
+
+  return `${mNav}
+    <div class="gl card" style="margin:12px 22px 0">
+      <div class="lbl">${esc(t('Total spent'))}</div>
+      <div class="h1 s" style="margin-top:4px">${C.money(ana.curTotal)}</div>
+      <div class="cp" style="margin-top:6px;font-weight:600;color:${ana.diff > 0 ? '#A23A57' : '#1D6A56'}">${esc(cmpText)}</div>
+      <div class="cp" style="margin-top:4px">${esc(t('Last month: {x} · Avg/day: {a} · Est. month: {e}', { x: C.money(ana.prevTotal), a: C.money(Math.round(ana.dailyAvg)), e: C.money(ana.projected) }))}</div>
+      ${ana.topItem ? `<div class="cp" style="margin-top:4px">${esc(t('Biggest buy: {n} ({x})', { n: ana.topItem.name, x: C.money(ana.topItem.price) }))}</div>` : ''}
+    </div>
+    ${catHtml}
+    <div class="sec"><div class="t2">${esc(t('Items bought ({n})', { n: ana.curItems.length }))}</div></div>
+    <div class="px" style="display:flex;flex-direction:column;gap:8px">${ana.curItems.length ? ana.curItems.map((g) => `<div class="gl card s row2"><button style="flex:1;text-align:left;min-width:0" data-a="grEdit" data-id="${g.id}" type="button"><div class="t2">${esc(g.name)}${g.qty ? ` <span class="cp">(${esc(g.qty)})</span>` : ''}</div><div class="cp">${esc([C.fmtDate(g.date), t(g.cat), g.store, g.note].filter(Boolean).join(' · '))}</div></button><div class="t2">${C.money(g.price)}</div><button class="gb" data-a="grDel" data-id="${g.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`).join('') : empty('cart', t('No grocery entries this month'), t('Log what you buy so you can compare month-over-month spend.'), btn(t('Add grocery item'), 'grAdd', { cls: 'ac' }))}</div>`;
+}
+
+function renderGroceriesHub(forcedTab) {
+  if (forcedTab && !S.ui.f.gd_tab_lock) setF('gd_tab', forcedTab);
+  const tab = F('gd_tab', forcedTab || 'deliveries');
+  const addAct = tab === 'food' ? 'fdAdd' : tab === 'grocery' ? 'grAdd' : 'dlAdd';
+  const addLbl = tab === 'food' ? t('Food') : tab === 'grocery' ? t('Buy') : t('Delivery');
+  const body = tab === 'food' ? renderFoodBody() : tab === 'grocery' ? renderGroceryBody() : renderDeliveriesBody();
   return {
-    variant: 'care', nav: 'k', title: t('Deliveries'), keepScroll: true,
-    html: backBar(t('Care'), `<button class="btn s ac" data-a="dlAdd" type="button">${icon('plus', 16, 2.2)}${esc(t('Add'))}</button>`, 'care')
-      + `<div class="px" style="margin-top:10px"><div class="h1 s">${esc(t('Deliveries'))}</div></div>`
-      + (list.length ? `<div class="px" style="margin-top:14px">${seg('dl_tab', [['today', t('Today')], ['month', t('Month')], ['items', t('List')]], 'today')}</div>` : '') + body,
+    variant: 'care', nav: 'k', title: t('Groceries & deliveries'), keepScroll: true,
+    html: backBar(t('Care'), `<button class="btn s ac" data-a="${addAct}" type="button">${icon('plus', 16, 2.2)}${esc(addLbl)}</button>`, 'care')
+      + `<div class="px" style="margin-top:10px"><div class="h1 s">${esc(t('Groceries & deliveries'))}</div></div>`
+      + `<div class="px" style="margin-top:14px">${seg('gd_tab', [['deliveries', t('Deliveries')], ['food', t('Food expiry')], ['grocery', t('Monthly spend')]], tab).replace(/data-a="pick"/g, 'data-a="gdTab"')}</div>`
+      + body,
   };
-};
+}
+views.groceries = () => renderGroceriesHub(null);
+views.deliveries = () => renderGroceriesHub('deliveries');
+views.food = () => renderGroceriesHub('food');
+views.grocery = () => renderGroceriesHub('grocery');
+
 sheets.dlForm = (sh) => {
   const ed = sh.id && C.dlvById(sh.id);
   return sheetFrame(`<div class="row2"><div class="t1">${esc(ed ? t('Edit delivery') : t('Add delivery'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
@@ -227,29 +289,6 @@ views.stillthere = () => {
 
 // ===================== ACTIONS =====================
 
-// ===================== FOOD EXPIRY (CLOSEST EXPIRY FIRST) =====================
-views.food = () => {
-  const list = C.foodList();
-  const expSoon = list.filter((x) => x.daysLeft != null && x.daysLeft <= 3).length;
-  const body = !list.length
-    ? `<div class="px" style="margin-top:18px">${empty('leaf', t('No food items tracked yet'), t('Add milk, paneer, bread, vegetables or packaged food with expiry dates — sorted so what expires soonest is always first.'), btn(t('Add food item'), 'fdAdd', { cls: 'ac' }))}</div>`
-    : `<div class="px stat3" style="margin-top:14px">
-        <div class="gl stat"><b>${list.length}</b><span>${esc(t('Items'))}</span></div>
-        <div class="gl stat"><b>${expSoon}</b><span>${esc(t('≤ 3 days'))}</span></div>
-        <div class="gl stat"><b>${C.money(list.reduce((s, x) => s + (+x.price || 0), 0))}</b><span>${esc(t('Value'))}</span></div>
-      </div>
-      <div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${list.map((f) => {
-        const d = f.daysLeft;
-        const badge = d == null ? '' : d < 0 ? pill(t('Expired'), 'bad') : d === 0 ? pill(t('Today'), 'bad') : d <= 3 ? pill(t('{n}d left', { n: d }), 'mg') : pill(t('{n}d left', { n: d }), 'ok');
-        return `<div class="gl card s row2"><button style="flex:1;text-align:left;min-width:0" data-a="fdEdit" data-id="${f.id}" type="button"><div class="t2">${esc(f.name)}${f.weight ? ` <span class="cp">(${esc(f.weight)})</span>` : ''}</div><div class="cp">${esc([t('Exp {d}', { d: C.fmtDate(f.expiry) }), f.price != null ? C.money(f.price) : '', f.cat, f.storage, f.note].filter(Boolean).join(' · '))}</div></button>${badge}<button class="gb" data-a="fdDel" data-id="${f.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`;
-      }).join('')}</div>`;
-  return {
-    variant: 'care', nav: 'k', title: t('Food expiry'), keepScroll: true,
-    html: backBar(t('Care'), `<button class="btn s ac" data-a="fdAdd" type="button">${icon('plus', 16, 2.2)}${esc(t('Add'))}</button>`, 'care')
-      + `<div class="px" style="margin-top:10px"><div class="h1 s">${esc(t('Food expiry'))}</div><div class="cp">${esc(t('Sorted by closest expiry date first'))}</div></div>` + body,
-  };
-};
-
 sheets.fdForm = (sh) => {
   const ed = sh.id && C.careById(sh.id)?.d;
   return sheetFrame(`<div class="row2"><div class="t1">${esc(ed ? t('Edit food item') : t('Add food item'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
@@ -259,43 +298,6 @@ sheets.fdForm = (sh) => {
     <div class="grid2">${field(t('Category'), select('fdf_cat', C.FOOD_CATS.map((c) => [c, t(c)]), 'Dairy'))}${field(t('Stored in'), select('fdf_st', C.FOOD_STORAGE.map((s) => [s, t(s)]), 'Fridge'))}</div>
     ${field(t('Note (optional)'), input('fdf_note', { ph: 'Opened packet, batch…' }))}
     <div style="margin-top:16px">${btn(t('Save food item'), 'fdSave', { cls: 'w ac' })}</div>`);
-};
-
-// ===================== MONTHLY GROCERY & SPEND ANALYSIS =====================
-views.grocery = () => {
-  const ym = F('gr_ym', C.ymOf(C.todayStr()));
-  const ana = C.groceryAnalysis(ym);
-  const diffSign = ana.diff > 0 ? `+${C.money(ana.diff)}` : ana.diff < 0 ? `-${C.money(Math.abs(ana.diff))}` : C.money(0);
-  const cmpText = ana.prevTotal > 0
-    ? (ana.diff > 0
-        ? t('{x} more than last month ({p}% up)', { x: C.money(ana.diff), p: ana.pct })
-        : ana.diff < 0
-          ? t('{x} less than last month ({p}% down)', { x: C.money(Math.abs(ana.diff)), p: Math.abs(ana.pct) })
-          : t('Same spend as last month'))
-    : t('No prior month data yet for comparison');
-
-  const mNav = `<div class="px row2" style="margin-top:12px"><button class="gb gl" data-a="grYm" data-d="-1" type="button">${icon('back', 18, 2)}</button><div class="t2">${esc(C.monthLabel(ym))}</div><button class="gb gl" data-a="grYm" data-d="1" type="button">${icon('chev', 18, 2)}</button></div>`;
-  const catHtml = ana.cats.length ? `<div class="sec"><div class="t2">${esc(t('By category'))}</div></div><div class="px" style="display:flex;flex-direction:column;gap:8px">${ana.cats.map(([cat, amt]) => {
-    const pct = ana.curTotal > 0 ? Math.round((amt / ana.curTotal) * 100) : 0;
-    return `<div class="gl card s"><div class="row2"><div class="t2">${esc(t(cat))}</div><div class="t2">${C.money(amt)} <span class="cp">(${pct}%)</span></div></div><div style="height:6px;border-radius:3px;background:rgba(31,27,46,.08);margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--ac);border-radius:3px"></div></div></div>`;
-  }).join('')}</div>` : '';
-
-  return {
-    variant: 'care', nav: 'k', title: t('Monthly grocery'), keepScroll: true,
-    html: backBar(t('Care'), `<button class="btn s ac" data-a="grAdd" type="button">${icon('plus', 16, 2.2)}${esc(t('Buy'))}</button>`, 'care')
-      + `<div class="px" style="margin-top:10px"><div class="h1 s">${esc(t('Monthly grocery'))}</div></div>`
-      + mNav
-      + `<div class="gl card" style="margin:12px 22px 0">
-          <div class="lbl">${esc(t('Total spent'))}</div>
-          <div class="h1 s" style="margin-top:4px">${C.money(ana.curTotal)}</div>
-          <div class="cp" style="margin-top:6px;font-weight:600;color:${ana.diff > 0 ? '#A23A57' : '#1D6A56'}">${esc(cmpText)}</div>
-          <div class="cp" style="margin-top:4px">${esc(t('Last month: {x} · Avg/day: {a} · Est. month: {e}', { x: C.money(ana.prevTotal), a: C.money(Math.round(ana.dailyAvg)), e: C.money(ana.projected) }))}</div>
-          ${ana.topItem ? `<div class="cp" style="margin-top:4px">${esc(t('Biggest buy: {n} ({x})', { n: ana.topItem.name, x: C.money(ana.topItem.price) }))}</div>` : ''}
-        </div>`
-      + catHtml
-      + `<div class="sec"><div class="t2">${esc(t('Items bought ({n})', { n: ana.curItems.length }))}</div></div>
-      <div class="px" style="display:flex;flex-direction:column;gap:8px">${ana.curItems.length ? ana.curItems.map((g) => `<div class="gl card s row2"><button style="flex:1;text-align:left;min-width:0" data-a="grEdit" data-id="${g.id}" type="button"><div class="t2">${esc(g.name)}${g.qty ? ` <span class="cp">(${esc(g.qty)})</span>` : ''}</div><div class="cp">${esc([C.fmtDate(g.date), t(g.cat), g.store, g.note].filter(Boolean).join(' · '))}</div></button><div class="t2">${C.money(g.price)}</div><button class="gb" data-a="grDel" data-id="${g.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`).join('') : empty('cart', t('No grocery entries this month'), t('Log what you buy so you can compare month-over-month spend.'), btn(t('Add grocery item'), 'grAdd', { cls: 'ac' }))}</div>`,
-  };
 };
 
 sheets.grForm = (sh) => {
@@ -310,6 +312,7 @@ sheets.grForm = (sh) => {
 };
 
 Object.assign(A, {
+  gdTab: (d) => { setF('gd_tab', d.v); S.ui.f.gd_tab_lock = true; emit(); },
   fdAdd: () => { resetF({ fdf_name: '', fdf_wt: '', fdf_price: '', fdf_exp: C.addDays(C.todayStr(), 5), fdf_cat: 'Dairy', fdf_st: 'Fridge', fdf_note: '' }); openSheet('fdForm'); },
   fdEdit: (d) => { const f = C.careById(d.id)?.d; if (!f) return; resetF({ fdf_name: f.name, fdf_wt: f.weight || '', fdf_price: f.price == null ? '' : String(f.price), fdf_exp: f.expiry, fdf_cat: f.cat || 'Other', fdf_st: f.storage || 'Fridge', fdf_note: f.note || '' }); openSheet('fdForm', { id: d.id }); },
   fdSave: async () => { const name = F('fdf_name', '').trim(); if (!name) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveFood(id, { name, weight: F('fdf_wt', ''), price: F('fdf_price', ''), expiry: F('fdf_exp', C.addDays(C.todayStr(), 5)), cat: F('fdf_cat', 'Other'), storage: F('fdf_st', 'Fridge'), note: F('fdf_note', '') }); toast(t('Food item saved')); },

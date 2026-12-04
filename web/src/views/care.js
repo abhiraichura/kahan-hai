@@ -31,12 +31,10 @@ views.care = () => {
     { to: 'staff', ic: 'people', tone: 'teal', title: t('Helpers & salary'), sub: !C.staffList().length ? t('Maid, cook, driver: attendance & pay') : stUn ? t('{n} to mark today', { n: stUn }) : stTot.due > 0 ? t('{amt} salary to pay', { amt: C.money(stTot.due) }) : t('All marked & up to date'), badge: stUn },
     { to: 'meds', ic: 'pill', tone: 'rose', title: t('Medicines & health'), sub: medLow ? t('{n} running low', { n: medLow }) : medNext ? t('Next: {n} at {t}', { n: medNext.med.name, t: medNext.time }) : doses.length ? t('All taken today') : t('Doses, stock, records, health card'), badge: medLow + doses.filter((x) => !x.state && x.at < Date.now() - 30 * 60e3).length },
     { to: 'bills', ic: 'card', tone: 'amber', title: t('Bills & reminders'), sub: openBills[0] ? `${openBills[0].name} · ${C.relDate(openBills[0].due)}` : t('Bills, birthdays & to-dos'), badge: billOver },
-    { to: 'deliveries', ic: 'drop', tone: 'teal', title: t('Deliveries'), sub: dlv.length ? t('{n} tracked at your door', { n: dlv.length }) : t('Milk, paper, water can, gas'), badge: 0 },
+    { to: 'groceries', ic: 'cart', tone: 'green', title: t('Groceries & deliveries'), sub: [gAna.curTotal ? C.money(gAna.curTotal) : '', soonFood ? t('{n} expiring soon', { n: soonFood }) : '', dlv.length ? t('{n} deliveries', { n: dlv.length }) : ''].filter(Boolean).join(' · ') || t('Deliveries, food expiry & monthly spend'), badge: soonFood },
     { to: 'meals', ic: 'food', tone: 'green', title: t('Meals'), sub: dishPick ? t('Today: {d}', { d: C.dishById(dishPick)?.name || '' }) : t('Aaj kya banega? Plan & recipes'), badge: 0 },
     { to: 'upkeep', ic: 'wrench', tone: 'amber', title: t('Home upkeep'), sub: upG.overdue.length ? t('{n} overdue', { n: upG.overdue.length }) : upG.month[0] ? `${upG.month[0].name} · ${C.relDate(upG.month[0].next)}` : t('RO filter, AC, pest control, car'), badge: upG.overdue.length },
     { to: 'vault', ic: 'lock', tone: 'rose', title: t('Document vault'), sub: !vLock ? t('Aadhaar, PAN, passport: PIN locked') : ve.length ? t('{n} documents locked', { n: ve.length }) : t('Vault ready, empty'), badge: vAtt },
-    { to: 'food', ic: 'leaf', tone: 'rose', title: t('Food expiry'), sub: foods[0] ? `${foods[0].name} · ${C.relDate(foods[0].expiry)}` : t('Track what expires first'), badge: soonFood },
-    { to: 'grocery', ic: 'cart', tone: 'green', title: t('Monthly grocery'), sub: gAna.curTotal ? `${C.money(gAna.curTotal)} (${gAna.curItems.length} items)` : t('Spend log & month analysis'), badge: 0 },
     { to: 'festivals', ic: 'lamp', tone: 'amber', title: t('Festivals'), sub: nextFest ? `${nextFest.f.n} · ${C.relDate(nextFest.ds)}` : t('Indian calendar & reminders'), badge: 0 },
   ];
 

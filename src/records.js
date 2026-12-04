@@ -34,7 +34,7 @@ const cleanMeta = (m = {}) => {
     if (Number.isFinite(Number(m.until)) && Number(m.until) > 0) o.until = Math.floor(Number(m.until));
   }
   if (typeof m.to_users === 'string' && m.to_users.trim()) o.to_users = m.to_users.trim().slice(0, 400);
-  if (m.ask) o.ask = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem' || m.pk === 'care') o.pk = m.pk;
+  if (m.ask) o.ask = 1; if (m.stopOnAck) o.stopOnAck = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem' || m.pk === 'care') o.pk = m.pk;
   return o;
 };
 
@@ -134,7 +134,7 @@ export async function ack(c) {
   if (r.to_user !== user.id) throw new HttpError(403, 'This reminder is for someone else');
   const t = now(), rev = await nextSeq(env, hid);
   let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
-  if (meta.repeat === 'interval') {
+  if (meta.repeat === 'interval' || meta.stopOnAck) {
     await env.DB.batch([
       env.DB.prepare('UPDATE records SET due = NULL, acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t, rev, t, hid, r.id),
       env.DB.prepare('INSERT OR IGNORE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t),

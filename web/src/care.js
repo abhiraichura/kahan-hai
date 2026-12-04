@@ -66,11 +66,11 @@ export async function unackRecord(rid) {
   S.acks = (S.acks || []).filter((a) => !(a.rec_id === rid && a.user_id === S.me?.id));
   if (S.hid) await api('POST', `/api/homes/${S.hid}/records/${rid}/snooze`, { unack: true }).catch(() => {});
 }
-export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, every, until, extra = {}, notify = 'me', toUsers = null }) {
+export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, stopOnAck = false, every, until, extra = {}, notify = 'me', toUsers = null }) {
   const rid = carePushId(keyId);
   if (!at || at < Date.now() - 60e3) { if (S.rec.get(rid)) await deleteRecord(rid).catch(() => {}); return; }
   const target = to || S.me?.id; if (!target) return;
-  await D.sendReminder({ id: rid, to: target, text, tpl, at, repeat, ask, every, until, extra, notify, toUsers }).catch(() => {});
+  await D.sendReminder({ id: rid, to: target, text, tpl, at, repeat, ask, stopOnAck, every, until, extra, notify, toUsers }).catch(() => {});
 }
 
 // 1. STAFF / HELPERS & SALARY
@@ -504,8 +504,14 @@ export async function saveBill(id, d) {
   const recId = id || uid('care_bl_'), due = DATE_OK.test(d.due || '') ? d.due : todayStr();
   const obj = { mod: 'bill', name: String(d.name || '').trim(), amount: d.amount === '' || d.amount == null ? null : +d.amount, every: d.every || 'month', due, day: +due.slice(8), lead: d.lead == null ? 2 : +d.lead, note: String(d.note || '').trim(), paid: d.paid || [], done: !!d.done };
   await saveCare(recId, obj);
-  const at = obj.done ? null : new Date(addDays(due, -(obj.lead || 0)) + 'T09:00:00').getTime();
-  await syncCarePush(recId, { text: `${obj.name}${obj.amount ? ' (' + money(obj.amount) + ')' : ''} — ${t('due')} ${fmtDate(due)}`, at: at && at < Date.now() ? new Date(due + 'T09:00:00').getTime() : at, tpl: 'bill', ask: true, extra: { billId: recId } });
+  if (obj.done) {
+    await syncCarePush(recId, { at: null });
+  } else {
+    const nowTs = Date.now(), leadAt = new Date(addDays(due, -(obj.lead || 0)) + 'T09:00:00').getTime();
+    const today9 = new Date(`${todayStr()}T09:00:00`).getTime(), tom9 = new Date(`${addDays(todayStr(), 1)}T09:00:00`).getTime();
+    const at = leadAt > nowTs ? leadAt : (today9 > nowTs ? today9 : (due <= todayStr() ? nowTs + 2 * 60e3 : tom9));
+    await syncCarePush(recId, { text: `${obj.name}${obj.amount ? ' (' + money(obj.amount) + ')' : ''} — ${t('due')} ${fmtDate(due)}`, at, repeat: 'daily', tpl: 'bill', ask: true, stopOnAck: true, extra: { billId: recId } });
+  }
   return recId;
 }
 export async function payBill(id, amount) {
@@ -1079,22 +1085,37 @@ export async function saveFinance(id, d) {
   };
   await saveCare(recId, obj);
 
-  // Schedule reminder ONLY for the current upcoming `due` date (never stale from past paid month)
+  // Schedule DAILY repeating reminders starting `lead` days before `due` (e.g. 3 days before, every morning at 9 AM) until marked paid!
   if (obj.done) {
     await syncCarePush(recId, { at: null });
   } else {
+    const nowTs = Date.now();
     const leadDate = addDays(due, -(obj.lead || 0));
     const leadAt = new Date(`${leadDate}T09:00:00`).getTime();
-    const dueAt = new Date(`${due}T09:00:00`).getTime();
-    const targetAt = leadAt > Date.now() ? leadAt : (dueAt > Date.now() ? dueAt : null);
+    const today9 = new Date(`${todayStr()}T09:00:00`).getTime();
+    const tomorrow9 = new Date(`${addDays(todayStr(), 1)}T09:00:00`).getTime();
+    let targetAt;
+    if (leadAt > nowTs) {
+      targetAt = leadAt;
+    } else if (today9 > nowTs) {
+      targetAt = today9;
+    } else if (due <= todayStr()) {
+      // Already due today or overdue: remind soon, then daily until marked paid
+      targetAt = nowTs + 2 * 60e3;
+    } else {
+      // Inside the lead window after 9 AM today: next reminder tomorrow at 9 AM, repeating daily until paid
+      targetAt = tomorrow9;
+    }
     const activeIds = activeMembers().map((m) => m.id);
     const label = obj.bank ? `${obj.name} (${obj.bank})` : obj.name;
     const emiTag = obj.emisTotal > 0 ? ` · EMI ${Math.min(obj.emisTotal, obj.emisPaid + 1)}/${obj.emisTotal}` : '';
     await syncCarePush(recId, {
       text: `${label}: ${money(obj.amount)} ${t('due')} ${fmtDate(due)}${emiTag}${obj.autoPay ? ' (Auto-pay)' : ''}`,
       at: targetAt,
+      repeat: 'daily',
       tpl: 'finance',
       ask: true,
+      stopOnAck: true,
       notify: obj.notify,
       toUsers: obj.notify === 'family' ? activeIds : null,
       extra: { finId: recId },
