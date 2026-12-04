@@ -57,6 +57,10 @@ export function mountLiveMap(container, opts) {
     const left = cx - W / 2;
     const top = cy - H / 2;
 
+    const CARTO_KEY = 'cb1_5l2q_1_e55f663b73d9f174868e6baa';
+    const sub = ['a', 'b', 'c'][(wrapX + ty) % 3];
+    const src = `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${wrapX}/${ty}@2x.png?key=${CARTO_KEY}`;
+
     const maxTile = Math.pow(2, z);
     const tMinX = Math.floor(left / TILE_SIZE);
     const tMaxX = Math.floor((left + W) / TILE_SIZE);
