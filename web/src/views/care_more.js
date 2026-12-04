@@ -1,4 +1,4 @@
-import { S, emit, toast } from '../state.js';
+import { S, emit, toast, undoToast } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, backBar, field, input, textarea, select, seg, chips, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
@@ -33,7 +33,7 @@ views.deliveries = () => {
     }).join('');
     body = `${picker}${mNav}
       <div class="gl card" style="margin:12px 22px 0"><div class="row2"><div><div class="t1">${C.money(m.due)}</div><div class="cp">${esc(t('{c} days · {q} {u} · Total {a}', { c: m.count, q: m.qty, u: sel.unit, a: C.money(m.amount) }))}</div></div>${pill(m.state, m.state === 'paid' ? 'ok' : m.state === 'due' ? 'bad' : '')}</div>
-        <div class="stripe" style="margin-top:12px"><button class="btn s ac" data-a="dlPayOpen" data-id="${sel.id}" data-ym="${ym}" type="button">${esc(t('Record payment'))}</button><button class="btn s g" data-a="dlPauseOpen" data-id="${sel.id}" type="button">${esc(t('Pause while away'))}</button><button class="btn s g" data-a="dlCopyStmt" data-id="${sel.id}" data-ym="${ym}" type="button">${icon('copy', 15, 2)}${esc(t('Bill text'))}</button>${upi ? `<a class="btn s mg" href="${esc(upi)}">${esc(t('UPI'))}</a>` : ''}</div></div>
+        <div class="stripe" style="margin-top:12px"><button class="btn s ac" data-a="dlPayOpen" data-id="${sel.id}" data-ym="${ym}" type="button">${esc(t('Record payment'))}</button>${m.paid > 0 ? `<button class="btn s g" data-a="dlUndoPay" data-id="${sel.id}" data-ym="${ym}" type="button">${esc(t('Undo paid'))}</button>` : ''}<button class="btn s g" data-a="dlPauseOpen" data-id="${sel.id}" type="button">${esc(t('Pause while away'))}</button><button class="btn s g" data-a="dlCopyStmt" data-id="${sel.id}" data-ym="${ym}" type="button">${icon('copy', 15, 2)}${esc(t('Bill text'))}</button>${upi ? `<a class="btn s mg" href="${esc(upi)}">${esc(t('UPI'))}</a>` : ''}</div></div>
       <div class="gl card" style="margin:12px 22px 0;padding:14px"><div class="cal7">${cells}</div></div>`;
   } else {
     body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${list.map((d) => `<button class="thing gl" data-a="dlEdit" data-id="${d.id}" type="button"><span class="ib teal">${icon(d.icon || 'drop', 20, 1.9)}</span><span class="tt"><div class="t2">${esc(d.name)}</div><div class="cp">${esc([`${d.qty} ${d.unit}`, C.money(d.price), d.vendor].filter(Boolean).join(' · '))}</div></span>${icon('chev', 18, 2)}</button>`).join('')}</div>`;
@@ -106,7 +106,7 @@ views.upkeep = () => {
   const g = C.upkeepGroups(), n = C.upkeepList().length, spend = C.upkeepSpend();
   const row = (u) => {
     const st = C.upkeepState(u);
-    return `<div class="gl card s row2"><button style="flex:1;text-align:left;min-width:0" data-a="upEdit" data-id="${u.id}" type="button"><div class="t2">${esc(u.name)}</div><div class="cp">${esc(C.upEveryText(u.every))} · ${esc(C.fmtDate(u.next))}${u.cost ? ` · ${C.money(u.cost)}` : ''}</div></button>${st === 'overdue' ? pill(t('Overdue'), 'bad') : ''}${!u.paused ? `<button class="btn s ac" data-a="upDone" data-id="${u.id}" type="button">${esc(t('Done'))}</button>` : ''}</div>`;
+    return `<div class="gl card s row2"><button style="flex:1;text-align:left;min-width:0" data-a="upEdit" data-id="${u.id}" type="button"><div class="t2">${esc(u.name)}</div><div class="cp">${esc(C.upEveryText(u.every))} · ${esc(C.fmtDate(u.next))}${u.cost ? ` · ${C.money(u.cost)}` : ''}</div></button>${st === 'overdue' ? pill(t('Overdue'), 'bad') : ''}${u.history?.length ? `<button class="btn s g" data-a="upUndo" data-id="${u.id}" type="button" style="padding:0 10px">${esc(t('Undo'))}</button>` : ''}${!u.paused ? `<button class="btn s ac" data-a="upDone" data-id="${u.id}" type="button">${esc(t('Done'))}</button>` : ''}</div>`;
   };
   const sec = (title, arr) => (arr.length ? `<div class="sec"><div class="t2">${esc(title)}</div></div><div class="px" style="display:flex;flex-direction:column;gap:8px">${arr.map(row).join('')}</div>` : '');
   const body = !n
@@ -327,12 +327,13 @@ Object.assign(A, {
   dlSave: async () => { const id = S.ui.sheet?.id || null; closeSheet(); const k = C.dlvKind(F('dlf_kind', 'milk')); await C.saveDelivery(id, { kind: k[0], name: F('dlf_name', '') || t(k[1]), qty: +F('dlf_qty', k[4]), unit: F('dlf_unit', k[3]), price: +F('dlf_price', k[5]), mode: F('dlf_mode', k[6]), vendor: F('dlf_vendor', ''), phone: F('dlf_phone', ''), upi: F('dlf_upi', '') }); toast(t('Saved')); },
   dlDel: async (d) => { closeSheet(); await C.delCare(d.id); toast(t('Deleted')); },
   dlQuick: async (d) => { const x = C.dlvById(d.id); if (!x) return; await C.dlvSetDay(x, C.todayStr(), +d.q); },
-  dlEachDone: async (d) => { const x = C.dlvById(d.id); if (!x) return; await C.dlvAddEvent(x, C.todayStr(), x.price); toast(t('Delivery logged')); },
+  dlEachDone: async (d) => { const x = C.dlvById(d.id); if (!x) return; await C.dlvAddEvent(x, C.todayStr(), x.price); undoToast(t('Delivery logged'), () => C.undoDlvLastEvent(d.id)); },
   dlYm: (d) => { setF('dl_ym', C.ymAdd(F('dl_ym', C.ymOf(C.todayStr())), +d.d)); emit(); },
   dlDayOpen: (d) => { const x = C.dlvById(d.id); if (!x) return; setF('dld_q', String(C.dlvDay(x, d.ds).q)); openSheet('dlDay', { id: d.id, ds: d.ds }); },
   dlDaySave: async (d) => { const x = C.dlvById(d.id); closeSheet(); if (x) await C.dlvSetDay(x, d.ds, +F('dld_q', 0)); toast(t('Updated')); },
   dlPayOpen: (d) => { const x = C.dlvById(d.id); if (!x) return; setF('dlp_amt', String(C.dlvMonth(x, d.ym).due)); setF('dlp_note', ''); openSheet('dlPay', { id: d.id, ym: d.ym }); },
-  dlPaySave: async (d) => { const x = C.dlvById(d.id); closeSheet(); if (x) await C.dlvPay(x, d.ym, +F('dlp_amt', 0), F('dlp_note', '')); toast(t('Payment recorded')); },
+  dlPaySave: async (d) => { const x = C.dlvById(d.id); closeSheet(); if (x) { await C.dlvPay(x, d.ym, +F('dlp_amt', 0), F('dlp_note', '')); undoToast(t('Payment recorded'), () => C.undoDlvLastPay(d.id, d.ym)); } },
+  dlUndoPay: async (d) => { if (await C.undoDlvLastPay(d.id, d.ym)) toast(t('Payment reverted')); },
   dlPauseOpen: (d) => { setF('dlx_from', C.todayStr()); setF('dlx_to', C.addDays(C.todayStr(), 3)); openSheet('dlPause', { id: d.id }); },
   dlPauseSave: async (d) => { const x = C.dlvById(d.id); closeSheet(); if (x) await C.dlvPauseRange(x, F('dlx_from', C.todayStr()), F('dlx_to', C.todayStr())); toast(t('Paused for selected days')); },
   dlCopyStmt: async (d) => { const x = C.dlvById(d.id); if (!x) return; try { await navigator.clipboard.writeText(C.dlvStatement(x, d.ym)); toast(t('Bill copied')); } catch {} },
@@ -356,7 +357,8 @@ Object.assign(A, {
   upAdd: () => { resetF({ uf_name: '', uf_n: '6', uf_unit: 'month', uf_next: C.addDays(C.todayStr(), 14), uf_cost: '', uf_note: '' }); openSheet('upForm'); },
   upEdit: (d) => { const u = C.careById(d.id)?.d; if (!u) return; resetF({ uf_name: u.name, uf_n: String(u.every.n), uf_unit: u.every.unit, uf_next: u.next, uf_cost: u.cost == null ? '' : String(u.cost), uf_note: u.note || '' }); openSheet('upForm', { id: d.id }); },
   upSave: async () => { const name = F('uf_name', '').trim(); if (!name) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveUpkeep(id, { name, every: { n: +F('uf_n', 1), unit: F('uf_unit', 'month') }, next: F('uf_next', C.todayStr()), cost: F('uf_cost', ''), note: F('uf_note', '') }); toast(t('Saved')); },
-  upDone: async (d) => { await C.upkeepDone(d.id); toast(t('Marked done — next date scheduled')); },
+  upDone: async (d) => { await C.upkeepDone(d.id); undoToast(t('Marked done — next date scheduled'), () => C.undoUpkeepDone(d.id)); },
+  upUndo: async (d) => { if (await C.undoUpkeepDone(d.id)) toast(t('Reverted')); },
   upDel: async (d) => { closeSheet(); await C.delCare(d.id); await C.syncCarePush(d.id, { at: null }); toast(t('Deleted')); },
 
   // Vault
@@ -374,7 +376,7 @@ Object.assign(A, {
 
   // Shopping / Leave / Handover / Still There
   shAdd: async () => { const v = F('sh_add', '').trim(); if (!v) return; setF('sh_add', ''); await C.addShopExtra(v); },
-  shDel: async (d) => { await C.removeShopExtra(d.id); },
+  shDel: async (d) => { const item = C.shopExtras().find((x) => x.id === d.id); await C.removeShopExtra(d.id); if (item) undoToast(t('Marked done'), () => C.addShopExtra(item.name)); },
   lvTick: async (d) => { const lv = structuredClone(C.leaveDoc()); const it = lv.items.find((x) => x.id === d.id); if (it) it.done = !it.done; await C.saveLeave(lv); },
   lvAdd: async () => { const txt = F('lv_new', '').trim(); if (!txt) return; setF('lv_new', ''); const lv = structuredClone(C.leaveDoc()); lv.items.push({ id: 'lc_' + Date.now(), text: txt, done: false }); await C.saveLeave(lv); },
   lvDel: async (d) => { const lv = structuredClone(C.leaveDoc()); lv.items = lv.items.filter((x) => x.id !== d.id); await C.saveLeave(lv); },

@@ -18,7 +18,35 @@ export const S = {
 const subs = new Set(); let queued = false;
 export const onChange = (fn) => subs.add(fn);
 export const emit = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; subs.forEach((f) => f()); }); };
-export const toast = (msg, ms = 3200) => { S.toast = { msg, id: Math.random() }; emit(); const id = S.toast.id; setTimeout(() => { if (S.toast?.id === id) { S.toast = null; emit(); } }, ms); };
+let undoTimer = null;
+function hideUndoBar() {
+  clearTimeout(undoTimer);
+  const el = typeof document !== 'undefined' && document.getElementById('kh_undo_bar');
+  if (el) el.remove();
+}
+export const toast = (msg, ms = 3200) => { hideUndoBar(); S.toast = { msg, id: Math.random() }; emit(); const id = S.toast.id; setTimeout(() => { if (S.toast?.id === id) { S.toast = null; emit(); } }, ms); };
+export function undoToast(msg, undoFn, ms = 7500) {
+  if (typeof document === 'undefined' || !undoFn) { toast(msg, ms); return; }
+  S.toast = null; emit();
+  hideUndoBar();
+  const bar = document.createElement('div');
+  bar.id = 'kh_undo_bar';
+  bar.style.cssText = 'position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;background:#1F1B2E;color:#fff;padding:10px 14px 10px 18px;border-radius:999px;display:flex;align-items:center;gap:12px;box-shadow:0 12px 32px rgba(31,27,46,.34);font-size:14px;font-weight:600;max-width:calc(100vw - 32px)';
+  const span = document.createElement('span');
+  span.textContent = msg;
+  span.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = t('Undo');
+  btn.style.cssText = 'background:#F5B544;color:#1F1B2E;border:0;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0';
+  btn.onclick = async () => {
+    hideUndoBar();
+    try { await undoFn(); toast(t('Reverted')); } catch (e) { toast(e?.message || t('Could not undo')); }
+  };
+  bar.append(span, btn);
+  document.body.appendChild(bar);
+  undoTimer = setTimeout(hideUndoBar, ms);
+}
 
 // ---------- preferences kept on this phone
 export function loadPrefs() {

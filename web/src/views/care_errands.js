@@ -1,4 +1,4 @@
-import { S, emit, toast } from '../state.js';
+import { S, emit, toast, undoToast } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, backBar, field, input, select, seg, chips, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc, clockShort, clock } from '../util.js';
@@ -94,7 +94,7 @@ Object.assign(A, {
   erEdit: (d) => { const e = C.careById(d.id)?.d; if (!e) return; resetF({ ef_title: e.title, ef_kind: e.kind, ef_urg: String(e.urgency), ef_place: e.place, ef_who: e.who, ef_due: e.due, ef_note: e.note }); openSheet('erForm', { id: d.id }); },
   erSave: async () => { const title = F('ef_title', '').trim(); if (!title) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveErrand(id, { title, kind: F('ef_kind', 'buy'), urgency: +F('ef_urg', 2), place: F('ef_place', ''), who: F('ef_who', ''), due: F('ef_due', ''), note: F('ef_note', '') }); toast(t('Saved')); },
   erDel: async (d) => { closeSheet(); await C.delCare(d.id); toast(t('Deleted')); },
-  erToggle: async (d) => { await C.outingToggle(d.k); },
+  erToggle: async (d) => { const wasGot = C.outingList().find((x) => x.key === d.k)?.got; await C.outingToggle(d.k); if (!wasGot) undoToast(t('Marked bought / done'), () => C.outingToggle(d.k)); },
   erStartOpen: () => { setF('es_place', ''); setF('es_hrs', '1'); setF('es_int', '5'); openSheet('erStart'); },
   erStartGo: async () => { const mins = +F('es_int', 5), hrs = +F('es_hrs', 1); closeSheet(); await C.outingStart({ hours: hrs, interval: mins, place: F('es_place', '') }); toast(t('Nudging every {m} min for {h} hr', { m: mins, h: hrs })); },
   erSnoozeOpen: () => { setF('sn_min', '15'); openSheet('erSnooze'); },

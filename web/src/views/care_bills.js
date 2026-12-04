@@ -1,4 +1,4 @@
-import { S, emit, toast } from '../state.js';
+import { S, emit, toast, undoToast } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, backBar, field, input, select, seg, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
@@ -15,11 +15,11 @@ views.bills = () => {
   if (tab === 'bills') {
     body = `${dueThisMonth ? `<div class="gl card s" style="margin:14px 22px 0"><div class="row2"><div><div class="cp">${esc(t('Bills due this month'))}</div><div class="t1">${C.money(dueThisMonth)}</div></div><span class="ib amber">${icon('card', 20, 1.9)}</span></div></div>` : ''}
       <div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${bills.length ? bills.map((b) => `<div class="gl card s"><div class="row2"><button style="flex:1;text-align:left;min-width:0" data-a="blEdit" data-id="${b.id}" type="button"><div class="t2">${esc(b.name)}</div><div class="cp">${esc([b.amount != null ? C.money(b.amount) : '', t(C.BILL_EVERY[b.every] || 'Monthly'), b.note].filter(Boolean).join(' · '))}</div></button>${bPill(b)}</div>
-        ${!b.done ? `<div class="row" style="gap:8px;margin-top:10px"><button class="btn s ac" data-a="blPay" data-id="${b.id}" type="button">${icon('check', 15, 2.4)}${esc(t('Mark paid'))}</button><button class="btn s g" data-a="blEdit" data-id="${b.id}" type="button">${esc(t('Edit'))}</button></div>` : ''}</div>`).join('') : empty('card', t('No bills added yet'), t('Electricity, Wi-Fi, rent, society maintenance, insurance — with automatic reminders.'), btn(t('Add a bill'), 'blAdd', { cls: 'ac' }))}</div>`;
+        <div class="row" style="gap:8px;margin-top:10px">${!b.done ? `<button class="btn s ac" data-a="blPay" data-id="${b.id}" type="button">${icon('check', 15, 2.4)}${esc(t('Mark paid'))}</button>` : ''}${(b.paid?.length || b.done) ? `<button class="btn s g" data-a="blUndo" data-id="${b.id}" type="button">${esc(t('Undo paid'))}</button>` : ''}<button class="btn s g" data-a="blEdit" data-id="${b.id}" type="button">${esc(t('Edit'))}</button></div></div>`).join('') : empty('card', t('No bills added yet'), t('Electricity, Wi-Fi, rent, society maintenance, insurance — with automatic reminders.'), btn(t('Add a bill'), 'blAdd', { cls: 'ac' }))}</div>`;
   } else if (tab === 'occasions') {
     body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${occs.length ? occs.map((o) => `<div class="gl card s row2"><button style="flex:1;text-align:left" data-a="ocEdit" data-id="${o.id}" type="button"><div class="t2">${esc(o.title)}</div><div class="cp">${esc(C.fmtDate(o.nextDate))} · ${esc(C.relDate(o.nextDate))}${o.note ? ' · ' + esc(o.note) : ''}</div></button><button class="gb" data-a="ocDel" data-id="${o.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`).join('') : empty('gift', t('No birthdays or anniversaries yet'), t('Add family birthdays and anniversaries so you never miss one.'), btn(t('Add occasion'), 'ocAdd', { cls: 'ac' }))}</div>`;
   } else {
-    body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${todos.length ? todos.map((r) => `<div class="gl row-item" style="${r.done ? 'opacity:.55' : ''}"><button class="tick ${r.done ? 'on' : ''}" data-a="tdDone" data-id="${r.id}" type="button">${icon('check', 15, 2.6)}</button><button class="tt" style="text-align:left" data-a="tdEdit" data-id="${r.id}" type="button"><div class="t2" style="${r.done ? 'text-decoration:line-through' : ''}">${esc(r.title)}</div><div class="cp">${esc([C.fmtDate(r.date), r.time, C.remindLabel(r), r.forHours ? t('for {h} hr', { h: r.forHours }) : '', r.note].filter(Boolean).join(' · '))}</div></button><button class="gb" data-a="tdDel" data-id="${r.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`).join('') : empty('bell', t('No personal reminders yet'), t('School meetings, bank work, warranty follow-ups with repeating dates.'), btn(t('Add reminder'), 'tdAdd', { cls: 'ac' }))}</div>`;
+    body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${todos.length ? todos.map((r) => `<div class="gl row-item" style="${r.done ? 'opacity:.68' : ''}"><button class="tick ${r.done ? 'on' : ''}" data-a="tdDone" data-id="${r.id}" type="button">${icon('check', 15, 2.6)}</button><button class="tt" style="text-align:left" data-a="tdEdit" data-id="${r.id}" type="button"><div class="t2" style="${r.done ? 'text-decoration:line-through' : ''}">${esc(r.title)}</div><div class="cp">${esc([C.fmtDate(r.date), r.time, C.remindLabel(r), r.forHours ? t('for {h} hr', { h: r.forHours }) : '', r.note].filter(Boolean).join(' · '))}</div></button>${(r.done || r.prevDate) ? `<button class="btn s g" data-a="tdUndo" data-id="${r.id}" type="button" style="padding:0 10px">${esc(t('Undo'))}</button>` : ''}<button class="gb" data-a="tdDel" data-id="${r.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`).join('') : empty('bell', t('No personal reminders yet'), t('School meetings, bank work, warranty follow-ups with repeating dates.'), btn(t('Add reminder'), 'tdAdd', { cls: 'ac' }))}</div>`;
   }
 
   return {
@@ -63,7 +63,8 @@ Object.assign(A, {
   blAdd: () => { resetF({ bf_name: '', bf_amt: '', bf_every: 'month', bf_due: C.todayStr(), bf_lead: '2', bf_note: '' }); openSheet('blForm'); },
   blEdit: (d) => { const b = C.careById(d.id)?.d; if (!b) return; resetF({ bf_name: b.name, bf_amt: b.amount == null ? '' : String(b.amount), bf_every: b.every, bf_due: b.due, bf_lead: String(b.lead ?? 2), bf_note: b.note || '' }); openSheet('blForm', { id: d.id }); },
   blSave: async () => { const name = F('bf_name', '').trim(); if (!name) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveBill(id, { name, amount: F('bf_amt', ''), every: F('bf_every', 'month'), due: F('bf_due', C.todayStr()), lead: +F('bf_lead', 2), note: F('bf_note', '') }); toast(t('Bill saved & reminder set')); },
-  blPay: async (d) => { await C.payBill(d.id); toast(t('Marked paid')); },
+  blPay: async (d) => { await C.payBill(d.id); undoToast(t('Marked paid'), () => C.undoPayBill(d.id)); },
+  blUndo: async (d) => { if (await C.undoPayBill(d.id)) toast(t('Payment reverted')); },
   blDel: async (d) => { closeSheet(); await C.delCare(d.id); await C.syncCarePush(d.id, { at: null }); toast(t('Deleted')); },
   ocAdd: () => { resetF({ of_title: '', of_kind: 'birthday', of_date: C.todayStr(), of_note: '' }); openSheet('ocForm'); },
   ocEdit: (d) => { const o = C.careById(d.id)?.d; if (!o) return; resetF({ of_title: o.title, of_kind: o.kind, of_date: o.date, of_note: o.note }); openSheet('ocForm', { id: d.id }); },
@@ -85,6 +86,7 @@ Object.assign(A, {
     await C.saveTodo(id, { title, date: F('tf_date', C.todayStr()), time: F('tf_time', ''), repeat: F('tf_rep', 'once'), every: +F('tf_every', 20), forHours: +F('tf_dur', 0), note: F('tf_note', '') });
     toast(t('Reminder saved'));
   },
-  tdDone: async (d) => { await C.completeTodo(d.id); toast(t('Updated')); },
+  tdDone: async (d) => { await C.completeTodo(d.id); undoToast(t('Marked done'), () => C.undoCompleteTodo(d.id)); },
+  tdUndo: async (d) => { if (await C.undoCompleteTodo(d.id)) toast(t('Reverted')); },
   tdDel: async (d) => { await C.delCare(d.id); await C.syncCarePush(d.id, { at: null }); toast(t('Deleted')); },
 });

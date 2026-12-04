@@ -57,10 +57,6 @@ export function mountLiveMap(container, opts) {
     const left = cx - W / 2;
     const top = cy - H / 2;
 
-    const CARTO_KEY = 'cb1_5l2q_1_e55f663b73d9f174868e6baa';
-    const sub = ['a', 'b', 'c'][(wrapX + ty) % 3];
-    const src = `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${wrapX}/${ty}@2x.png?key=${CARTO_KEY}`;
-
     const maxTile = Math.pow(2, z);
     const tMinX = Math.floor(left / TILE_SIZE);
     const tMaxX = Math.floor((left + W) / TILE_SIZE);
@@ -73,9 +69,8 @@ export function mountLiveMap(container, opts) {
       for (let ty = tMinY; ty <= tMaxY; ty++) {
         const px = Math.round(tx * TILE_SIZE - left);
         const py = Math.round(ty * TILE_SIZE - top);
-        const sub = ['a', 'b', 'c'][(wrapX + ty) % 3];
-        const src = `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${wrapX}/${ty}@2x.png`;
-        const fallback = `https://tile.openstreetmap.org/${z}/${wrapX}/${ty}.png`;
+        const src = `https://tile.openstreetmap.org/${z}/${wrapX}/${ty}.png`;
+        const fallback = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${ty}/${wrapX}`;
         tilesHtml += `<img src="${src}" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='${fallback}';}" alt="" draggable="false" style="position:absolute;left:${px}px;top:${py}px;width:${TILE_SIZE}px;height:${TILE_SIZE}px;pointer-events:none;user-select:none">`;
       }
     }
@@ -147,7 +142,7 @@ export function mountLiveMap(container, opts) {
           <button type="button" data-mctl="out" aria-label="Zoom out" style="width:34px;height:34px;border-radius:12px;background:rgba(255,255,255,.92);color:#1F1B2E;font-size:18px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center">−</button>
           <button type="button" data-mctl="center" aria-label="Recenter" style="width:34px;height:34px;border-radius:12px;background:rgba(255,255,255,.92);color:#6A55E8;font-size:15px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center">◎</button>
         </div>
-        <div style="position:absolute;left:8px;bottom:4px;z-index:6;font-size:9.5px;color:rgba(31,27,46,.55);background:rgba(255,255,255,.7);padding:1px 5px;border-radius:6px">© OpenStreetMap · CARTO</div>
+        <div style="position:absolute;left:8px;bottom:4px;z-index:6;font-size:9.5px;color:rgba(31,27,46,.55);background:rgba(255,255,255,.7);padding:1px 5px;border-radius:6px">© OpenStreetMap contributors</div>
       </div>`;
   }
 

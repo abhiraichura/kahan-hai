@@ -1,6 +1,6 @@
 // Finances & EMIs: Credit card bills, Home loan EMI, Car/Personal loans, SIPs, Insurance.
 // Marking an item paid logs the payment, advances EMI count, clears this month's alert, and schedules next month.
-import { S, emit, toast } from '../state.js';
+import { S, emit, toast, undoToast } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeSheet, backBar, field, input, select, seg, chips, toggle, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
@@ -68,6 +68,7 @@ views.finances = () => {
       ${f.note ? `<div class="cp" style="margin-top:4px">${esc(f.note)}</div>` : ''}
       <div class="row" style="gap:8px;margin-top:12px">
         ${!f.done ? `<button class="btn s ac" data-a="finPay" data-id="${f.id}" type="button" style="flex:1">${icon('check', 15, 2.5)}${esc(t('Mark paid'))}</button>` : ''}
+        ${(f.paid?.length || f.done) ? `<button class="btn s g" data-a="finUndo" data-id="${f.id}" type="button">${esc(t('Undo paid'))}</button>` : ''}
         <button class="btn s g" data-a="finEdit" data-id="${f.id}" type="button">${esc(t('Edit'))}</button>
       </div>
     </div>`;
@@ -136,7 +137,10 @@ Object.assign(A, {
   },
   finPay: async (d) => {
     const nextDue = await C.payFinance(d.id);
-    toast(nextDue ? t('Marked paid! Next reminder: {d}', { d: C.fmtDate(nextDue) }) : t('Marked paid & completed!'));
+    undoToast(nextDue ? t('Marked paid! Next: {d}', { d: C.fmtDate(nextDue) }) : t('Marked paid & completed!'), () => C.undoPayFinance(d.id));
+  },
+  finUndo: async (d) => {
+    if (await C.undoPayFinance(d.id)) toast(t('Payment reverted'));
   },
   finDel: async (d) => {
     closeSheet();

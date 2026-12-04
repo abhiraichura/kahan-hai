@@ -1,4 +1,4 @@
-import { S, emit, toast, setPref, memberById, firstName, nameOf, colorOf, homeName, isManager, activeMembers } from '../state.js';
+import { S, emit, toast, undoToast, setPref, memberById, firstName, nameOf, colorOf, homeName, isManager, activeMembers } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, go, sheetFrame, avById, memberAv, empty, input } from '../ui.js';
 import { t, getLang } from '../i18n.js';
 import { esc, longDate, clock, clockShort, greetingHour, ago, startOfDay, plural } from '../util.js';
@@ -93,7 +93,7 @@ sheets.bell = () => {
     const primaryLabel = tpl === 'medicine' ? t('Taken') : (tpl === 'finance' || tpl === 'bill') ? t('Mark paid') : (tpl === 'buy' || tpl === 'outing') ? t('Bought') : t('Mark done');
     return `<div class="card s" style="background:rgba(255,255,255,.55);margin-bottom:8px">
       <div class="row2" style="align-items:flex-start"><div style="min-width:0;flex:1"><div class="t2">${esc(r.d.text)}</div><div class="cp" style="margin-top:2px">${esc(r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(r.owner) }))} · ${esc(ago(at))}</div></div>${doneAt ? pill(t('Done {t}', { t: clock(doneAt) }), 'ok') : pill(t('New'), 'mg')}</div>
-      ${!doneAt || goTo ? `<div class="stripe" style="margin-top:10px">${!doneAt ? `<button class="btn s ac" data-a="bellAct" data-id="${r.id}" type="button">${esc(primaryLabel)}</button><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button">${esc(t('Snooze 15m'))}</button>` : ''}${goTo ? `<button class="btn s g" data-a="goto" data-to="${goTo}" type="button">${esc(t('Open'))}</button>` : ''}</div>` : ''}
+      <div class="stripe" style="margin-top:10px">${!doneAt ? `<button class="btn s ac" data-a="bellAct" data-id="${r.id}" type="button">${esc(primaryLabel)}</button><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button">${esc(t('Snooze 15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button">${esc(t('Undo'))}</button>`}${goTo ? `<button class="btn s g" data-a="goto" data-to="${goTo}" type="button">${esc(t('Open'))}</button>` : ''}</div>
     </div>`;
   }).join('')}` : '';
   return sheetFrame(`<div class="row2" style="margin-bottom:12px"><div class="t1">${esc(t('Notifications'))}</div><button class="gb gl" data-a="closeSheet" type="button" aria-label="${esc(t('Close'))}">${icon('x', 20, 2)}</button></div>
@@ -146,21 +146,43 @@ Object.assign(A, {
   rsvp: async (d) => { await D.answerRsvp(D.memById(d.id), d.v); toast(t('Told {n}', { n: firstName(D.memById(d.id).owner) })); },
   approve: async (d) => { const { approveMember } = await import('../state.js'); await approveMember(S.members.find((m) => m.id === d.id)); toast(t('They are in')); },
   shareAccess: async (d) => { const { shareAccess } = await import('../state.js'); await shareAccess(S.members.find((m) => m.id === d.id)); toast(t('Access shared')); },
-  ack: async (d) => { const { api } = await import('../api.js'); const at = Date.now(); await api('POST', `/api/homes/${S.hid}/records/${d.id}/ack`, {}); const r = S.rec.get(d.id); if (r) r.ackedAt = at; S.acks = [{ rec_id: d.id, user_id: S.me.id, at }, ...(S.acks || [])]; emit(); toast(t('Marked done')); },
+  ack: async (d) => {
+    const { api } = await import('../api.js');
+    const at = Date.now();
+    await api('POST', `/api/homes/${S.hid}/records/${d.id}/ack`, {});
+    const r = S.rec.get(d.id);
+    if (r) r.ackedAt = at;
+    S.acks = [{ rec_id: d.id, user_id: S.me.id, at }, ...(S.acks || [])];
+    emit();
+    undoToast(t('Marked done'), () => A.bellUndo(d));
+  },
   bellAct: async (d) => {
     const r = S.rec.get(d.id);
     if (r?.d?.medId && r?.d?.medTime) {
       await C.doseMark(r.d.medId, r.d.medTime, C.todayStr(), 'taken').catch(() => {});
     } else if (r?.d?.finId) {
       await C.payFinance(r.d.finId).catch(() => {});
-      toast(t('Marked paid! Scheduled for next month'));
+      undoToast(t('Marked paid! Next month scheduled'), () => A.bellUndo(d));
       return;
     } else if (r?.d?.billId) {
       await C.payBill(r.d.billId).catch(() => {});
-      toast(t('Marked paid!'));
+      undoToast(t('Marked paid!'), () => A.bellUndo(d));
       return;
     }
     await A.ack(d);
+  },
+  bellUndo: async (d) => {
+    const r = S.rec.get(d.id);
+    if (r?.d?.medId && r?.d?.medTime) {
+      await C.doseMark(r.d.medId, r.d.medTime, C.todayStr(), '').catch(() => {});
+    } else if (r?.d?.finId) {
+      await C.undoPayFinance(r.d.finId).catch(() => {});
+    } else if (r?.d?.billId) {
+      await C.undoPayBill(r.d.billId).catch(() => {});
+    }
+    await C.unackRecord(d.id);
+    emit();
+    toast(t('Reverted'));
   },
   bellSnooze: async (d) => {
     const { api } = await import('../api.js');
@@ -172,8 +194,16 @@ Object.assign(A, {
     toast(t('Snoozed for {m} min', { m: mins }));
   },
   dismissGeo: () => { S.ui.geoAlert = null; emit(); },
-  lrDoneDismiss: async (d) => { S.ui.geoAlert = null; await C.completeLocRem(d.id, true); toast(t('Done!')); },
-  bought: async (d) => { const th = D.thingById(d.id); await D.saveThing(th.id, { ...th.d, low: false }, th.aud); toast(t('Good')); },
+  lrDoneDismiss: async (d) => {
+    S.ui.geoAlert = null;
+    await C.completeLocRem(d.id, true);
+    undoToast(t('Marked done'), () => C.undoLocRem(d.id));
+  },
+  bought: async (d) => {
+    const th = D.thingById(d.id);
+    await D.saveThing(th.id, { ...th.d, low: false }, th.aud);
+    undoToast(t('Marked bought'), () => D.saveThing(th.id, { ...th.d, low: true }, th.aud));
+  },
   openInvite: () => { closeSheet(); go('invite'); },
   homeEnablePush: async () => { await enablePush(); homePush = 'on'; emit(); toast(t('Notifications are on for this phone!')); },
 });

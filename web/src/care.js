@@ -60,6 +60,12 @@ export async function ackCarePush(keyId) {
   S.acks = [{ rec_id: rid, user_id: S.me?.id, at: nowTs }, ...(S.acks || [])];
   if (S.hid) await api('POST', `/api/homes/${S.hid}/records/${rid}/ack`, {}).catch(() => {});
 }
+export async function unackRecord(rid) {
+  const rec = S.rec.get(rid);
+  if (rec) rec.ackedAt = null;
+  S.acks = (S.acks || []).filter((a) => !(a.rec_id === rid && a.user_id === S.me?.id));
+  if (S.hid) await api('POST', `/api/homes/${S.hid}/records/${rid}/snooze`, { unack: true }).catch(() => {});
+}
 export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, every, until, extra = {}, notify = 'me', toUsers = null }) {
   const rid = carePushId(keyId);
   if (!at || at < Date.now() - 60e3) { if (S.rec.get(rid)) await deleteRecord(rid).catch(() => {}); return; }
@@ -509,6 +515,14 @@ export async function payBill(id, amount) {
   await ackCarePush(id);
   await saveBill(id, { ...b, paid, due: nd || b.due, done: nd === null });
 }
+export async function undoPayBill(id) {
+  const r = careById(id); if (!r) return false;
+  const b = r.d, paid = [...(b.paid || [])];
+  if (!paid.length && !b.done) return false;
+  const last = paid.pop();
+  await saveBill(id, { ...b, paid, due: last?.due || b.due, done: false });
+  return true;
+}
 export const occasionsList = () => {
   const from = todayStr(), isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
   const nextAnnual = (ds) => { const md = ds.slice(-5); let y = +from.slice(0, 4); const mk = (yy) => (md === '02-29' && !isLeap(yy) ? `${yy}-02-28` : `${yy}-${md}`); let c = mk(y); if (c < from) c = mk(y + 1); return c; };
@@ -563,8 +577,30 @@ export async function completeTodo(id) {
   const x = r.d;
   if (x.done) { await saveTodo(id, { ...x, done: false }); return; }
   const step = x.repeat === 'daily' ? addDays(x.date, 1) : x.repeat === 'weekly' ? addDays(x.date, 7) : x.repeat === 'monthly' ? addMonths(x.date, 1, x.day) : x.repeat === 'yearly' ? addMonths(x.date, 12, x.day) : null;
-  if (step) await saveTodo(id, { ...x, date: step, done: false });
-  else await saveTodo(id, { ...x, done: true });
+  if (step) {
+    const recId = id || uid('care_td_');
+    const obj = { ...x, prevDate: x.date, date: step, done: false };
+    await saveCare(recId, obj);
+    await syncCarePush(recId, { text: obj.title, at: new Date(`${step}T${obj.time || '09:00'}:00`).getTime(), repeat: obj.repeat, ask: true, extra: { todoId: recId } });
+  } else {
+    await saveTodo(id, { ...x, done: true });
+  }
+}
+export async function undoCompleteTodo(id) {
+  const r = careById(id); if (!r) return false;
+  const x = r.d;
+  if (x.done) {
+    await saveTodo(id, { ...x, done: false });
+    return true;
+  }
+  if (x.prevDate) {
+    const { prevDate, ...rest } = x;
+    const obj = { ...rest, date: prevDate, done: false };
+    await saveCare(id, obj);
+    await syncCarePush(id, { text: obj.title, at: new Date(`${prevDate}T${obj.time || '09:00'}:00`).getTime(), repeat: obj.repeat, ask: true, extra: { todoId: id } });
+    return true;
+  }
+  return false;
 }
 
 // 5. DELIVERIES
@@ -622,6 +658,25 @@ export function dlvNext(d, today = todayStr()) {
 export async function dlvAddEvent(d, at, cost) {
   const ev = (d.events || []).concat({ at: at || todayStr(), qty: 1, cost: cost === '' || cost == null ? d.price : +cost }).sort((a, b) => a.at.localeCompare(b.at)).slice(-60);
   await saveCare(d.id, { ...d, events: ev });
+}
+export async function undoDlvLastEvent(id) {
+  const d = dlvById(id); if (!d || !d.events?.length) return false;
+  const ev = d.events.slice(0, -1);
+  await saveCare(d.id, { ...d, events: ev });
+  return true;
+}
+export async function undoDlvLastPay(id, ym) {
+  const doc = structuredClone(dlvLogDoc(id));
+  if (!doc.pays?.length) return false;
+  if (ym) {
+    const idx = doc.pays.map((p) => p.ym).lastIndexOf(ym);
+    if (idx === -1) return false;
+    doc.pays.splice(idx, 1);
+  } else {
+    doc.pays.pop();
+  }
+  await saveCare('care_dlx_' + id, doc);
+  return true;
 }
 export function dlvStatement(d, ym) {
   const m = dlvMonth(d, ym), L = [`${d.name} — ${monthLabel(ym)}`];
@@ -743,8 +798,18 @@ export async function saveUpkeep(id, d) {
 export async function upkeepDone(id, cost = null, note = '') {
   const r = careById(id); if (!r) return;
   const u = r.d, at = todayStr(), nx = upAdd(at, u.every, +at.slice(8));
-  const hist = (u.history || []).concat({ at, cost: cost === '' || cost == null ? u.cost : +cost, note }).slice(-20);
+  const hist = (u.history || []).concat({ at, cost: cost === '' || cost == null ? u.cost : +cost, note, prevLast: u.last || '', prevNext: u.next || '' }).slice(-20);
   await saveUpkeep(id, { ...u, last: at, next: nx, cost: cost === '' || cost == null ? u.cost : +cost, history: hist });
+}
+export async function undoUpkeepDone(id) {
+  const r = careById(id); if (!r) return false;
+  const u = r.d, hist = [...(u.history || [])];
+  if (!hist.length) return false;
+  const lastEntry = hist.pop();
+  const prevLast = lastEntry.prevLast ?? (hist[hist.length - 1]?.at || '');
+  const prevNext = lastEntry.prevNext || todayStr();
+  await saveUpkeep(id, { ...u, last: prevLast, next: prevNext, history: hist });
+  return true;
 }
 
 // 8. ENCRYPTED DOCUMENT VAULT
@@ -1062,6 +1127,23 @@ export async function payFinance(id, customAmount) {
   return nd;
 }
 
+export async function undoPayFinance(id) {
+  const r = careById(id); if (!r) return false;
+  const f = r.d, paid = [...(f.paid || [])];
+  if (!paid.length && !f.done) return false;
+  const last = paid.pop();
+  const prevEmisPaid = f.emisTotal > 0 ? Math.max(0, (f.emisPaid || 0) - 1) : (f.emisPaid || 0);
+  await saveFinance(id, {
+    ...f,
+    paid,
+    lastPaidAt: paid[paid.length - 1]?.at || '',
+    emisPaid: prevEmisPaid,
+    due: last?.due || f.due,
+    done: false,
+  });
+  return true;
+}
+
 export function financeSummary(ym = ymOf(todayStr())) {
   const all = finList();
   let monthlyTotal = 0, paidThisMonth = 0, dueThisMonth = 0, ccTotal = 0, emiTotal = 0;
@@ -1126,4 +1208,9 @@ export async function completeLocRem(id, markDone = true) {
   } else {
     await saveCare(id, { ...d, done: !!markDone, lastFiredAt: Date.now() }, r.aud);
   }
+}
+export async function undoLocRem(id) {
+  const r = careById(id); if (!r) return false;
+  await saveCare(id, { ...r.d, done: false, lastFiredAt: 0 }, r.aud);
+  return true;
 }

@@ -152,8 +152,16 @@ export async function snooze(c) {
   const { env, user } = c, hid = c.params.h, b = await readJson(c.req); await getMember(env, hid, user.id);
   const r = await readableRecord(env, hid, c.params.id);
   if (r.to_user !== user.id) throw new HttpError(403, 'This reminder is for someone else');
-  const min = Math.max(1, Math.min(1440, parseInt(b.minutes, 10) || 10));
   const t = now(), rev = await nextSeq(env, hid);
+  if (b.unack) {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE records SET acked_at = NULL, nag_at = NULL, nag_left = 0, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(rev, t, hid, r.id),
+      env.DB.prepare('DELETE FROM acks WHERE home_id = ? AND rec_id = ? AND user_id = ?').bind(hid, r.id, user.id),
+    ]);
+    await notifyHub(env, hid, { t: 'rev', rev, kind: r.kind, by: user.id }, c.ctx);
+    return json({ ok: true, unacked: true });
+  }
+  const min = Math.max(1, Math.min(1440, parseInt(b.minutes, 10) || 10));
   let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
   if (meta.repeat === 'interval') {
     await env.DB.prepare('UPDATE records SET due = ?, nag_at = NULL, nag_left = 0, acked_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t + min * 60e3, rev, t, hid, r.id).run();

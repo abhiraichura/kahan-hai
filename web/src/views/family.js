@@ -1,5 +1,5 @@
 // Family: Life360-style live street map, location-based reminders, family cards, and actionable reminders.
-import { S, emit, toast, memberById, firstName, nameOf, colorOf, isManager, activeMembers, deleteRecord, setPref } from '../state.js';
+import { S, emit, toast, undoToast, memberById, firstName, nameOf, colorOf, isManager, activeMembers, deleteRecord, setPref } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, go, sheetFrame, avById, memberAv, backBar, field, input, textarea, select, toggle, seg, chips, empty } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc, ago, clock, clockShort, dayKey, startOfDay, fmtDist, dist, relDay, toLocalInput, fromLocalInput, longDate } from '../util.js';
@@ -50,7 +50,7 @@ views.family = () => {
       return { id: m.id, name: m.name, shortName: m.id === S.me.id ? t('You') : m.name.split(' ')[0], isMe: m.id === S.me.id, lat: p.lat, lng: p.lng, place: p.place, speedKmh: p.speedKmh || 0, bg: c.bg, fg: c.fg };
     });
 
-  const activeLocRems = C.locRemList().filter((r) => !r.done);
+  const allLocRems = C.locRemList(), activeLocRems = allLocRems.filter((r) => !r.done), doneLocRems = allLocRems.filter((r) => r.done);
 
   const mapCard = `<div class="gl card" style="margin:16px 22px 0;padding:0;overflow:hidden;border-radius:30px">
     <div id="kh_live_map" style="height:268px;width:100%;position:relative;background:#EDE9F6"></div>
@@ -92,6 +92,7 @@ views.family = () => {
           </div>
         </div>`;
       }).join('') : `<div class="gl card s"><div class="t2">${esc(t('No place-based reminders yet'))}</div><div class="cp" style="margin-top:3px">${esc(t('Add a shop, pharmacy or pizza place — get alerted automatically when you are nearby.'))}</div></div>`}
+      ${doneLocRems.map((r) => `<div class="gl card s" style="opacity:.68"><div class="row2"><div style="min-width:0;flex:1"><div class="t2" style="text-decoration:line-through">${esc(r.title)}</div><div class="cp">${esc(r.placeName)} · ${esc(t('Completed'))}</div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="lrUndo" data-id="${r.id}" type="button" style="padding:0 10px">${esc(t('Undo'))}</button><button class="gb" data-a="lrDel" data-id="${r.id}" type="button" style="width:34px;height:34px">${icon('trash', 16, 2)}</button></div></div></div>`).join('')}
     </div>`;
 
   // Redesigned Family Member Cards: clean details shown directly, "+ Add" opens Add form, card click opens Details view!
@@ -318,7 +319,8 @@ Object.assign(A, {
     L.start();
     toast(t('Place reminder active!'));
   },
-  lrDone: async (d) => { await C.completeLocRem(d.id, true); toast(t('Done!')); },
+  lrDone: async (d) => { await C.completeLocRem(d.id, true); undoToast(t('Marked done'), () => C.undoLocRem(d.id)); },
+  lrUndo: async (d) => { if (await C.undoLocRem(d.id)) toast(t('Restored')); },
   lrDel: async (d) => { await C.delCare(d.id); toast(t('Deleted')); },
   lrFocus: (d) => {
     const r = C.locRemList().find((x) => x.id === d.id);
@@ -387,7 +389,7 @@ const REP_L = () => Object.fromEntries(REPEAT());
 function remRow(r) {
   const ack = D.ackOf(r), pending = r.firedAt && !ack, own = r.owner === S.me.id;
   const repTxt = r.d.repeat === 'interval' && r.d.every ? t('Every {n} min', { n: r.d.every }) : (REP_L()[r.d.repeat || 'once'] || t('Once'));
-  const state = ack ? `<span class="pill ac">${icon('check', 13, 2.4)}${esc(t('Done {a}', { a: clock(ack) }))}</span>` : pending ? `<span class="pill mg">${esc(t('Waiting for Done'))}</span>` : `<span class="pill">${esc(r.due ? relDay(r.due) + ', ' + clockShort(r.due) : '')}</span>`;
+  const state = ack ? `<div class="row" style="gap:8px"><span class="pill ac">${icon('check', 13, 2.4)}${esc(t('Done {a}', { a: clock(ack) }))}</span>${r.to === S.me.id ? `<button class="btn s g" data-a="unackRem" data-id="${r.id}" type="button" style="padding:0 10px;height:28px;font-size:12px">${esc(t('Undo'))}</button>` : ''}</div>` : pending ? `<span class="pill mg">${esc(t('Waiting for Done'))}</span>` : `<span class="pill">${esc(r.due ? relDay(r.due) + ', ' + clockShort(r.due) : '')}</span>`;
   return `<div class="gl card s"><div class="row2" style="align-items:flex-start"><div style="min-width:0"><div class="t2">${esc(r.d.text)}</div><div class="cp" style="margin-top:2px">${esc(repTxt)}${r.owner !== S.me.id ? ' · ' + esc(t('From {n}', { n: firstName(r.owner) })) : ''}</div></div>${own ? `<button class="gb" data-a="delRem" data-id="${r.id}" aria-label="${esc(t('Delete'))}" type="button" style="width:36px;height:36px">${icon('trash', 18, 2)}</button>` : ''}</div><div style="margin-top:10px">${state}</div></div>`;
 }
 Object.assign(A, {
@@ -417,4 +419,5 @@ Object.assign(A, {
     resetF({ tpl: 'own', r_rep: 'once', r_ask: true });
   },
   delRem: async (d) => { await deleteRecord(d.id); toast(t('Deleted')); },
+  unackRem: async (d) => { await C.unackRecord(d.id); emit(); toast(t('Reverted')); },
 });
