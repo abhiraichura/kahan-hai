@@ -1,5 +1,6 @@
 // Care Hub data & logic (end-to-end encrypted in `records` with kind='care')
 import { S, putRecord, deleteRecord, homeName, activeMembers, memberById } from './state.js';
+import { api } from './api.js';
 import { t, getLang } from './i18n.js';
 import { uid, clamp, te, td, b64u, rnd } from './util.js';
 import * as D from './data.js';
@@ -48,8 +49,19 @@ export const careById = (id) => { const r = S.rec.get(id); return r?.kind === 'c
 export const saveCare = (id, d, aud = 'home') => putRecord('care', id, d, { aud });
 export const delCare = (id) => deleteRecord(id);
 
+export const carePushId = (keyId) => 'crem_' + String(keyId).replace(/[^\w-]/g, '_').slice(0, 40);
+export async function ackCarePush(keyId) {
+  const rid = carePushId(keyId);
+  const rec = S.rec.get(rid);
+  if (!rec) return;
+  const nowTs = Date.now();
+  rec.ackedAt = nowTs;
+  rec.firedAt = null;
+  S.acks = [{ rec_id: rid, user_id: S.me?.id, at: nowTs }, ...(S.acks || [])];
+  if (S.hid) await api('POST', `/api/homes/${S.hid}/records/${rid}/ack`, {}).catch(() => {});
+}
 export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, every, until, extra = {}, notify = 'me', toUsers = null }) {
-  const rid = 'crem_' + String(keyId).replace(/[^\w-]/g, '_').slice(0, 40);
+  const rid = carePushId(keyId);
   if (!at || at < Date.now() - 60e3) { if (S.rec.get(rid)) await deleteRecord(rid).catch(() => {}); return; }
   const target = to || S.me?.id; if (!target) return;
   await D.sendReminder({ id: rid, to: target, text, tpl, at, repeat, ask, every, until, extra, notify, toUsers }).catch(() => {});
@@ -494,6 +506,7 @@ export async function payBill(id, amount) {
   const r = careById(id); if (!r) return;
   const b = r.d, nd = billNextDue(b);
   const paid = (b.paid || []).concat({ at: todayStr(), due: b.due, amount: amount == null || amount === '' ? b.amount : +amount }).slice(-24);
+  await ackCarePush(id);
   await saveBill(id, { ...b, paid, due: nd || b.due, done: nd === null });
 }
 export const occasionsList = () => {
@@ -833,6 +846,7 @@ export function handoverText() {
 }
 export function careUpcoming(daysAhead = 14) {
   const today = todayStr(), out = [];
+  for (const f of finList().filter((x) => !x.done)) { const d = daysUntil(f.due, today); if (d != null && d <= daysAhead) out.push({ icon: finTypeInfo(f.kind)[2], title: f.name, sub: `${relDate(f.due)}${f.amount ? ' · ' + money(f.amount) : ''}`, late: d < 0, to: 'finances', d }); }
   for (const b of billsList().filter((x) => !x.done)) { const d = daysUntil(b.due, today); if (d != null && d <= daysAhead) out.push({ icon: 'card', title: b.name, sub: `${relDate(b.due)}${b.amount ? ' · ' + money(b.amount) : ''}`, late: d < 0, to: 'bills', d }); }
   for (const u of upkeepList().filter((x) => !x.paused)) { const d = daysUntil(u.next, today); if (d != null && d <= daysAhead) out.push({ icon: u.icon || 'wrench', title: u.name, sub: relDate(u.next), late: d < 0, to: 'upkeep', d }); }
   for (const r of medRefills(today)) out.push({ icon: 'pill', title: t('{n} running low', { n: r.med.name }), sub: r.days <= 0 ? t('Finished') : t('{n} days left', { n: r.days }), late: r.days <= 1, to: 'meds', d: r.days });
@@ -941,4 +955,175 @@ export async function saveMemberNote(id, d, aud = 'home') {
   };
   await saveCare(recId, obj, aud === 'me' ? 'me' : 'home');
   return recId;
+}
+
+// =========================================================================
+// 14. FINANCES & EMIs (Credit Cards, Home Loan EMI, Car/Personal Loan, SIP, Insurance)
+// =========================================================================
+export const FIN_TYPES = [
+  ['cc', 'Credit card bill', 'card'],
+  ['home_loan', 'Home loan EMI', 'home'],
+  ['loan', 'Personal / Car loan EMI', 'wallet'],
+  ['sip', 'SIP / Investment', 'spark'],
+  ['insurance', 'Insurance premium', 'shield'],
+  ['rent', 'Rent / Lease', 'home'],
+  ['other', 'Other payment', 'card'],
+];
+export const finTypeInfo = (k) => FIN_TYPES.find((x) => x[0] === k) || FIN_TYPES[0];
+export const finList = () => careRecs('finance')
+  .map((r) => ({ ...r.d, id: r.id }))
+  .sort((a, b) => (a.done - b.done) || (a.due || '').localeCompare(b.due || ''));
+
+export const finState = (f, today = todayStr()) => {
+  if (f.done) return 'paid';
+  if (f.lastPaidDue && f.lastPaidDue === f.due) return 'paid_cycle';
+  if (f.due < today) return 'overdue';
+  if (f.due === today) return 'today';
+  if (daysUntil(f.due, today) <= (f.lead ?? 3)) return 'soon';
+  return 'later';
+};
+
+export function finNextDue(f) {
+  if (f.every === 'once') return null;
+  if (f.every === 'week') return addDays(f.due, 7);
+  return addMonths(f.due, BILL_STEP[f.every] || 1, f.day || +f.due.slice(8));
+}
+
+export async function saveFinance(id, d) {
+  const recId = id || uid('care_fn_');
+  const due = DATE_OK.test(d.due || '') ? d.due : todayStr();
+  const obj = {
+    mod: 'finance',
+    kind: finTypeInfo(d.kind)[0],
+    name: String(d.name || '').trim().slice(0, 60),
+    bank: String(d.bank || '').trim().slice(0, 40),
+    amount: d.amount === '' || d.amount == null ? 0 : Math.max(0, +d.amount || 0),
+    limitOrTotal: d.limitOrTotal === '' || d.limitOrTotal == null ? null : Math.max(0, +d.limitOrTotal || 0),
+    emisPaid: Math.max(0, Math.round(+d.emisPaid || 0)),
+    emisTotal: Math.max(0, Math.round(+d.emisTotal || 0)),
+    every: d.every || 'month',
+    due,
+    day: +due.slice(8),
+    lead: clamp(Math.round(d.lead ?? 3), 0, 15),
+    autoPay: !!d.autoPay,
+    notify: d.notify === 'family' ? 'family' : 'me',
+    note: String(d.note || '').trim().slice(0, 120),
+    paid: Array.isArray(d.paid) ? d.paid : [],
+    lastPaidAt: d.lastPaidAt || '',
+    done: !!d.done,
+  };
+  await saveCare(recId, obj);
+
+  // Schedule reminder ONLY for the current upcoming `due` date (never stale from past paid month)
+  if (obj.done) {
+    await syncCarePush(recId, { at: null });
+  } else {
+    const leadDate = addDays(due, -(obj.lead || 0));
+    const leadAt = new Date(`${leadDate}T09:00:00`).getTime();
+    const dueAt = new Date(`${due}T09:00:00`).getTime();
+    const targetAt = leadAt > Date.now() ? leadAt : (dueAt > Date.now() ? dueAt : null);
+    const activeIds = activeMembers().map((m) => m.id);
+    const label = obj.bank ? `${obj.name} (${obj.bank})` : obj.name;
+    const emiTag = obj.emisTotal > 0 ? ` · EMI ${Math.min(obj.emisTotal, obj.emisPaid + 1)}/${obj.emisTotal}` : '';
+    await syncCarePush(recId, {
+      text: `${label}: ${money(obj.amount)} ${t('due')} ${fmtDate(due)}${emiTag}${obj.autoPay ? ' (Auto-pay)' : ''}`,
+      at: targetAt,
+      tpl: 'finance',
+      ask: true,
+      notify: obj.notify,
+      toUsers: obj.notify === 'family' ? activeIds : null,
+      extra: { finId: recId },
+    });
+  }
+  return recId;
+}
+
+export async function payFinance(id, customAmount) {
+  const r = careById(id); if (!r) return null;
+  const f = r.d;
+  const paidAmt = customAmount != null && customAmount !== '' ? Math.max(0, +customAmount) : (+f.amount || 0);
+  const paid = (f.paid || []).concat({ at: todayStr(), due: f.due, amount: paidAmt }).slice(-36);
+  const nextEmisPaid = f.emisTotal > 0 ? Math.min(f.emisTotal, (f.emisPaid || 0) + 1) : (f.emisPaid || 0);
+  const finishedTenure = f.emisTotal > 0 && nextEmisPaid >= f.emisTotal;
+  const nd = finishedTenure ? null : finNextDue(f);
+
+  // 1. Immediately acknowledge & clear any active/fired notification for this cycle so it NEVER stays for next month
+  await ackCarePush(id);
+
+  // 2. Advance `due` to next month (or mark `done: true` if one-time / final EMI) and schedule next month's reminder
+  await saveFinance(id, {
+    ...f,
+    paid,
+    lastPaidAt: todayStr(),
+    emisPaid: nextEmisPaid,
+    due: nd || f.due,
+    done: nd === null,
+  });
+  return nd;
+}
+
+export function financeSummary(ym = ymOf(todayStr())) {
+  const all = finList();
+  let monthlyTotal = 0, paidThisMonth = 0, dueThisMonth = 0, ccTotal = 0, emiTotal = 0;
+  for (const f of all) {
+    const amt = +f.amount || 0;
+    const paidInYm = (f.paid || []).filter((p) => (p.at || '').slice(0, 7) === ym || (p.due || '').slice(0, 7) === ym);
+    const paidAmt = paidInYm.reduce((s, p) => s + (+p.amount || 0), 0);
+    paidThisMonth += paidAmt;
+    if (!f.done && (f.due || '').slice(0, 7) === ym) {
+      dueThisMonth += amt;
+    }
+    if (!f.done && (f.every === 'month' || (f.due || '').slice(0, 7) === ym)) {
+      monthlyTotal += amt;
+      if (f.kind === 'cc') ccTotal += amt;
+      if (f.kind === 'home_loan' || f.kind === 'loan') emiTotal += amt;
+    }
+  }
+  return { all, monthlyTotal, paidThisMonth, dueThisMonth, ccTotal, emiTotal };
+}
+
+// =========================================================================
+// 15. LOCATION-BASED REMINDERS (Geofence triggers: buy medicine near shop, eat pizza near restaurant, etc.)
+// =========================================================================
+export const LOC_REM_KINDS = [
+  ['buy', 'Buy item', 'cart'],
+  ['med', 'Buy medicine', 'pill'],
+  ['eat', 'Eat / Order food', 'food'],
+  ['task', 'Pick up / Chore', 'bag'],
+];
+export const locRemList = () => careRecs('loc_rem')
+  .map((r) => ({ ...r.d, id: r.id, owner: r.owner, aud: r.aud }))
+  .sort((a, b) => (a.done - b.done) || (b.createdAt || 0) - (a.createdAt || 0));
+
+export async function saveLocRem(id, d) {
+  const recId = id || uid('care_lr_');
+  const notify = d.notify === 'family' ? 'family' : 'me';
+  const obj = {
+    mod: 'loc_rem',
+    kind: d.kind || 'buy',
+    title: String(d.title || '').trim().slice(0, 80),
+    placeName: String(d.placeName || '').trim().slice(0, 80),
+    area: String(d.area || '').trim().slice(0, 100),
+    lat: d.lat != null && d.lat !== '' ? +Number(d.lat).toFixed(5) : null,
+    lng: d.lng != null && d.lng !== '' ? +Number(d.lng).toFixed(5) : null,
+    radius: clamp(Math.round(+d.radius || 200), 50, 2000),
+    trigger: d.trigger === 'leave' ? 'leave' : 'arrive',
+    repeat: d.repeat === 'always' ? 'always' : 'once',
+    notify,
+    done: !!d.done,
+    lastFiredAt: d.lastFiredAt || 0,
+    createdAt: d.createdAt || Date.now(),
+  };
+  await saveCare(recId, obj, notify === 'family' ? 'home' : 'me');
+  return recId;
+}
+
+export async function completeLocRem(id, markDone = true) {
+  const r = careById(id); if (!r) return;
+  const d = r.d;
+  if (d.repeat === 'always' && markDone) {
+    await saveCare(id, { ...d, lastFiredAt: Date.now() }, r.aud);
+  } else {
+    await saveCare(id, { ...d, done: !!markDone, lastFiredAt: Date.now() }, r.aud);
+  }
 }

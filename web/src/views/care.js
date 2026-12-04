@@ -18,12 +18,14 @@ views.care = () => {
   const fCfg = C.festCfg(), nextFest = C.festUpcoming(120).find((x) => fCfg.follow?.[x.f.id]);
   const foods = C.foodList(), soonFood = foods.filter((x) => x.daysLeft != null && x.daysLeft <= 3).length;
   const gAna = C.groceryAnalysis();
+  const finSum = C.financeSummary(), finOver = finSum.all.filter((f) => !f.done && f.due <= C.todayStr()).length;
   const plan = C.planGet(C.todayStr()), dishPick = plan.dinner[0] || plan.lunch[0] || plan.breakfast[0];
   const shopN = D.things().filter((x) => x.d.low).length + C.shopExtras().length;
   const lv = C.leaveDoc(), lvDone = lv.items.filter((x) => x.done).length;
   const stale = C.stillThereList(90).length;
 
   const cards = [
+    { to: 'finances', ic: 'wallet', tone: 'amber', title: t('Finances & EMIs'), sub: finSum.dueThisMonth ? t('{x} due this month', { x: C.money(finSum.dueThisMonth) }) : finSum.all.length ? t('All paid for this month') : t('Credit cards, home loan EMI, SIP'), badge: finOver },
     { to: 'memory', ic: 'mark', tone: 'lav', title: t('Memory Bank'), sub: memCount ? t('{n} places, people & notes', { n: memCount }) : t('Places, dishes, people, lent, gifts'), badge: D.needsMyYes().length + D.didYouGo().length },
     { to: 'errands', ic: 'bag', tone: 'teal', title: t('Heading out'), sub: outOn ? t('Out now · {n} left', { n: outLeft.length }) : outLeft.length ? t('{n} things to get or do', { n: outLeft.length }) : t('Buy, pick up, give, do'), badge: outLeft.filter((x) => x.urgency === 3).length },
     { to: 'staff', ic: 'people', tone: 'teal', title: t('Helpers & salary'), sub: !C.staffList().length ? t('Maid, cook, driver: attendance & pay') : stUn ? t('{n} to mark today', { n: stUn }) : stTot.due > 0 ? t('{amt} salary to pay', { amt: C.money(stTot.due) }) : t('All marked & up to date'), badge: stUn },

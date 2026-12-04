@@ -152,7 +152,7 @@ export async function snooze(c) {
   const { env, user } = c, hid = c.params.h, b = await readJson(c.req); await getMember(env, hid, user.id);
   const r = await readableRecord(env, hid, c.params.id);
   if (r.to_user !== user.id) throw new HttpError(403, 'This reminder is for someone else');
-  const min = Math.max(1, Math.min(240, parseInt(b.minutes, 10) || 10));
+  const min = Math.max(1, Math.min(1440, parseInt(b.minutes, 10) || 10));
   const t = now(), rev = await nextSeq(env, hid);
   let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
   if (meta.repeat === 'interval') {

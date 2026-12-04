@@ -5,6 +5,7 @@ import { esc, longDate, clock, clockShort, greetingHour, ago, startOfDay, plural
 import { house, arc, objSvg, av, stack } from '../art/draw.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
+import * as L from '../loc.js';
 import { pushState, enablePush } from '../push.js';
 let homePush = ''; let homePushAt = 0;
 
@@ -28,6 +29,7 @@ views.home = () => {
     body = `<div class="gl card" style="margin:16px 22px 0;border-radius:32px;padding:14px 12px 10px"><div class="row2" style="padding:2px 8px 0"><div><div class="t2">${esc(homeName())}</div><div class="cp" style="margin-top:2px">${esc(t('{r} rooms, {n} things', { r: rs.length, n: total }))}</div></div>${stack(activeMembers().slice(0, 4).map((m) => [m.name, colorOf(m)]), 28)}</div>
       <div style="height:236px;margin-top:2px">${house(rs, null, '4 8 332 286')}</div>
       ${emptyHouse ? `<div style="padding:0 8px 8px">${btn(t('Add your first room'), 'openRooms', { cls: 'w s' })}</div>` : `<div class="stripe" style="padding:0 6px 6px">${extra.map((r) => `<button class="chip" data-a="room" data-id="${r.id}" type="button">${esc(r.name)} <span class="cp">${r.n}</span></button>`).join('')}${isManager() ? `<button class="chip" data-a="openRooms" type="button">${icon('plus', 15, 2.2)}${esc(t('Room'))}</button>` : ''}</div>`}</div>
+      ${S.ui.geoAlert ? (() => { const g = S.ui.geoAlert; const dir = L.directionsUrl(g.lat, g.lng); return `<div class="gl gs card s" style="margin:14px 22px 0;box-shadow:0 10px 34px rgba(245,181,68,.24),inset 0 0 0 1.5px rgba(245,181,68,.65)"><div class="row2" style="align-items:flex-start"><div class="row" style="gap:10px;min-width:0;flex:1"><span class="ib amber">${icon('pin', 20, 2)}</span><div style="min-width:0"><div class="lbl">${esc(g.title)}</div><div class="t2" style="margin-top:2px">${esc(g.body)}</div></div></div><button class="gb" data-a="dismissGeo" type="button" style="width:32px;height:32px">${icon('x', 16, 2)}</button></div><div class="row" style="gap:8px;margin-top:10px">${g.locRemId ? `<button class="btn s ac" data-a="lrDoneDismiss" data-id="${esc(g.locRemId)}" type="button">${icon('check', 14, 2.5)}${esc(t('Bought / Done'))}</button>` : ''}${dir ? `<a class="btn s g" href="${esc(dir)}" target="_blank" rel="noopener">${icon('nav', 14, 2)}${esc(t('Directions'))}</a>` : ''}</div></div>`; })() : ''}
       ${C.awayActive() ? `<div class="gl gs card s" style="margin:14px 22px 0;box-shadow:0 10px 34px rgba(90,70,160,.10),inset 0 0 0 1.5px rgba(106,85,232,.4)"><div class="row2"><div class="row" style="gap:10px"><span class="ib lav">${icon('plane', 20, 1.9)}</span><div><div class="t2">${esc(t('You are away'))}</div><div class="cp">${esc(t('Everyone has what they need.'))}</div></div></div><button class="btn s" data-a="goto" data-to="leave" type="button">${esc(t('Open'))}</button></div></div>` : ''}
       ${C.outingActive() ? (() => { const o = C.outingState(), sn = o?.snoozedUntil > Date.now(); return `<div class="gl gs card s" style="margin:14px 22px 0;box-shadow:0 10px 34px rgba(29,106,86,.14),inset 0 0 0 1.5px rgba(29,106,86,.45)"><div class="row2"><div class="row" style="gap:10px;min-width:0"><span class="ib teal">${icon('bag', 20, 1.9)}</span><div style="min-width:0"><div class="t2">${esc(t('Heading out · {n} left', { n: C.outingLeft().length }))}</div><div class="cp">${esc(sn ? t('Snoozed until {t}', { t: clock(o.snoozedUntil) }) : t('Every {i} min until {u}', { i: o.interval || 15, u: clockShort(o.until) }))}</div></div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="erSnoozeOpen" type="button" style="padding:0 12px">${esc(t('Snooze'))}</button><button class="btn s ac" data-a="goto" data-to="errands" type="button" style="padding:0 14px">${esc(t('List'))}</button></div></div></div>`; })() : ''}
       ${homePush === 'off' ? `<div class="gl card s" style="margin:14px 22px 0"><div class="row2"><div class="row" style="gap:10px;min-width:0"><span class="ib amber">${icon('bell', 19, 2)}</span><div style="min-width:0"><div class="t2">${esc(t('Turn on notifications'))}</div><div class="cp">${esc(t('So reminders reach this phone when closed'))}</div></div></div><button class="btn s ac" data-a="homeEnablePush" type="button">${esc(t('Turn on'))}</button></div></div>` : ''}
@@ -49,8 +51,17 @@ function attItem(a) {
   if (a.k === 'join') return `<div class="t1" style="margin-top:4px">${esc(a.text)}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s" data-a="approve" data-id="${a.m.id}" type="button">${esc(t('Approve'))}</button><button class="btn s g" data-a="openInvite" type="button">${esc(t('Look'))}</button></div>`;
   if (a.k === 'key') return `<div class="t1" style="margin-top:4px">${esc(a.text)}</div><div class="cp">${esc(t('Share access so their things open on the new phone.'))}</div><div style="margin-top:12px"><button class="btn s" data-a="shareAccess" data-id="${a.m.id}" type="button">${esc(t('Share access'))}</button></div>`;
   if (a.k === 'done') {
-    const goTo = a.r.d?.tpl === 'medicine' ? 'meds' : a.r.d?.tpl === 'bill' ? 'bills' : a.r.d?.tpl === 'outing' ? 'errands' : '';
-    return `<div class="t1" style="margin-top:4px">${esc(a.r.d.text)}</div><div class="cp">${esc(a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }))}${a.r.firedAt ? ` · ${esc(ago(a.r.firedAt))}` : ''}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s ac" data-a="ack" data-id="${a.r.id}" type="button">${esc(t('Done'))}</button>${goTo ? `<button class="btn s g" data-a="goto" data-to="${goTo}" type="button">${esc(t('Open'))}</button>` : ''}</div>`;
+    const tpl = a.r.d?.tpl || '';
+    const goTo = tpl === 'medicine' ? 'meds' : tpl === 'finance' ? 'finances' : tpl === 'bill' ? 'bills' : tpl === 'outing' || tpl === 'buy' ? 'errands' : tpl === 'eat' ? 'memory' : '';
+    const primaryLabel = tpl === 'medicine' ? t('Taken') : (tpl === 'finance' || tpl === 'bill') ? t('Mark paid') : (tpl === 'buy' || tpl === 'outing') ? t('Bought') : t('Done');
+    return `<div class="t1" style="margin-top:4px">${esc(a.r.d.text)}</div>
+      <div class="cp">${esc(a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }))}${a.r.firedAt ? ` · ${esc(ago(a.r.firedAt))}` : ''}</div>
+      <div class="stripe" style="margin-top:12px">
+        <button class="btn s ac" data-a="bellAct" data-id="${a.r.id}" type="button">${icon('check', 14, 2.5)}${esc(primaryLabel)}</button>
+        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button">${esc(t('Snooze 10m'))}</button>
+        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="60" type="button">${esc(t('1h'))}</button>
+        ${goTo ? `<button class="btn s g" data-a="goto" data-to="${goTo}" type="button">${esc(t('Open'))}</button>` : ''}
+      </div>`;
   }
   if (a.k === 'low') return `<div class="t1" style="margin-top:4px">${esc(t('{x} is running low', { x: a.th.d.name }))}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s" data-a="bought" data-id="${a.th.id}" type="button">${esc(t('I got it'))}</button></div>`;
   return '';
@@ -77,10 +88,12 @@ sheets.today = () => {
 sheets.bell = () => {
   const att = D.attention(), hist = D.receivedHistory();
   const histHtml = hist.length ? `<div class="lbl" style="margin:16px 4px 8px">${esc(t('Notification history'))}</div>${hist.map(({ r, at, doneAt }) => {
-    const goTo = r.d?.tpl === 'medicine' ? 'meds' : r.d?.tpl === 'bill' ? 'bills' : r.d?.tpl === 'outing' ? 'errands' : '';
+    const tpl = r.d?.tpl || '';
+    const goTo = tpl === 'medicine' ? 'meds' : tpl === 'finance' ? 'finances' : tpl === 'bill' ? 'bills' : tpl === 'outing' || tpl === 'buy' ? 'errands' : tpl === 'eat' ? 'memory' : '';
+    const primaryLabel = tpl === 'medicine' ? t('Taken') : (tpl === 'finance' || tpl === 'bill') ? t('Mark paid') : (tpl === 'buy' || tpl === 'outing') ? t('Bought') : t('Mark done');
     return `<div class="card s" style="background:rgba(255,255,255,.55);margin-bottom:8px">
       <div class="row2" style="align-items:flex-start"><div style="min-width:0;flex:1"><div class="t2">${esc(r.d.text)}</div><div class="cp" style="margin-top:2px">${esc(r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(r.owner) }))} · ${esc(ago(at))}</div></div>${doneAt ? pill(t('Done {t}', { t: clock(doneAt) }), 'ok') : pill(t('New'), 'mg')}</div>
-      ${!doneAt || goTo ? `<div class="row" style="gap:8px;margin-top:10px">${!doneAt ? `<button class="btn s ac" data-a="ack" data-id="${r.id}" type="button">${esc(t('Mark done'))}</button>` : ''}${goTo ? `<button class="btn s g" data-a="goto" data-to="${goTo}" type="button">${esc(t('Open'))}</button>` : ''}</div>` : ''}
+      ${!doneAt || goTo ? `<div class="stripe" style="margin-top:10px">${!doneAt ? `<button class="btn s ac" data-a="bellAct" data-id="${r.id}" type="button">${esc(primaryLabel)}</button><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button">${esc(t('Snooze 15m'))}</button>` : ''}${goTo ? `<button class="btn s g" data-a="goto" data-to="${goTo}" type="button">${esc(t('Open'))}</button>` : ''}</div>` : ''}
     </div>`;
   }).join('')}` : '';
   return sheetFrame(`<div class="row2" style="margin-bottom:12px"><div class="t1">${esc(t('Notifications'))}</div><button class="gb gl" data-a="closeSheet" type="button" aria-label="${esc(t('Close'))}">${icon('x', 20, 2)}</button></div>
@@ -134,6 +147,32 @@ Object.assign(A, {
   approve: async (d) => { const { approveMember } = await import('../state.js'); await approveMember(S.members.find((m) => m.id === d.id)); toast(t('They are in')); },
   shareAccess: async (d) => { const { shareAccess } = await import('../state.js'); await shareAccess(S.members.find((m) => m.id === d.id)); toast(t('Access shared')); },
   ack: async (d) => { const { api } = await import('../api.js'); const at = Date.now(); await api('POST', `/api/homes/${S.hid}/records/${d.id}/ack`, {}); const r = S.rec.get(d.id); if (r) r.ackedAt = at; S.acks = [{ rec_id: d.id, user_id: S.me.id, at }, ...(S.acks || [])]; emit(); toast(t('Marked done')); },
+  bellAct: async (d) => {
+    const r = S.rec.get(d.id);
+    if (r?.d?.medId && r?.d?.medTime) {
+      await C.doseMark(r.d.medId, r.d.medTime, C.todayStr(), 'taken').catch(() => {});
+    } else if (r?.d?.finId) {
+      await C.payFinance(r.d.finId).catch(() => {});
+      toast(t('Marked paid! Scheduled for next month'));
+      return;
+    } else if (r?.d?.billId) {
+      await C.payBill(r.d.billId).catch(() => {});
+      toast(t('Marked paid!'));
+      return;
+    }
+    await A.ack(d);
+  },
+  bellSnooze: async (d) => {
+    const { api } = await import('../api.js');
+    const mins = Math.max(1, parseInt(d.m || '10', 10) || 10);
+    await api('POST', `/api/homes/${S.hid}/records/${d.id}/snooze`, { minutes: mins });
+    const r = S.rec.get(d.id);
+    if (r) { r.ackedAt = Date.now(); }
+    emit();
+    toast(t('Snoozed for {m} min', { m: mins }));
+  },
+  dismissGeo: () => { S.ui.geoAlert = null; emit(); },
+  lrDoneDismiss: async (d) => { S.ui.geoAlert = null; await C.completeLocRem(d.id, true); toast(t('Done!')); },
   bought: async (d) => { const th = D.thingById(d.id); await D.saveThing(th.id, { ...th.d, low: false }, th.aud); toast(t('Good')); },
   openInvite: () => { closeSheet(); go('invite'); },
   homeEnablePush: async () => { await enablePush(); homePush = 'on'; emit(); toast(t('Notifications are on for this phone!')); },

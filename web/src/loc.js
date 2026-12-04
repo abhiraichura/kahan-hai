@@ -1,16 +1,18 @@
-// Location & Life360-style Live Ride Tracker (no embedded map, no dummy place labels).
-// Only Home is a saved reference point; stops/places/roads/areas are resolved via reverse geocoding.
+// Location & Life360-style Live Ride Tracker + Geofenced Location Reminders.
+// Only Home is required as a base; any shop/restaurant/street can be searched or detected automatically.
 import { S, emit, wsSend, toast } from './state.js';
 import { kv } from './db.js';
 import { t } from './i18n.js';
 import { dist, dayKey } from './util.js';
 import { api } from './api.js';
+import * as D from './data.js';
 import * as C from './care.js';
 
 let watch = null, lastSent = { at: 0, lat: 0, lng: 0 }, cur = null, segs = [], segDay = '', lastUpload = 0;
 let wasAtHome = null, leftTriggeredAt = 0;
-let rideTrail = [], lastAnchor = null, geoBusy = false, lastGeoAt = 0;
+let rideTrail = [], geoBusy = false, lastGeoAt = 0;
 const geoCache = new Map();
+const insideZones = new Map(); // remId -> boolean (tracks arrive vs leave transitions)
 
 export const supported = () => 'geolocation' in navigator;
 export const places = () => [...S.rec.values()].filter((r) => r.kind === 'place');
@@ -21,7 +23,8 @@ export const directionsUrl = (lat, lng) => (lat != null && lng != null ? `https:
 export function start() {
   stop(true);
   if (!supported()) return;
-  if (S.prefs.share || (S.prefs.autoOuting !== false && homePlace())) begin();
+  const hasLocRems = C.locRemList().some((r) => !r.done && r.lat != null);
+  if (S.prefs.share || (S.prefs.autoOuting !== false && homePlace()) || hasLocRems) begin();
   watchForNudges();
 }
 function begin() {
@@ -41,10 +44,11 @@ export function stop(keepSharing) {
 }
 export async function setSharing(on) {
   S.prefs.share = on; try { localStorage.setItem('kh.prefs', JSON.stringify(S.prefs)); } catch {}
+  const hasLocRems = C.locRemList().some((r) => !r.done && r.lat != null);
   if (on) {
     if (!supported()) { toast(t('This phone cannot share its location.')); S.prefs.share = false; }
     else begin();
-  } else if (S.prefs.autoOuting !== false && homePlace()) {
+  } else if ((S.prefs.autoOuting !== false && homePlace()) || hasLocRems) {
     wsSend({ t: 'stop' }); S.live.delete(S.me?.id);
   } else {
     stop();
@@ -61,7 +65,7 @@ function formatAddr(data) {
   const subParts = [];
   if (road && place !== road) subParts.push(road);
   if (area && place !== area) subParts.push(area);
-  return { place: place || null, area: subParts.join(', ') };
+  return { place: place || null, area: subParts.join(', '), full: data?.display_name || '' };
 }
 
 export async function reverseGeocode(lat, lng) {
@@ -89,6 +93,34 @@ export async function reverseGeocode(lat, lng) {
   return null;
 }
 
+// Forward search for any shop, restaurant, pharmacy, or street (used when creating location-based reminders)
+export async function searchPlaces(query) {
+  const q = String(query || '').trim();
+  if (q.length < 2) return [];
+  const near = myPos() || homePlace()?.d;
+  const viewbox = near?.lat != null && near?.lng != null
+    ? `&viewbox=${(near.lng - 0.18).toFixed(4)},${(near.lat + 0.18).toFixed(4)},${(near.lng + 0.18).toFixed(4)},${(near.lat - 0.18).toFixed(4)}`
+    : '';
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=6&addressdetails=1${viewbox}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!r.ok) return [];
+    const arr = await r.json();
+    return (Array.isArray(arr) ? arr : []).map((it) => {
+      const f = formatAddr(it);
+      return {
+        name: f.place || String(it.display_name || '').split(',')[0].trim(),
+        area: f.area || String(it.display_name || '').split(',').slice(1, 3).join(',').trim(),
+        lat: +Number(it.lat).toFixed(5),
+        lng: +Number(it.lon).toFixed(5),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
 function checkHomeZone(p) {
   const hp = homePlace();
   if (hp && hp.d.lat != null && hp.d.lng != null) {
@@ -96,6 +128,137 @@ function checkHomeZone(p) {
     if (dHome <= (hp.d.r || 200)) return { name: hp.d.name || t('Home'), area: '', kind: 'home', distHome: Math.round(dHome) };
   }
   return null;
+}
+
+async function fireGeoNotification({ id, title, body, route, actions, locRemId, lat, lng }) {
+  S.ui.geoAlert = { id, title, body, route, locRemId: locRemId || '', lat, lng, at: Date.now() };
+  emit();
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg && Notification.permission === 'granted') {
+      await reg.showNotification(title, {
+        body,
+        tag: id,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        data: { h: S.hid, id, _route: route, _locRemId: locRemId || '', _lat: lat, _lng: lng },
+        actions: actions || [{ action: 'done', title: t('Done') }],
+      }).catch(() => reg.showNotification(title, { body, tag: id, icon: '/icons/icon-192.png', data: { h: S.hid, _route: route } }));
+    } else {
+      toast(`${title} — ${body}`, 7000);
+    }
+  } catch {
+    toast(`${title} — ${body}`, 7000);
+  }
+}
+
+// Evaluate all location-based reminders, Memory places, and Heading-out shop matches
+export async function checkLocationReminders(p, placeName = '', areaName = '') {
+  if ((p.acc || 0) > 200) return;
+  const now = Date.now();
+
+  // 1. Dedicated Location-Based Reminders (e.g. "Buy medicine near Apollo Pharmacy", "Eat pizza near Pizza Zone")
+  for (const r of C.locRemList()) {
+    if (r.done || r.lat == null || r.lng == null) continue;
+    const d = dist(p, r);
+    const rad = r.radius || 200;
+    const isInside = d <= rad;
+    const prevInside = insideZones.get(r.id);
+    insideZones.set(r.id, isInside);
+
+    const shouldTrigger = r.trigger === 'leave'
+      ? (prevInside === true && !isInside)
+      : isInside;
+
+    if (!shouldTrigger) continue;
+
+    // Cooldown: 20 min for one-time (in case user hasn't tapped Done yet), 6 hrs for repeating
+    const cooldown = r.repeat === 'always' ? 6 * 3600e3 : 20 * 60e3;
+    if (r.lastFiredAt && now - r.lastFiredAt < cooldown) continue;
+
+    const kLocal = `locrem_fired:${r.id}:${Math.floor(now / cooldown)}`;
+    if (await kv.get(kLocal)) continue;
+    await kv.set(kLocal, 1);
+
+    const distTxt = Math.round(d) < 50 ? t('right here') : `${Math.round(d)}m away`;
+    const title = r.trigger === 'leave'
+      ? t('Leaving {p}', { p: r.placeName || t('spot') })
+      : t('Near {p} ({d})', { p: r.placeName || t('your pinned spot'), d: distTxt });
+    const body = r.title;
+    const actBtn = r.kind === 'buy' || r.kind === 'med'
+      ? { action: 'loc_done', title: t('Bought') }
+      : { action: 'loc_done', title: t('Done') };
+
+    await fireGeoNotification({
+      id: 'locrem-' + r.id,
+      title,
+      body,
+      route: '/#/family?locrem=' + encodeURIComponent(r.id),
+      actions: [actBtn, { action: 'directions', title: t('Directions') }],
+      locRemId: r.id,
+      lat: r.lat,
+      lng: r.lng,
+    });
+
+    // If notify === 'family', also broadcast a server push so family members get notified
+    if (r.notify === 'family' && S.hid) {
+      D.sendReminder({
+        id: 'glive_' + r.id,
+        to: S.me.id,
+        notify: 'family',
+        text: `${title}: ${body}`,
+        tpl: 'outing',
+        at: Date.now() + 2000,
+        ask: true,
+      }).catch(() => {});
+    }
+  }
+
+  // 2. Memory Bank Places (e.g. "Eat that pizza from the pizza place I added")
+  if (S.prefs.nudges !== false) {
+    for (const m of D.memories()) {
+      if (!m.d.geo || m.d.status === 'not') continue;
+      const d = dist(p, m.d.geo);
+      if (d > 200) continue;
+      const k = `nudged:${m.id}:${dayKey()}`;
+      if (await kv.get(k)) continue;
+      await kv.set(k, 1);
+      const body = D.nudgeText(m) || m.d.notes || t('You saved this place in Memory Bank');
+      const title = t('Close to {x} ({d}m)', { x: m.d.title, d: Math.round(d) });
+      await fireGeoNotification({
+        id: 'near-' + m.id,
+        title,
+        body,
+        route: '/#/mem/' + m.id,
+        actions: [{ action: 'directions', title: t('Directions') }],
+        lat: m.d.geo.lat,
+        lng: m.d.geo.lng,
+      });
+    }
+  }
+
+  // 3. Heading Out / Errand items whose `place` matches the current street/shop name
+  const hereHay = `${placeName} ${areaName}`.toLowerCase().trim();
+  if (hereHay.length >= 4) {
+    for (const item of C.outingLeft()) {
+      if (!item.place || item.place.length < 3) continue;
+      const pl = item.place.toLowerCase().trim();
+      if (hereHay.includes(pl) || pl.includes(hereHay)) {
+        const k = `errand_near:${item.key}:${dayKey()}`;
+        if (await kv.get(k)) continue;
+        await kv.set(k, 1);
+        await fireGeoNotification({
+          id: 'errnear-' + item.key,
+          title: t('Near {p}', { p: item.place }),
+          body: `${item.title} (${t('on your Heading Out list')})`,
+          route: '/#/errands',
+          actions: [{ action: 'open_list', title: t('Open list') }],
+          lat: p.lat,
+          lng: p.lng,
+        });
+      }
+    }
+  }
 }
 
 async function checkLeaveHome(p) {
@@ -118,24 +281,13 @@ async function checkLeaveHome(p) {
     const started = await C.autoOutingOnLeave();
     if (!started) return;
     const preview = left.slice(0, 4).map((x) => x.title).join(', ') + (left.length > 4 ? ` +${left.length - 4}` : '');
-    const title = t('Heading out · {n} items', { n: left.length });
-    try {
-      const reg = await navigator.serviceWorker?.getRegistration();
-      if (reg && Notification.permission === 'granted') {
-        await reg.showNotification(title, {
-          body: preview,
-          tag: 'auto-outing-' + dayKey(),
-          icon: '/icons/icon-192.png',
-          badge: '/icons/icon-192.png',
-          data: { h: S.hid, id: 'crem_outing_nudge', _route: '/#/errands', _tpl: 'outing' },
-          actions: [{ action: 'open_list', title: t('Open list') }, { action: 'snooze_15', title: t('Snooze 15m') }],
-        }).catch(() => reg.showNotification(title, { body: preview, tag: 'auto-outing-' + dayKey(), icon: '/icons/icon-192.png', data: { h: S.hid, _route: '/#/errands' } }));
-      } else {
-        toast(`${title}: ${preview}`, 7000);
-      }
-    } catch {
-      toast(`${title}: ${preview}`, 7000);
-    }
+    await fireGeoNotification({
+      id: 'auto-outing-' + dayKey(),
+      title: t('Heading out · {n} items', { n: left.length }),
+      body: preview,
+      route: '/#/errands',
+      actions: [{ action: 'open_list', title: t('Open list') }, { action: 'snooze_15', title: t('Snooze 15m') }],
+    });
   } else {
     wasAtHome = false;
   }
@@ -147,10 +299,11 @@ function recordTrailPoint(p, now, speedKmh, placeName, areaName) {
     const hp = homePlace();
     const fromHomeM = hp?.d?.lat != null ? Math.round(dist(p, hp.d)) : null;
     rideTrail.push({ lat: p.lat, lng: p.lng, at: now, speedKmh, fromHomeM, place: placeName || null, area: areaName || '' });
-    if (rideTrail.length > 120) rideTrail.shift();
+    if (rideTrail.length > 150) rideTrail.shift();
   }
 }
 export const getRideTrail = () => rideTrail.slice().reverse();
+export const getRidePolyline = () => rideTrail.slice();
 
 async function onPos(pos) {
   const p = { lat: +pos.coords.latitude.toFixed(5), lng: +pos.coords.longitude.toFixed(5), acc: Math.round(pos.coords.accuracy || 0) };
@@ -168,6 +321,7 @@ async function onPos(pos) {
   const areaName = homeZone ? '' : (geo?.area || '');
   const kind = homeZone ? 'home' : (placeName ? 'place' : (speedKmh >= 5 ? 'ride' : 'move'));
 
+  await checkLocationReminders(p, placeName || '', areaName || '');
   recordTrailPoint(p, now, speedKmh, placeName, areaName);
 
   if (S.prefs.share) {
@@ -247,14 +401,18 @@ function watchForNudges() {
   clearInterval(nudgeTimer);
   if (!supported()) return;
   nudgeTimer = setInterval(() => {
-    if (document.visibilityState === 'visible' && S.prefs.autoOuting !== false && homePlace()) {
-      navigator.geolocation.getCurrentPosition((p) => {
-        checkLeaveHome({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) });
-      }, () => {}, { maximumAge: 60000, timeout: 15000 });
+    const hasLocRems = C.locRemList().some((r) => !r.done && r.lat != null);
+    if (document.visibilityState === 'visible' && ((S.prefs.autoOuting !== false && homePlace()) || hasLocRems || S.prefs.nudges !== false)) {
+      navigator.geolocation.getCurrentPosition(async (p) => {
+        const pt = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) };
+        await checkLeaveHome(pt);
+        const geo = await reverseGeocode(pt.lat, pt.lng);
+        await checkLocationReminders(pt, geo?.place || '', geo?.area || '');
+      }, () => {}, { maximumAge: 30000, timeout: 15000 });
     }
-  }, 60000);
+  }, 30000);
 }
 export const geoFromText = (s) => {
-  const m = String(s || '').match(/(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})/);
+  const m = String(s || '').match(/(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})/) || String(s || '').match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || String(s || '').match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
   if (!m) return null; const lat = +m[1], lng = +m[2]; return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
 };
