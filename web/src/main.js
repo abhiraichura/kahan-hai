@@ -50,6 +50,21 @@ window.addEventListener('kh:due', async (e) => {
   toast(`${t('Reminder')}: ${txt}`, 6000);
 });
 navigator.serviceWorker?.addEventListener('message', async (e) => {
+  if (e.data?.notifAction) {
+    const { notifAction: act, data: p } = e.data;
+    await refreshAll().catch(() => {});
+    const C = await import('./care.js');
+    if ((act === 'med_taken' || act === 'med_skip') && p._medId && p._medTime) {
+      await C.doseMark(p._medId, p._medTime, C.todayStr(), act === 'med_taken' ? 'taken' : 'skipped').catch(() => {});
+      toast(act === 'med_taken' ? t('Medicine marked taken') : t('Medicine skipped'));
+    } else if (act === 'done' && p._todoId) {
+      await C.completeTodo(p._todoId).catch(() => {});
+      toast(t('Marked done'));
+    } else if (act === 'done') {
+      toast(t('Marked done'));
+    }
+    return;
+  }
   if (!e.data?.go) return;
   const target = e.data.go;
   await refreshAll().catch(() => {});

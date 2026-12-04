@@ -3,6 +3,7 @@ import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, clos
 import { t } from '../i18n.js';
 import { esc, clockShort, clock } from '../util.js';
 import * as C from '../care.js';
+import * as L from '../loc.js';
 
 const urgPill = (u) => (u === 3 ? pill(t('Urgent'), 'bad') : u === 2 ? pill(t('Soon'), 'mg') : '');
 const kindLbl = (k) => t(C.ERRAND_KINDS.find((x) => x[0] === k)?.[1] || 'Buy');
@@ -48,11 +49,13 @@ views.errands = () => {
     body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:8px">${list.map(row).join('')}</div>`;
   }
 
+  const hasHome = !!L.homePlace();
+  const homeHint = !hasHome ? `<div class="gl card s" style="margin:12px 22px 0"><div class="row2"><div style="min-width:0"><div class="t2">${esc(t('Auto-detect when you leave Home'))}</div><div class="cp">${esc(t('Save your Home location to trigger your list 200m away'))}</div></div><button class="btn s g" data-a="setHere" data-kind="home" type="button">${icon('home', 15, 2)}${esc(t('Set Home'))}</button></div></div>` : '';
   return {
     variant: 'care', nav: 'k', title: t('Heading out'), keepScroll: true,
     html: backBar(t('Care'), `<button class="btn s ac" data-a="erAdd" type="button">${icon('plus', 16, 2.2)}${esc(t('Add'))}</button>`, 'care')
       + `<div class="px" style="margin-top:10px"><div class="h1 s">${esc(t('Heading out'))}</div></div>`
-      + outCard
+      + outCard + homeHint
       + (list.length ? `<div class="px" style="margin-top:14px">${seg('er_grp', [['urgency', t('By urgency')], ['place', t('By shop / place')]], 'urgency')}</div>` : '') + body,
   };
 };

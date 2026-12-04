@@ -122,7 +122,18 @@ export async function ack(c) {
   const r = await readableRecord(env, hid, c.params.id);
   if (r.to_user !== user.id) throw new HttpError(403, 'This reminder is for someone else');
   const t = now(), rev = await nextSeq(env, hid);
-  await env.DB.batch([env.DB.prepare('UPDATE records SET acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t, rev, t, hid, r.id), env.DB.prepare('INSERT OR IGNORE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t)]);
+  let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
+  if (meta.repeat === 'interval') {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE records SET due = NULL, acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t, rev, t, hid, r.id),
+      env.DB.prepare('INSERT OR IGNORE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t),
+    ]);
+  } else {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE records SET acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t, rev, t, hid, r.id),
+      env.DB.prepare('INSERT OR IGNORE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t),
+    ]);
+  }
   await notifyHub(env, hid, { t: 'ack', id: r.id, u: user.id, at: t }, c.ctx);
   return json({ ok: true, at: t });
 }

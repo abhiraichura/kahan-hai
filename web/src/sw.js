@@ -47,38 +47,56 @@ function targetRoute(p, d) {
   return '/#/home';
 }
 
+function actionsFor(p, d) {
+  if (p.t === 'msg') return [{ action: 'open_chat', title: 'Reply' }];
+  if (p.t !== 'due') return [];
+  const tpl = d?.tpl || p._tpl || '';
+  if (tpl === 'medicine' || d?.medId) {
+    return [{ action: 'med_taken', title: 'Taken' }, { action: 'med_skip', title: 'Skip' }];
+  }
+  if (p.id === 'crem_outing_nudge' || tpl === 'outing') {
+    return [{ action: 'open_list', title: 'Open list' }, { action: 'snooze_15', title: 'Snooze 15m' }];
+  }
+  if (tpl === 'bill' || d?.billId) {
+    return [{ action: 'done', title: 'Mark paid' }, { action: 'snooze_10', title: 'Later' }];
+  }
+  return [{ action: 'done', title: 'Done' }, { action: 'snooze_10', title: 'Snooze 10m' }];
+}
+
 async function describe(p) {
-  if (p.t === 'test') return { title: 'Kahan Hai', body: 'Notifications are working on this phone.', tag: 'kh-test', route: '/#/settings' };
-  if (p.t === 'wrap') return { title: 'Today at home', body: `${p.things} things moved, ${p.done} reminders done.`, tag: 'wrap', route: '/#/home' };
+  if (p.t === 'test') return { title: 'Kahan Hai', body: 'Notifications are working on this phone.', tag: 'kh-test', route: '/#/settings', actions: [] };
+  if (p.t === 'wrap') return { title: 'Today at home', body: `${p.things} things moved, ${p.done} reminders done.`, tag: 'wrap', route: '/#/home', actions: [] };
   const tag = p.t === 'due' ? `${p.id || 'due'}-${p.at || Date.now()}` : (p.id || ('kh-' + Date.now()));
   const k = await keyring(p.h).catch(() => null);
-  if (!k) return { title: p.t === 'msg' ? 'Family chat' : 'Kahan Hai reminder', body: 'Open Kahan Hai to read it.', tag, route: targetRoute(p, null) };
+  if (!k) return { title: p.t === 'msg' ? 'Family chat' : 'Kahan Hai reminder', body: 'Open Kahan Hai to read it.', tag, route: targetRoute(p, null), actions: actionsFor(p, null) };
   try {
     if (p.t === 'msg') {
       const sender = k.names[p.u] || 'Family chat';
-      if (!k.kr.hasHome(p.h)) return { title: sender, body: 'New message from your family', tag, route: '/#/chat' };
+      if (!k.kr.hasHome(p.h)) return { title: sender, body: 'New message from your family', tag, route: '/#/chat', actions: actionsFor(p, null) };
       const d = p.ver && k.kr.homeKey(p.h, p.ver)
         ? await k.kr.openHome(p.h, p.ver, p.ct, 'msg', p.id)
         : await k.kr.openHomeAny(p.h, p.ct, 'msg', p.id);
       const body = d.k === 'text' ? d.t : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Sent a photo' : d.k === 'poll' ? `Poll: ${d.q}` : 'New message';
-      return { title: sender, body, tag, route: '/#/chat' };
+      return { title: sender, body, tag, route: '/#/chat', actions: actionsFor(p, d) };
     }
     if (p.t === 'due' || p.t === 'rem_set') {
       const d = await k.kr.openRecord(p.h, p.id, { aud: p.a || 'home', ver: p.ver, ct: p.ct, wraps: p.w ? { [k.sess.userId]: p.w } : null });
       const route = targetRoute(p, d);
-      if (p.t === 'rem_set') return { title: `Reminder from ${k.names[p.o] || 'family'}`, body: d.text || 'Open Kahan Hai to see it.', tag: 'set-' + tag, route };
+      const actions = actionsFor(p, d);
+      const meta = { _medId: d.medId || '', _medTime: d.medTime || '', _todoId: d.todoId || '', _billId: d.billId || '', _tpl: d.tpl || '' };
+      if (p.t === 'rem_set') return { title: `Reminder from ${k.names[p.o] || 'family'}`, body: d.text || 'Open Kahan Hai to see it.', tag: 'set-' + tag, route, actions: [], meta };
       if (p.k === 'reminder') {
         const title = d.tpl === 'medicine' ? 'Medicine reminder' : d.tpl === 'water' ? 'Water reminder' : d.tpl === 'bill' ? 'Bill due' : d.tpl === 'outing' ? 'Heading out' : 'Reminder';
-        return { title, body: d.text || 'Time for your reminder', tag, route };
+        return { title, body: d.text || 'Time for your reminder', tag, route, actions, meta };
       }
       if (p.k === 'memory') {
         const title = d.type === 'place' ? 'Did you go?' : d.type === 'lent' ? 'Time to ask for it back' : 'Memory reminder';
-        return { title, body: d.type === 'place' ? `Did you go to ${d.title}?` : d.title, tag, route };
+        return { title, body: d.type === 'place' ? `Did you go to ${d.title}?` : d.title, tag, route, actions, meta };
       }
-      if (p.k === 'care') return { title: d.title || d.name || 'Care reminder', body: d.note || 'Open Care to check.', tag, route };
+      if (p.k === 'care') return { title: d.title || d.name || 'Care reminder', body: d.note || 'Open Care to check.', tag, route, actions, meta };
     }
   } catch {}
-  return { title: p.t === 'msg' ? (k.names[p.u] || 'Family chat') : 'You have a reminder', body: 'Open Kahan Hai to read it.', tag, route: targetRoute(p, null) };
+  return { title: p.t === 'msg' ? (k.names[p.u] || 'Family chat') : 'You have a reminder', body: 'Open Kahan Hai to read it.', tag, route: targetRoute(p, null), actions: actionsFor(p, null) };
 }
 
 self.addEventListener('push', (e) => {
@@ -86,12 +104,10 @@ self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     try {
       const m = await describe(p);
-      const data = { ...p, _route: m.route };
+      const data = { ...p, ...(m.meta || {}), _route: m.route };
       const opts = { body: m.body, tag: m.tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data };
       if (p.nag) opts.renotify = true;
-      if (p.t === 'due' && p.k === 'reminder' && p.ask) {
-        opts.actions = [{ action: 'done', title: 'Done' }, { action: 'later', title: 'In 10 min' }];
-      }
+      if (m.actions?.length) opts.actions = m.actions;
       try { await self.registration.showNotification(m.title, opts); }
       catch { delete opts.actions; delete opts.renotify; await self.registration.showNotification(m.title, opts); }
     } catch {
@@ -100,21 +116,40 @@ self.addEventListener('push', (e) => {
   })());
 });
 
+async function openApp(url) {
+  const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (wins.length) {
+    await wins[0].focus();
+    wins[0].postMessage?.({ go: url.replace(/^\/#\//, '') });
+  } else {
+    await self.clients.openWindow(url);
+  }
+}
+
 self.addEventListener('notificationclick', (e) => {
-  const p = e.notification.data || {}; e.notification.close();
+  const p = e.notification.data || {}, act = e.action || '';
+  e.notification.close();
   e.waitUntil((async () => {
-    if ((e.action === 'done' || e.action === 'later') && p.t === 'due') {
-      const sess = await kv.get('session');
-      if (sess) await fetch(`/api/homes/${p.h}/records/${p.id}/${e.action === 'done' ? 'ack' : 'snooze'}`, { method: 'POST', headers: { authorization: 'Bearer ' + sess.token, 'content-type': 'application/json' }, body: JSON.stringify({ minutes: 10 }) }).catch(() => {});
+    const sess = await kv.get('session');
+    const hdrs = sess ? { authorization: 'Bearer ' + sess.token, 'content-type': 'application/json' } : null;
+
+    if (act === 'done' || act === 'med_taken' || act === 'med_skip') {
+      if (hdrs && p.h && p.id) {
+        await fetch(`/api/homes/${p.h}/records/${p.id}/ack`, { method: 'POST', headers: hdrs, body: '{}' }).catch(() => {});
+      }
+      // If the app is open, let it also mark medicine dose / todo immediately
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (wins.length) wins[0].postMessage?.({ notifAction: act, data: p });
       return;
     }
-    const url = p._route || targetRoute(p, null);
-    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (wins.length) {
-      await wins[0].focus();
-      wins[0].postMessage?.({ go: url.replace(/^\/#\//, '') });
-    } else {
-      await self.clients.openWindow(url);
+    if (act === 'snooze_10' || act === 'snooze_15') {
+      const mins = act === 'snooze_15' ? 15 : 10;
+      if (hdrs && p.h && p.id) {
+        await fetch(`/api/homes/${p.h}/records/${p.id}/snooze`, { method: 'POST', headers: hdrs, body: JSON.stringify({ minutes: mins }) }).catch(() => {});
+      }
+      return;
     }
+    const url = act === 'open_chat' ? '/#/chat' : act === 'open_list' ? '/#/errands' : (p._route || targetRoute(p, null));
+    await openApp(url);
   })());
 });

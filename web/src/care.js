@@ -48,11 +48,11 @@ export const careById = (id) => { const r = S.rec.get(id); return r?.kind === 'c
 export const saveCare = (id, d, aud = 'home') => putRecord('care', id, d, { aud });
 export const delCare = (id) => deleteRecord(id);
 
-export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, every, until }) {
+export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, every, until, extra = {} }) {
   const rid = 'crem_' + String(keyId).replace(/[^\w-]/g, '_').slice(0, 40);
   if (!at || at < Date.now() - 60e3) { if (S.rec.get(rid)) await deleteRecord(rid).catch(() => {}); return; }
   const target = to || S.me?.id; if (!target) return;
-  await D.sendReminder({ id: rid, to: target, text, tpl, at, repeat, ask, every, until }).catch(() => {});
+  await D.sendReminder({ id: rid, to: target, text, tpl, at, repeat, ask, every, until, extra }).catch(() => {});
 }
 
 // 1. STAFF / HELPERS & SALARY
@@ -234,7 +234,7 @@ export async function saveMed(id, d) {
     const [hh, mm] = dose.time.split(':').map(Number), dt = new Date(); dt.setHours(hh, mm, 0, 0);
     if (dt.getTime() <= Date.now()) dt.setDate(dt.getDate() + 1);
     const mealTxt = dose.meal ? ` (${t(MED_MEALS.find((x) => x[0] === dose.meal)?.[1] || '')})` : '';
-    await syncCarePush(key, { to: target, text: `${obj.name}${obj.strength ? ' ' + obj.strength : ''} — ${medQty(dose.qty, obj.form)}${mealTxt}`, at: dt.getTime(), repeat: 'daily', tpl: 'medicine', ask: true });
+    await syncCarePush(key, { to: target, text: `${obj.name}${obj.strength ? ' ' + obj.strength : ''} — ${medQty(dose.qty, obj.form)}${mealTxt}`, at: dt.getTime(), repeat: 'daily', tpl: 'medicine', ask: true, extra: { medId: recId, medTime: dose.time } });
   }
   return recId;
 }
@@ -344,6 +344,16 @@ async function syncOutingNudge(o, overrideAt = null) {
   await syncCarePush('outing_nudge', { text, at, repeat: 'interval', every, until: o.until, tpl: 'outing' });
 }
 
+export async function autoOutingOnLeave() {
+  if (outingActive()) return false;
+  const left = outingLeft();
+  if (!left.length) return false;
+  const cfg = careById('care_outing')?.d || {};
+  const interval = clamp(Math.round(+cfg.interval || 15), 1, 240);
+  const hours = clamp(+cfg.autoHours || 2, 0.5, 12);
+  await outingStart({ hours, interval, place: '' });
+  return true;
+}
 export async function outingStart({ hours = 2, interval = 15, place = '' }) {
   const now = Date.now(), every = clamp(Math.round(+interval || 15), 1, 240), until = now + clamp(+hours || 2, 0.5, 12) * 3600e3;
   const o = { mod: 'outing', active: true, startedAt: now, until, interval: every, snoozedUntil: 0, place: place.trim(), got: [] };
@@ -429,7 +439,7 @@ export async function saveBill(id, d) {
   const obj = { mod: 'bill', name: String(d.name || '').trim(), amount: d.amount === '' || d.amount == null ? null : +d.amount, every: d.every || 'month', due, day: +due.slice(8), lead: d.lead == null ? 2 : +d.lead, note: String(d.note || '').trim(), paid: d.paid || [], done: !!d.done };
   await saveCare(recId, obj);
   const at = obj.done ? null : new Date(addDays(due, -(obj.lead || 0)) + 'T09:00:00').getTime();
-  await syncCarePush(recId, { text: `${obj.name}${obj.amount ? ' (' + money(obj.amount) + ')' : ''} — ${t('due')} ${fmtDate(due)}`, at: at && at < Date.now() ? new Date(due + 'T09:00:00').getTime() : at, tpl: 'bill' });
+  await syncCarePush(recId, { text: `${obj.name}${obj.amount ? ' (' + money(obj.amount) + ')' : ''} — ${t('due')} ${fmtDate(due)}`, at: at && at < Date.now() ? new Date(due + 'T09:00:00').getTime() : at, tpl: 'bill', ask: true, extra: { billId: recId } });
   return recId;
 }
 export async function payBill(id, amount) {
@@ -482,7 +492,8 @@ export async function saveTodo(id, d) {
     repeat: every ? 'interval' : rep,
     every: every || undefined,
     until: until || undefined,
-    ask: !every,
+    ask: true,
+    extra: { todoId: recId },
   });
   return recId;
 }
