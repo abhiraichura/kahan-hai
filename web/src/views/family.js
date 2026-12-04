@@ -3,7 +3,7 @@ import { S, emit, toast, memberById, firstName, nameOf, colorOf, isManager, acti
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, go, sheetFrame, avById, memberAv, backBar, field, input, textarea, toggle, seg, chips, empty } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc, ago, clock, clockShort, dayKey, startOfDay, fmtDist, dist, relDay, toLocalInput, fromLocalInput, longDate } from '../util.js';
-import { radar, lanes, laneAxis } from '../art/draw.js';
+import { lanes, laneAxis } from '../art/draw.js';
 import * as D from '../data.js';
 import * as L from '../loc.js';
 import * as C from '../care.js';
@@ -31,8 +31,30 @@ views.family = () => {
   const pins = ms.filter((m) => S.live.get(m.id)?.lat != null).map((m) => ({ name: m.name, color: colorOf(m), pos: S.live.get(m.id) }));
   const rd = center ? radar(center, pins) : null;
   const sharing = S.prefs.share;
-  const map = `<div class="gl card" style="margin:16px 22px 0;padding:0;overflow:hidden;border-radius:32px"><div style="height:214px;position:relative">${rd ? rd.svg : `<div style="height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 26px;color:var(--ink2)" class="bd">${esc(t('Turn on location sharing to see everyone on this map. It stays inside your family.'))}</div>`}</div>
-    <div class="row2" style="padding:12px 16px"><div class="row" style="gap:10px;min-width:0">${icon('lockc', 18, 2)}<div class="cp" style="line-height:1.3">${esc(sharing ? t('You are sharing with family. Sealed so only they can read it.') : t('Your location is off. Nobody can see where you are.'))}</div></div>${toggle('share', sharing).replace('data-a="flip"', 'data-a="flipShare"')}</div>${!home && sharing ? `<div class="px" style="padding-bottom:12px"><button class="btn s g w" data-a="setHere" data-kind="home" type="button">${icon('home', 16, 2)}${esc(t('Save this spot as Home'))}</button></div>` : ''}</div>`;
+  const rideTrail = L.getRideTrail();
+  const curLive = mine || ms.map((m) => S.live.get(m.id)).find(Boolean) || null;
+  const spd = curLive?.speedKmh ?? (curLive?.sp ? Math.round(curLive.sp * 3.6) : 0);
+  const fromHome = curLive?.fromHomeM != null
+    ? (curLive.fromHomeM < 100 ? t('At Home') : t('{d} from Home', { d: curLive.fromHomeM >= 1000 ? `${(curLive.fromHomeM / 1000).toFixed(1)} km` : `${curLive.fromHomeM} m` }))
+    : (home?.d && curLive?.lat != null ? fmtDist(dist(home.d, curLive)) : '');
+  const dirLink = curLive?.lat != null && curLive?.lng != null ? L.directionsUrl(curLive.lat, curLive.lng) : '';
+
+  const map = `<div class="gl card" style="margin:16px 22px 0;border-radius:30px">
+    <div class="row2">
+      <div>
+        <div class="lbl">${esc(spd >= 5 ? t('Live ride') : t('Live status'))}</div>
+        <div class="t1" style="margin-top:2px">${esc(curLive?.place || (spd >= 5 ? t('On a ride · {s} km/h', { s: spd }) : curLive ? t('Moving') : t('Waiting for GPS signal')))}</div>
+        <div class="cp" style="margin-top:2px">${esc([fromHome, spd > 0 ? `${spd} km/h` : '', curLive?.lat != null ? `${Number(curLive.lat).toFixed(4)}, ${Number(curLive.lng).toFixed(4)}` : ''].filter(Boolean).join(' · ') || t('Only Home is saved; other stops are detected automatically'))}</div>
+      </div>
+      ${dirLink ? `<a class="btn s g" href="${esc(dirLink)}" target="_blank" rel="noopener">${icon('nav', 15, 2)}${esc(t('Directions'))}</a>` : ''}
+    </div>
+    ${rideTrail.length ? `<div style="margin-top:12px;border-top:1px solid var(--hair);padding-top:10px;display:flex;flex-direction:column;gap:6px"><div class="lbl">${esc(t('Live ride log'))}</div>${rideTrail.slice(0, 6).map((pt) => `<div class="row2" style="font-size:13px"><span class="t2" style="font-size:13.5px">${esc(pt.place || t('Moving'))}${pt.speedKmh > 0 ? ` · ${pt.speedKmh} km/h` : ''}</span><span class="cp">${esc(clockShort(pt.at))}${pt.fromHomeM != null ? ` · ${pt.fromHomeM}m` : ''}</span></div>`).join('')}</div>` : ''}
+    <div class="row2" style="margin-top:12px;border-top:1px solid var(--hair);padding-top:12px">
+      <div class="row" style="gap:10px;min-width:0">${icon('lockc', 18, 2)}<div class="cp" style="line-height:1.3">${esc(sharing ? t('Sharing live ride & stops with family.') : t('Live sharing off. Home auto-outing still works when Home is set.'))}</div></div>
+      ${toggle('share', sharing).replace('data-a="flip"', 'data-a="flipShare"')}
+    </div>
+    ${!home ? `<div style="margin-top:10px"><button class="btn s ac w" data-a="setHere" data-kind="home" type="button">${icon('home', 16, 2)}${esc(t('Save current spot as Home'))}</button></div>` : ''}
+  </div>`;
   const cards = ms.map((m) => {
     const st = statusOf(m), note = m.id === S.me.id ? null : D.noteFor(m.id), p = S.live.get(m.id), d = center && p?.lat != null && m.id !== S.me.id ? fmtDist(dist(center, p)) : '';
     const mNotes = C.memberNotesList(m.id);
@@ -62,7 +84,7 @@ views.family = () => {
   const any = rows.some((r) => r.segs.length);
   const entries = L.locHistoryEntries(day);
   const entriesHtml = entries.length
-    ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--hair);padding-top:10px">${entries.slice(0, 12).map((e) => `<div class="row2" style="align-items:flex-start"><div style="min-width:0;flex:1"><div class="t2" style="font-size:15px">${esc(firstName(e.uid))} · ${esc(e.place)}</div><div class="cp">${esc([`${clockShort(e.a)} – ${clockShort(e.b)}`, e.detail].filter(Boolean).join(' · '))}</div></div>${e.lat != null && e.lng != null ? `<a class="btn s g" href="https://maps.google.com/?q=${e.lat},${e.lng}" target="_blank" rel="noopener">${icon('pin', 14, 2)}${esc(t('Map'))}</a>` : ''}</div>`).join('')}</div>`
+    ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--hair);padding-top:10px">${entries.slice(0, 12).map((e) => `<div class="row2" style="align-items:flex-start"><div style="min-width:0;flex:1"><div class="t2" style="font-size:15px">${esc(firstName(e.uid))} · ${esc(e.place)}</div><div class="cp">${esc([`${clockShort(e.a)} – ${clockShort(e.b)}`, e.detail].filter(Boolean).join(' · '))}</div></div>${e.lat != null && e.lng != null ? `<a class="btn s g" href="${esc(L.directionsUrl(e.lat, e.lng))}" target="_blank" rel="noopener">${icon('pin', 14, 2)}${esc(t('Map'))}</a>` : ''}</div>`).join('')}</div>`
     : `<div class="cp" style="padding:0 4px 12px">${esc(t('Nothing to show yet. Places, areas and times appear here when location is active.'))}</div>`;
   const seen = `<div class="sec"><div class="t1">${esc(t('Location history'))}</div><span class="cp">${esc(longDate(day))}</span></div>
     <div class="px">${seg('fd', [['today', t('Today')], ['yest', t('Yesterday')], [fd !== 'today' && fd !== 'yest' ? fd : 'older', t('Older')]], 'today').replace(/data-a="pick" data-k="fd" data-v="older"/, 'data-a="olderDays"')}</div>
