@@ -394,7 +394,32 @@ export async function outingToggle(key) {
 // 4. BILLS, OCCASIONS & PERSONAL REMINDERS
 export const BILL_EVERY = { week: 'Every week', month: 'Every month', quarter: 'Every 3 months', half: 'Every 6 months', year: 'Every year', once: 'Once' };
 const BILL_STEP = { month: 1, quarter: 3, half: 6, year: 12 };
-export const REMIND_EVERY = { once: 'Once', daily: 'Every day', weekly: 'Every week', monthly: 'Every month', yearly: 'Every year' };
+export const REMIND_EVERY = {
+  once: 'Once',
+  m5: 'Every 5 min',
+  m10: 'Every 10 min',
+  m15: 'Every 15 min',
+  m30: 'Every 30 min',
+  h1: 'Every 1 hour',
+  h2: 'Every 2 hours',
+  h4: 'Every 4 hours',
+  h6: 'Every 6 hours',
+  h8: 'Every 8 hours',
+  h12: 'Every 12 hours',
+  daily: 'Every day',
+  weekly: 'Every week',
+  monthly: 'Every month',
+  yearly: 'Every year',
+};
+export const REMIND_MINS = { m5: 5, m10: 10, m15: 15, m30: 30, h1: 60, h2: 120, h4: 240, h6: 360, h8: 480, h12: 720 };
+export const remindLabel = (r) => {
+  if (r.repeat === 'interval' && r.every) {
+    return r.every >= 60 && r.every % 60 === 0
+      ? (r.every === 60 ? t('Every 1 hour') : t('Every {n} hours', { n: r.every / 60 }))
+      : t('Every {n} min', { n: r.every });
+  }
+  return t(REMIND_EVERY[r.repeat] || 'Once');
+};
 
 export const billsList = () => careRecs('bill').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (a.done - b.done) || (a.due || '').localeCompare(b.due || ''));
 export const billState = (b, today = todayStr()) => (b.done ? 'paid' : b.due < today ? 'overdue' : b.due === today ? 'today' : daysUntil(b.due, today) <= (b.lead ?? 2) ? 'soon' : 'later');
@@ -426,18 +451,48 @@ export async function saveOccasion(id, d) {
   await syncCarePush(recId, { text: obj.title, at: at < Date.now() ? new Date(addDays(todayStr(), 1) + 'T09:00:00').getTime() : at, repeat: obj.repeat === 'yearly' ? 'yearly' : 'once' });
   return recId;
 }
-export const todosList = () => careRecs('todo').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (a.done - b.done) || (a.date || '').localeCompare(b.date || ''));
+export const todosList = () => careRecs('todo').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (a.done - b.done) || (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
 export async function saveTodo(id, d) {
   const recId = id || uid('care_td_'), date = DATE_OK.test(d.date || '') ? d.date : todayStr();
-  const obj = { mod: 'todo', title: String(d.title || '').trim(), date, time: TIME_OK.test(d.time || '') ? d.time : '', repeat: d.repeat || 'once', note: String(d.note || '').trim(), day: +date.slice(8), done: !!d.done };
+  const rep = d.repeat || 'once';
+  const presetMins = REMIND_MINS[rep] || 0;
+  const customMins = rep === 'interval' ? Math.max(1, Math.min(1440, Math.round(+d.every || 15))) : 0;
+  const every = presetMins || customMins || 0;
+  const durHrs = every ? Math.max(0, Math.min(24, Number(d.forHours) || 0)) : 0;
+  const startAt = new Date(`${date}T${TIME_OK.test(d.time || '') ? d.time : '09:00'}:00`).getTime();
+  const effectiveStart = every && startAt < Date.now() - 60e3 ? Date.now() + 60e3 : startAt;
+  const until = every && durHrs > 0 ? effectiveStart + durHrs * 3600e3 : 0;
+  const obj = {
+    mod: 'todo',
+    title: String(d.title || '').trim(),
+    date,
+    time: TIME_OK.test(d.time || '') ? d.time : '',
+    repeat: rep,
+    every: every || undefined,
+    forHours: durHrs || undefined,
+    until: until || undefined,
+    note: String(d.note || '').trim(),
+    day: +date.slice(8),
+    done: !!d.done,
+  };
   await saveCare(recId, obj);
-  await syncCarePush(recId, { text: obj.title, at: obj.done ? null : new Date(`${date}T${obj.time || '09:00'}:00`).getTime(), repeat: obj.repeat });
+  await syncCarePush(recId, {
+    text: obj.title,
+    at: obj.done ? null : effectiveStart,
+    repeat: every ? 'interval' : rep,
+    every: every || undefined,
+    until: until || undefined,
+    ask: !every,
+  });
   return recId;
 }
 export async function completeTodo(id) {
   const r = careById(id); if (!r) return;
-  const x = r.d, step = x.repeat === 'daily' ? addDays(x.date, 1) : x.repeat === 'weekly' ? addDays(x.date, 7) : x.repeat === 'monthly' ? addMonths(x.date, 1, x.day) : x.repeat === 'yearly' ? addMonths(x.date, 12, x.day) : null;
-  if (step) await saveTodo(id, { ...x, date: step, done: false }); else await saveTodo(id, { ...x, done: true });
+  const x = r.d;
+  if (x.done) { await saveTodo(id, { ...x, done: false }); return; }
+  const step = x.repeat === 'daily' ? addDays(x.date, 1) : x.repeat === 'weekly' ? addDays(x.date, 7) : x.repeat === 'monthly' ? addMonths(x.date, 1, x.day) : x.repeat === 'yearly' ? addMonths(x.date, 12, x.day) : null;
+  if (step) await saveTodo(id, { ...x, date: step, done: false });
+  else await saveTodo(id, { ...x, done: true });
 }
 
 // 5. DELIVERIES

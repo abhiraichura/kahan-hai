@@ -30,7 +30,7 @@ const cleanMeta = (m = {}) => {
   if (REPEATS.has(m.repeat)) o.repeat = m.repeat;
   if (Number.isFinite(m.tz)) o.tz = Math.max(-840, Math.min(840, Math.round(m.tz)));
   if (o.repeat === 'interval') {
-    if (Number.isFinite(Number(m.every))) o.every = Math.max(1, Math.min(240, Math.round(Number(m.every))));
+    if (Number.isFinite(Number(m.every))) o.every = Math.max(1, Math.min(1440, Math.round(Number(m.every))));
     if (Number.isFinite(Number(m.until)) && Number(m.until) > 0) o.until = Math.floor(Number(m.until));
   }
   if (m.ask) o.ask = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem' || m.pk === 'care') o.pk = m.pk;

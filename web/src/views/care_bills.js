@@ -19,7 +19,7 @@ views.bills = () => {
   } else if (tab === 'occasions') {
     body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${occs.length ? occs.map((o) => `<div class="gl card s row2"><button style="flex:1;text-align:left" data-a="ocEdit" data-id="${o.id}" type="button"><div class="t2">${esc(o.title)}</div><div class="cp">${esc(C.fmtDate(o.nextDate))} · ${esc(C.relDate(o.nextDate))}${o.note ? ' · ' + esc(o.note) : ''}</div></button><button class="gb" data-a="ocDel" data-id="${o.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`).join('') : empty('gift', t('No birthdays or anniversaries yet'), t('Add family birthdays and anniversaries so you never miss one.'), btn(t('Add occasion'), 'ocAdd', { cls: 'ac' }))}</div>`;
   } else {
-    body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${todos.length ? todos.map((r) => `<div class="gl row-item" style="${r.done ? 'opacity:.55' : ''}"><button class="tick ${r.done ? 'on' : ''}" data-a="tdDone" data-id="${r.id}" type="button">${icon('check', 15, 2.6)}</button><button class="tt" style="text-align:left" data-a="tdEdit" data-id="${r.id}" type="button"><div class="t2" style="${r.done ? 'text-decoration:line-through' : ''}">${esc(r.title)}</div><div class="cp">${esc([C.fmtDate(r.date), r.time, t(C.REMIND_EVERY[r.repeat] || 'Once'), r.note].filter(Boolean).join(' · '))}</div></button><button class="gb" data-a="tdDel" data-id="${r.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`).join('') : empty('bell', t('No personal reminders yet'), t('School meetings, bank work, warranty follow-ups with repeating dates.'), btn(t('Add reminder'), 'tdAdd', { cls: 'ac' }))}</div>`;
+    body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${todos.length ? todos.map((r) => `<div class="gl row-item" style="${r.done ? 'opacity:.55' : ''}"><button class="tick ${r.done ? 'on' : ''}" data-a="tdDone" data-id="${r.id}" type="button">${icon('check', 15, 2.6)}</button><button class="tt" style="text-align:left" data-a="tdEdit" data-id="${r.id}" type="button"><div class="t2" style="${r.done ? 'text-decoration:line-through' : ''}">${esc(r.title)}</div><div class="cp">${esc([C.fmtDate(r.date), r.time, C.remindLabel(r), r.forHours ? t('for {h} hr', { h: r.forHours }) : '', r.note].filter(Boolean).join(' · '))}</div></button><button class="gb" data-a="tdDel" data-id="${r.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`).join('') : empty('bell', t('No personal reminders yet'), t('School meetings, bank work, warranty follow-ups with repeating dates.'), btn(t('Add reminder'), 'tdAdd', { cls: 'ac' }))}</div>`;
   }
 
   return {
@@ -46,12 +46,18 @@ sheets.ocForm = (sh) => sheetFrame(`<div class="row2"><div class="t1">${esc(sh.i
   ${field(t('Note'), input('of_note'))}
   <div style="margin-top:16px">${btn(t('Save'), 'ocSave', { cls: 'w ac' })}</div>`);
 
-sheets.tdForm = (sh) => sheetFrame(`<div class="row2"><div class="t1">${esc(sh.id ? t('Edit reminder') : t('Add reminder'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
-  ${field(t('Reminder'), input('tf_title', { ph: t('School meeting, bank cheque…'), enter: 'tdSave' }))}
-  <div class="grid2">${field(t('Date'), `<input class="inp" id="f_tf_date" data-f="tf_date" type="date" value="${esc(F('tf_date', C.todayStr()))}">`)}${field(t('Time (optional)'), `<input class="inp" id="f_tf_time" data-f="tf_time" type="time" value="${esc(F('tf_time', '09:00'))}">`)}</div>
-  ${field(t('Repeat'), select('tf_rep', Object.entries(C.REMIND_EVERY).map(([k, v]) => [k, t(v)]), 'once'))}
-  ${field(t('Note'), input('tf_note'))}
-  <div style="margin-top:16px">${btn(t('Save'), 'tdSave', { cls: 'w ac' })}</div>`);
+sheets.tdForm = (sh) => {
+  const rep = F('tf_rep', 'once'), isInt = !!C.REMIND_MINS[rep] || rep === 'interval';
+  const repOpts = [...Object.entries(C.REMIND_EVERY).map(([k, v]) => [k, t(v)]), ['interval', t('Custom every N minutes')]];
+  return sheetFrame(`<div class="row2"><div class="t1">${esc(sh.id ? t('Edit reminder') : t('Add reminder'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
+    ${field(t('Reminder'), input('tf_title', { ph: t('Drink water, check stove, call back…'), enter: 'tdSave' }))}
+    <div class="grid2">${field(t('Start date'), `<input class="inp" id="f_tf_date" data-f="tf_date" type="date" value="${esc(F('tf_date', C.todayStr()))}">`)}${field(t('Start time'), `<input class="inp" id="f_tf_time" data-f="tf_time" type="time" value="${esc(F('tf_time', '09:00'))}">`)}</div>
+    ${field(t('Repeat'), select('tf_rep', repOpts, 'once').replace('<select', '<select data-change="refresh"'))}
+    ${rep === 'interval' ? field(t('Repeat every (minutes)'), input('tf_every', { type: 'number', inputmode: 'numeric', ph: '20', def: '20' })) : ''}
+    ${isInt ? field(t('Keep repeating for'), select('tf_dur', [['0', t('Until I tick it done')], ['1', t('1 hour')], ['2', t('2 hours')], ['4', t('4 hours')], ['8', t('8 hours')], ['12', t('12 hours')]], '0')) : ''}
+    ${field(t('Note'), input('tf_note'))}
+    <div style="margin-top:16px">${btn(t('Save'), 'tdSave', { cls: 'w ac' })}</div>`);
+};
 
 Object.assign(A, {
   blAdd: () => { resetF({ bf_name: '', bf_amt: '', bf_every: 'month', bf_due: C.todayStr(), bf_lead: '2', bf_note: '' }); openSheet('blForm'); },
@@ -63,9 +69,22 @@ Object.assign(A, {
   ocEdit: (d) => { const o = C.careById(d.id)?.d; if (!o) return; resetF({ of_title: o.title, of_kind: o.kind, of_date: o.date, of_note: o.note }); openSheet('ocForm', { id: d.id }); },
   ocSave: async () => { const title = F('of_title', '').trim(); if (!title) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveOccasion(id, { title, kind: F('of_kind', 'birthday'), date: F('of_date', C.todayStr()), note: F('of_note', '') }); toast(t('Saved')); },
   ocDel: async (d) => { await C.delCare(d.id); await C.syncCarePush(d.id, { at: null }); toast(t('Deleted')); },
-  tdAdd: () => { resetF({ tf_title: '', tf_date: C.todayStr(), tf_time: '09:00', tf_rep: 'once', tf_note: '' }); openSheet('tdForm'); },
-  tdEdit: (d) => { const r = C.careById(d.id)?.d; if (!r) return; resetF({ tf_title: r.title, tf_date: r.date, tf_time: r.time, tf_rep: r.repeat, tf_note: r.note }); openSheet('tdForm', { id: d.id }); },
-  tdSave: async () => { const title = F('tf_title', '').trim(); if (!title) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveTodo(id, { title, date: F('tf_date', C.todayStr()), time: F('tf_time', ''), repeat: F('tf_rep', 'once'), note: F('tf_note', '') }); toast(t('Reminder saved')); },
+  tdAdd: () => {
+    const d = new Date(Date.now() + 2 * 60e3), hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+    resetF({ tf_title: '', tf_date: C.todayStr(d), tf_time: `${hh}:${mm}`, tf_rep: 'once', tf_every: '20', tf_dur: '0', tf_note: '' });
+    openSheet('tdForm');
+  },
+  tdEdit: (d) => {
+    const r = C.careById(d.id)?.d; if (!r) return;
+    resetF({ tf_title: r.title, tf_date: r.date, tf_time: r.time || '09:00', tf_rep: r.repeat || 'once', tf_every: String(r.every || 20), tf_dur: String(r.forHours || 0), tf_note: r.note || '' });
+    openSheet('tdForm', { id: d.id });
+  },
+  tdSave: async () => {
+    const title = F('tf_title', '').trim(); if (!title) return;
+    const id = S.ui.sheet?.id || null; closeSheet();
+    await C.saveTodo(id, { title, date: F('tf_date', C.todayStr()), time: F('tf_time', ''), repeat: F('tf_rep', 'once'), every: +F('tf_every', 20), forHours: +F('tf_dur', 0), note: F('tf_note', '') });
+    toast(t('Reminder saved'));
+  },
   tdDone: async (d) => { await C.completeTodo(d.id); toast(t('Updated')); },
   tdDel: async (d) => { await C.delCare(d.id); await C.syncCarePush(d.id, { at: null }); toast(t('Deleted')); },
 });
