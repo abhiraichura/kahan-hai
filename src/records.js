@@ -33,6 +33,7 @@ const cleanMeta = (m = {}) => {
     if (Number.isFinite(Number(m.every))) o.every = Math.max(1, Math.min(1440, Math.round(Number(m.every))));
     if (Number.isFinite(Number(m.until)) && Number(m.until) > 0) o.until = Math.floor(Number(m.until));
   }
+  if (typeof m.to_users === 'string' && m.to_users.trim()) o.to_users = m.to_users.trim().slice(0, 400);
   if (m.ask) o.ask = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem' || m.pk === 'care') o.pk = m.pk;
   return o;
 };
@@ -69,24 +70,34 @@ export async function putRecord(c) {
       fired_at = NULL, nag_at = NULL, nag_left = 0, acked_at = NULL, rev = excluded.rev, updated_at = excluded.updated_at, deleted = 0`)
     .bind(hid, id, b.kind, owner, aud, b.ct, wraps, ver, JSON.stringify(meta), due, to, rev, old ? old.created_at : t, t).run();
   await notifyHub(env, hid, { t: 'rev', rev, kind: b.kind, by: user.id }, c.ctx);
-  if (b.kind === 'reminder' && to && to !== user.id && due) {
-    const wObj = wraps ? JSON.parse(wraps) : null;
-    const isNow = due <= t + 45e3;
-    const pushJob = (async () => {
-      if (isNow) {
-        const { nextDue } = await import('./cron.js');
-        const next = nextDue(due, meta, t);
-        const claim = await env.DB.prepare('UPDATE records SET due = ?, fired_at = ?, acked_at = NULL, nag_left = ?, nag_at = ?, updated_at = ? WHERE home_id = ? AND id = ? AND due = ?')
-          .bind(next, t, meta.ask ? 2 : 0, meta.ask ? t + 10 * 60e3 : null, t, hid, id, due).run();
-        if (claim.meta.changes) {
-          await pushToUser(env, to, { t: 'due', h: hid, id, k: b.kind, ct: b.ct, ver, w: wObj ? wObj[to] : undefined, o: user.id, a: aud, ask: meta.ask ? 1 : 0, at: due }, { urgency: 'high', ttl: 6 * 3600 });
-          await notifyHub(env, hid, { t: 'due', id, to, rev, kind: b.kind }, null);
+  if (b.kind === 'reminder' && due) {
+    const targets = meta.to_users
+      ? [...new Set(meta.to_users.split(',').filter(Boolean))]
+      : (to ? [to] : []);
+    if (targets.length) {
+      const wObj = wraps ? JSON.parse(wraps) : null;
+      const isNow = due <= t + 45e3;
+      const pushJob = (async () => {
+        if (isNow) {
+          const { nextDue } = await import('./cron.js');
+          const next = nextDue(due, meta, t);
+          const claim = await env.DB.prepare('UPDATE records SET due = ?, fired_at = ?, acked_at = NULL, nag_left = ?, nag_at = ?, updated_at = ? WHERE home_id = ? AND id = ? AND due = ?')
+            .bind(next, t, meta.ask ? 2 : 0, meta.ask ? t + 10 * 60e3 : null, t, hid, id, due).run();
+          if (claim.meta.changes) {
+            for (const uidTarget of targets) {
+              await pushToUser(env, uidTarget, { t: 'due', h: hid, id, k: b.kind, ct: b.ct, ver, w: wObj ? wObj[uidTarget] : undefined, o: user.id, a: aud, ask: meta.ask ? 1 : 0, at: due }, { urgency: 'high', ttl: 6 * 3600 });
+              await notifyHub(env, hid, { t: 'due', id, to: uidTarget, rev, kind: b.kind }, null);
+            }
+          }
+        } else {
+          for (const uidTarget of targets) {
+            if (uidTarget === user.id) continue;
+            await pushToUser(env, uidTarget, { t: 'rem_set', h: hid, id, k: b.kind, ct: b.ct, ver, w: wObj ? wObj[uidTarget] : undefined, o: user.id, a: aud, at: due }, { urgency: 'normal', ttl: 3600 });
+          }
         }
-      } else {
-        await pushToUser(env, to, { t: 'rem_set', h: hid, id, k: b.kind, ct: b.ct, ver, w: wObj ? wObj[to] : undefined, o: user.id, a: aud, at: due }, { urgency: 'normal', ttl: 3600 });
-      }
-    })().catch(() => {});
-    if (c.ctx?.waitUntil) c.ctx.waitUntil(pushJob); else await pushJob;
+      })().catch(() => {});
+      if (c.ctx?.waitUntil) c.ctx.waitUntil(pushJob); else await pushJob;
+    }
   }
   return json({ rev });
 }

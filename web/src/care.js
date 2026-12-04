@@ -48,11 +48,11 @@ export const careById = (id) => { const r = S.rec.get(id); return r?.kind === 'c
 export const saveCare = (id, d, aud = 'home') => putRecord('care', id, d, { aud });
 export const delCare = (id) => deleteRecord(id);
 
-export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, every, until, extra = {} }) {
+export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, every, until, extra = {}, notify = 'me', toUsers = null }) {
   const rid = 'crem_' + String(keyId).replace(/[^\w-]/g, '_').slice(0, 40);
   if (!at || at < Date.now() - 60e3) { if (S.rec.get(rid)) await deleteRecord(rid).catch(() => {}); return; }
   const target = to || S.me?.id; if (!target) return;
-  await D.sendReminder({ id: rid, to: target, text, tpl, at, repeat, ask, every, until, extra }).catch(() => {});
+  await D.sendReminder({ id: rid, to: target, text, tpl, at, repeat, ask, every, until, extra, notify, toUsers }).catch(() => {});
 }
 
 // 1. STAFF / HELPERS & SALARY
@@ -214,31 +214,79 @@ export const medById = (id) => { const r = careById(id); return r?.d?.mod === 'm
 export const doseLogMonth = (ym) => careById('care_dlog_' + ym)?.d || { mod: 'dose_log', ym, log: {} };
 export const medRecords = () => careRecs('med_rec').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 export const healthOf = (who) => careById('care_hlth_' + (who || 'me'))?.d || { mod: 'health', who: who || 'me', blood: '', allergies: '', conditions: '', doctor: '', doctorPhone: '', emergency: '' };
+export const CUSTOM_MED_ROLES = ['Grandmother (Dadi)', 'Grandfather (Dada)', 'Nani', 'Nana', 'Mother', 'Father', 'Child', 'Helper'];
 export const medPeople = () => {
   const ms = activeMembers();
-  if (!ms.length) return [{ id: S.me?.id || 'me', name: S.me?.name || t('Me') }];
-  return ms.map((m) => ({ id: m.id, name: m.id === S.me?.id ? `${m.name} (${t('You')})` : m.name }));
+  const base = ms.length ? ms.map((m) => ({ id: m.id, name: m.id === S.me?.id ? `${m.name} (${t('You')})` : m.name, inApp: true })) : [{ id: S.me?.id || 'me', name: S.me?.name || t('Me'), inApp: true }];
+  const extraNames = new Set();
+  for (const r of careRecs('med')) {
+    if (r.d?.whoName && !base.some((b) => b.name.toLowerCase() === String(r.d.whoName).toLowerCase())) {
+      extraNames.add(String(r.d.whoName).trim());
+    }
+  }
+  for (const nm of extraNames) base.push({ id: 'ext:' + nm, name: nm, inApp: false });
+  return base;
 };
-export const medWhoName = (who) => (!who ? (S.me?.name || t('You')) : memberById(who)?.name || who);
+export const medWhoName = (m) => {
+  if (!m) return S.me?.name || t('You');
+  if (typeof m === 'object') {
+    if (m.whoName) return m.whoName;
+    if (m.who) return memberById(m.who)?.name || m.who;
+    return S.me?.name || t('You');
+  }
+  return memberById(m)?.name || m;
+};
 
 export async function saveMed(id, d) {
   const recId = id || uid('care_md_');
   const doses = (Array.isArray(d.doses) ? d.doses : []).filter((x) => x && TIME_OK.test(x.time || '')).map((x) => ({ time: x.time, qty: +x.qty > 0 ? Math.min(99, Math.round(+x.qty * 100) / 100) : 1, meal: MED_MEALS.some((m) => m[0] === x.meal) ? x.meal : '' })).sort((a, b) => a.time.localeCompare(b.time));
   const stock = d.stock === '' || d.stock == null || !(+d.stock >= 0) ? null : Math.round(+d.stock * 100) / 100;
-  const obj = { mod: 'med', name: String(d.name || '').trim().slice(0, 50), strength: String(d.strength || '').trim().slice(0, 30), form: medForm(d.form)[0], who: String(d.who || S.me?.id || ''), doses: doses.length ? doses : [{ time: '08:00', qty: 1, meal: '' }], days: Array.isArray(d.days) && d.days.length && d.days.length < 7 ? [...new Set(d.days.map(Number))].sort() : 'daily', start: DATE_OK.test(d.start || '') ? d.start : todayStr(), end: DATE_OK.test(d.end || '') ? d.end : '', stock, refillAt: clamp(Math.round(+d.refillAt || 5), 1, 30), doctor: String(d.doctor || '').trim().slice(0, 40), note: String(d.note || '').trim().slice(0, 120), active: d.active !== false };
+  const activeIds = activeMembers().map((m) => m.id);
+  const rawWho = String(d.who || S.me?.id || '');
+  const matchedMember = activeMembers().find((m) => m.id === rawWho);
+  const whoName = String(d.whoName || (matchedMember ? matchedMember.name : (rawWho.startsWith('ext:') ? rawWho.slice(4) : rawWho)) || S.me?.name || t('Me')).trim().slice(0, 40);
+  const notifyScope = d.notify === 'family' ? 'family' : 'me';
+  const obj = {
+    mod: 'med',
+    name: String(d.name || '').trim().slice(0, 50),
+    strength: String(d.strength || '').trim().slice(0, 30),
+    form: medForm(d.form)[0],
+    who: matchedMember ? matchedMember.id : (S.me?.id || ''),
+    whoName,
+    notify: notifyScope,
+    doses: doses.length ? doses : [{ time: '08:00', qty: 1, meal: '' }],
+    days: Array.isArray(d.days) && d.days.length && d.days.length < 7 ? [...new Set(d.days.map(Number))].sort() : 'daily',
+    start: DATE_OK.test(d.start || '') ? d.start : todayStr(),
+    end: DATE_OK.test(d.end || '') ? d.end : '',
+    stock,
+    refillAt: clamp(Math.round(+d.refillAt || 5), 1, 30),
+    doctor: String(d.doctor || '').trim().slice(0, 40),
+    note: String(d.note || '').trim().slice(0, 120),
+    active: d.active !== false,
+  };
   await saveCare(recId, obj);
-  const target = activeMembers().some((m) => m.id === obj.who) ? obj.who : S.me?.id;
+  const target = obj.who || S.me?.id;
   for (let i = 0; i < 4; i++) {
     const dose = obj.doses[i], key = `${recId}_d${i}`;
     if (!obj.active || !dose) { await syncCarePush(key, { at: null }); continue; }
     const [hh, mm] = dose.time.split(':').map(Number), dt = new Date(); dt.setHours(hh, mm, 0, 0);
     if (dt.getTime() <= Date.now()) dt.setDate(dt.getDate() + 1);
     const mealTxt = dose.meal ? ` (${t(MED_MEALS.find((x) => x[0] === dose.meal)?.[1] || '')})` : '';
-    await syncCarePush(key, { to: target, text: `${obj.name}${obj.strength ? ' ' + obj.strength : ''} — ${medQty(dose.qty, obj.form)}${mealTxt}`, at: dt.getTime(), repeat: 'daily', tpl: 'medicine', ask: true, extra: { medId: recId, medTime: dose.time } });
+    const forTag = obj.whoName ? `[${obj.whoName}] ` : '';
+    await syncCarePush(key, {
+      to: target,
+      notify: notifyScope,
+      toUsers: notifyScope === 'family' ? activeIds : null,
+      text: `${forTag}${obj.name}${obj.strength ? ' ' + obj.strength : ''} — ${medQty(dose.qty, obj.form)}${mealTxt}`,
+      at: dt.getTime(),
+      repeat: 'daily',
+      tpl: 'medicine',
+      ask: true,
+      extra: { medId: recId, medTime: dose.time, forWho: obj.whoName },
+    });
   }
   return recId;
 }
-export async function deleteMed(id) { await delCare(id); for (let i = 0; i < 4; i++) await syncCarePush(`${id}_d${i}`, { at: null }); }
 export const medOnDay = (m, ds) => m.active && m.start <= ds && (!m.end || ds <= m.end) && (m.days === 'daily' || m.days.includes(dow(ds)));
 export function dosesOn(ds = todayStr()) {
   const log = doseLogMonth(ymOf(ds)).log?.[ds] || {}, out = [];
@@ -793,4 +841,104 @@ export function careUpcoming(daysAhead = 14) {
   for (const v of vaultEntries()) { const d = daysUntil(v.expiry, today); if (d != null && d <= 30) out.push({ icon: 'lock', title: v.label, sub: d < 0 ? t('Expired') : t('Expires {x}', { x: relDate(v.expiry) }), late: d < 0, to: 'vault', d }); }
   const fcfg = festCfg(); for (const x of festUpcoming(daysAhead, today)) if (fcfg.follow?.[x.f.id]) out.push({ icon: 'lamp', title: x.f.n, sub: relDate(x.ds), late: false, to: 'festivals', d: x.days });
   return out.sort((a, b) => a.d - b.d).slice(0, 8);
+}
+
+// =========================================================================
+// 11. FOOD EXPIRY TRACKER (Sorted by closest expiry first!)
+// =========================================================================
+export const FOOD_CATS = ['Dairy', 'Vegetables & Fruits', 'Grains & Atta', 'Snacks & Packaged', 'Spices & Oil', 'Beverages', 'Other'];
+export const FOOD_STORAGE = ['Fridge', 'Pantry', 'Freezer', 'Counter'];
+export const foodList = () => careRecs('food')
+  .map((r) => {
+    const d = r.d, days = daysUntil(d.expiry, todayStr());
+    return { ...d, id: r.id, daysLeft: days };
+  })
+  .sort((a, b) => (a.daysLeft ?? 99999) - (b.daysLeft ?? 99999) || a.name.localeCompare(b.name));
+
+export async function saveFood(id, d) {
+  const recId = id || uid('care_fd_');
+  const expiry = DATE_OK.test(d.expiry || '') ? d.expiry : addDays(todayStr(), 7);
+  const obj = {
+    mod: 'food',
+    name: String(d.name || '').trim().slice(0, 60),
+    weight: String(d.weight || '').trim().slice(0, 30),
+    price: d.price === '' || d.price == null || !(+d.price >= 0) ? null : Math.round(+d.price * 100) / 100,
+    expiry,
+    cat: String(d.cat || 'Other').trim(),
+    storage: String(d.storage || 'Fridge').trim(),
+    note: String(d.note || '').trim().slice(0, 120),
+    boughtAt: d.boughtAt || todayStr(),
+  };
+  await saveCare(recId, obj);
+  const alertDay = addDays(expiry, -1);
+  const at = new Date(`${alertDay}T09:00:00`).getTime();
+  await syncCarePush(recId, {
+    text: `${t('Food expiring')}: ${obj.name}${obj.weight ? ' (' + obj.weight + ')' : ''} — ${t('expires')} ${fmtDate(expiry)}`,
+    at: at < Date.now() ? new Date(`${expiry}T09:00:00`).getTime() : at,
+  });
+  return recId;
+}
+
+// =========================================================================
+// 12. MONTHLY GROCERY LOG & SPEND ANALYTICS
+// =========================================================================
+export const GROCERY_CATS = ['Vegetables & Fruits', 'Dairy & Milk', 'Atta, Rice & Dal', 'Oil, Masale & Sugar', 'Snacks & Biscuits', 'Household & Cleaning', 'Other'];
+export const groceryList = (ym) => careRecs('grocery')
+  .map((r) => ({ ...r.d, id: r.id }))
+  .filter((g) => !ym || (g.date || '').slice(0, 7) === ym)
+  .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id.localeCompare(a.id));
+
+export async function saveGrocery(id, d) {
+  const recId = id || uid('care_gr_');
+  const date = DATE_OK.test(d.date || '') ? d.date : todayStr();
+  await saveCare(recId, {
+    mod: 'grocery',
+    name: String(d.name || '').trim().slice(0, 60),
+    qty: String(d.qty || '').trim().slice(0, 30),
+    price: Math.max(0, Number(d.price) || 0),
+    cat: String(d.cat || 'Other').trim(),
+    store: String(d.store || '').trim().slice(0, 40),
+    date,
+    note: String(d.note || '').trim().slice(0, 100),
+  });
+  return recId;
+}
+
+export function groceryAnalysis(ym = ymOf(todayStr())) {
+  const prevYm = ymAdd(ym, -1);
+  const curItems = groceryList(ym), prevItems = groceryList(prevYm);
+  const curTotal = curItems.reduce((s, x) => s + (+x.price || 0), 0);
+  const prevTotal = prevItems.reduce((s, x) => s + (+x.price || 0), 0);
+  const diff = curTotal - prevTotal;
+  const pct = prevTotal > 0 ? Math.round((diff / prevTotal) * 100) : null;
+  const byCat = {};
+  for (const x of curItems) { const k = x.cat || 'Other'; byCat[k] = (byCat[k] || 0) + (+x.price || 0); }
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+  const topItem = curItems.slice().sort((a, b) => (+b.price || 0) - (+a.price || 0))[0] || null;
+  const daysElapsed = Math.max(1, ym === ymOf(todayStr()) ? +todayStr().slice(8) : ymDays(ym));
+  const dailyAvg = curTotal / daysElapsed;
+  const projected = ym === ymOf(todayStr()) ? Math.round(dailyAvg * ymDays(ym)) : curTotal;
+  return { ym, prevYm, curItems, prevItems, curTotal, prevTotal, diff, pct, cats, topItem, dailyAvg, projected };
+}
+
+// =========================================================================
+// 13. FAMILY MEMBER CARDS (Details, Likes, Fav Foods, Last Loved Meal, Notes)
+// =========================================================================
+export const memberNotesList = (memberId) => careRecs('fam_note')
+  .map((r) => ({ ...r.d, id: r.id, owner: r.owner, aud: r.aud, updated: r.updated }))
+  .filter((n) => (!memberId || n.forMember === memberId) && (n.aud === 'home' || n.owner === S.me?.id))
+  .sort((a, b) => (b.updated || 0) - (a.updated || 0));
+
+export async function saveMemberNote(id, d, aud = 'home') {
+  const recId = id || uid('care_fn_');
+  const obj = {
+    mod: 'fam_note',
+    forMember: String(d.forMember || S.me?.id || ''),
+    topic: String(d.topic || 'like').trim(),
+    title: String(d.title || '').trim().slice(0, 80),
+    detail: String(d.detail || '').trim().slice(0, 220),
+    updatedAt: Date.now(),
+  };
+  await saveCare(recId, obj, aud === 'me' ? 'me' : 'home');
+  return recId;
 }

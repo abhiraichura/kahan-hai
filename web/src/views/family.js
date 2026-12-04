@@ -1,13 +1,22 @@
-// Family: who is where, notes you left each other, where the day went, and reminders for one another.
+// Family: who is where, location history (places & areas), family cards (likes, fav foods, last loved meal), and reminders.
 import { S, emit, toast, memberById, firstName, nameOf, colorOf, isManager, activeMembers, deleteRecord, setPref } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, go, sheetFrame, avById, memberAv, backBar, field, input, textarea, toggle, seg, chips, empty } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc, ago, clock, clockShort, dayKey, startOfDay, fmtDist, dist, relDay, toLocalInput, fromLocalInput, longDate } from '../util.js';
-import { radar, lanes, laneAxis, av } from '../art/draw.js';
+import { radar, lanes, laneAxis } from '../art/draw.js';
 import * as D from '../data.js';
 import * as L from '../loc.js';
+import * as C from '../care.js';
 
 const ROLE = () => ({ owner: t('Owner'), adult: t('Adult'), child: t('Child'), elder: t('Elder') });
+const TOPICS = () => [
+  ['like', t('Likes & habits'), 'heart'],
+  ['fav_food', t('Favourite food'), 'food'],
+  ['loved_last', t('Loved last time'), 'star'],
+  ['fav_thing', t('Favourite things'), 'gift'],
+  ['detail', t('Good to know'), 'user'],
+];
+const topicLabel = (k) => TOPICS().find((x) => x[0] === k)?.[1] || t('Note');
 const fresh = (p) => p && Date.now() - p.at < 10 * 60e3;
 function statusOf(m) {
   const p = S.live.get(m.id), on = S.online.has(m.id) || m.id === S.me.id;
@@ -26,26 +35,71 @@ views.family = () => {
     <div class="row2" style="padding:12px 16px"><div class="row" style="gap:10px;min-width:0">${icon('lockc', 18, 2)}<div class="cp" style="line-height:1.3">${esc(sharing ? t('You are sharing with family. Sealed so only they can read it.') : t('Your location is off. Nobody can see where you are.'))}</div></div>${toggle('share', sharing).replace('data-a="flip"', 'data-a="flipShare"')}</div>${!home && sharing ? `<div class="px" style="padding-bottom:12px"><button class="btn s g w" data-a="setHere" data-kind="home" type="button">${icon('home', 16, 2)}${esc(t('Save this spot as Home'))}</button></div>` : ''}</div>`;
   const cards = ms.map((m) => {
     const st = statusOf(m), note = m.id === S.me.id ? null : D.noteFor(m.id), p = S.live.get(m.id), d = center && p?.lat != null && m.id !== S.me.id ? fmtDist(dist(center, p)) : '';
-    return `<div class="pcard gl"><button type="button" data-a="${m.id === S.me.id ? 'goto' : 'remind'}" data-to="settings" data-id="${m.id}" style="display:flex;align-items:center;gap:10px;text-align:left">${memberAv(m, 40)}<span style="min-width:0"><span class="nm" style="display:block">${esc(m.id === S.me.id ? t('You') : m.name.split(' ')[0])}</span><span class="cp" style="display:block">${esc(ROLE()[m.role])}</span></span></button>
+    const mNotes = C.memberNotesList(m.id);
+    const topHint = mNotes[0] ? `${topicLabel(mNotes[0].topic)}: ${mNotes[0].title}` : '';
+    return `<div class="pcard gl">
+      <button type="button" data-a="famCardOpen" data-id="${m.id}" style="display:flex;align-items:center;gap:10px;text-align:left">
+        ${memberAv(m, 40)}
+        <span style="min-width:0;flex:1"><span class="nm" style="display:block">${esc(m.id === S.me.id ? t('You') : m.name.split(' ')[0])}</span><span class="cp" style="display:block">${esc(ROLE()[m.role])}${mNotes.length ? ` · ${mNotes.length} ${t('cards')}` : ''}</span></span>
+        ${icon('chev', 16, 2)}
+      </button>
       <div class="st"><i class="${st.dot ? 'dotg' : 'dotx'}"></i>${esc(st.text)}${d && d !== 'here' ? ` · ${esc(d)}` : ''}</div>
+      ${topHint ? `<div class="cp" style="color:var(--ink);font-weight:600;line-height:1.3">${esc(topHint)}</div>` : ''}
       ${note ? `<div class="note"><div class="t hw">${esc(note.d.text)}</div><div class="f">${esc(note.owner === S.me.id ? t('You asked') : t('From {n}', { n: firstName(note.owner) }))}${D.ackOf(note) ? ' · ' + esc(t('Done')) : ''}</div></div>` : ''}
-      <div style="margin-top:auto"><button class="btn s g w" data-a="remind" data-id="${m.id}" type="button">${icon('bell', 15, 2)}${esc(m.id === S.me.id ? t('Remind me') : t('Remind {n}', { n: m.name.split(' ')[0] }))}</button></div></div>`;
+      <div class="row" style="gap:6px;margin-top:auto">
+        <button class="btn s g" data-a="famCardOpen" data-id="${m.id}" type="button" style="flex:1;padding:0 10px">${icon('user', 14, 2)}${esc(t('Card'))}</button>
+        <button class="btn s g" data-a="remind" data-id="${m.id}" type="button" style="flex:1;padding:0 10px">${icon('bell', 14, 2)}${esc(t('Remind'))}</button>
+      </div>
+    </div>`;
   }).join('');
   const addCard = isManager() ? `<button class="pcard add" data-a="goto" data-to="invite" type="button" style="min-height:158px">${icon('plus', 24, 2)}<span>${esc(t('Add family'))}</span></button>` : '';
-  // where we were
+  // Location history: timeline bars + detailed place/area/time entries
   const histDays = S.info?.limits?.historyDays || 2, fd = F('fd', 'today');
   const day = fd === 'today' ? Date.now() : fd === 'yest' ? Date.now() - 864e5 : new Date(fd + 'T12:00:00').getTime();
   const dk = dayKey(day), d0 = startOfDay(day);
   const W = Math.max(176, Math.min(480, window.innerWidth) - 124);
   const rows = ms.map((m) => ({ name: m.name, color: colorOf(m), segs: (S.visits.find((v) => v.u === m.id && v.day === dk)?.segs) || [] }));
   const any = rows.some((r) => r.segs.length);
-  const seen = `<div class="sec"><div class="t1">${esc(t('Where we were'))}</div><span class="cp">${esc(longDate(day))}</span></div>
+  const entries = L.locHistoryEntries(day);
+  const entriesHtml = entries.length
+    ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--hair);padding-top:10px">${entries.slice(0, 12).map((e) => `<div class="row2" style="align-items:flex-start"><div style="min-width:0;flex:1"><div class="t2" style="font-size:15px">${esc(firstName(e.uid))} · ${esc(e.place)}</div><div class="cp">${esc([`${clockShort(e.a)} – ${clockShort(e.b)}`, e.detail].filter(Boolean).join(' · '))}</div></div>${e.lat != null && e.lng != null ? `<a class="btn s g" href="https://maps.google.com/?q=${e.lat},${e.lng}" target="_blank" rel="noopener">${icon('pin', 14, 2)}${esc(t('Map'))}</a>` : ''}</div>`).join('')}</div>`
+    : `<div class="cp" style="padding:0 4px 12px">${esc(t('Nothing to show yet. Places, areas and times appear here when location is active.'))}</div>`;
+  const seen = `<div class="sec"><div class="t1">${esc(t('Location history'))}</div><span class="cp">${esc(longDate(day))}</span></div>
     <div class="px">${seg('fd', [['today', t('Today')], ['yest', t('Yesterday')], [fd !== 'today' && fd !== 'yest' ? fd : 'older', t('Older')]], 'today').replace(/data-a="pick" data-k="fd" data-v="older"/, 'data-a="olderDays"')}</div>
-    <div class="gl card" style="margin:12px 22px 0;padding:16px 14px 6px">${laneAxis(W)}${lanes(rows, W, d0)}${any ? '' : `<div class="cp" style="padding:0 4px 12px">${esc(t('Nothing to show yet. Places appear here when people share their location.'))}</div>`}${histDays > 2 ? '' : `<div class="cp" style="padding:2px 4px 12px">${icon('spark', 13, 2)} ${esc(t('Free keeps 2 days. Plus keeps 30.'))}</div>`}</div>`;
+    <div class="gl card" style="margin:12px 22px 0;padding:16px 14px 12px">${any ? `${laneAxis(W)}${lanes(rows, W, d0)}` : ''}${entriesHtml}${histDays > 2 ? '' : `<div class="cp" style="padding:8px 4px 0">${icon('spark', 13, 2)} ${esc(t('Free keeps 2 days. Plus keeps 30.'))}</div>`}</div>`;
   return { variant: 'fam', nav: 'f', title: t('Family'), keepScroll: true, html: `<div class="tr"><div><div class="h1 s">${esc(t('Family'))}</div></div><div class="row" style="gap:8px">${stackNames(ms)}</div></div>${map}<div class="px" style="margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch">${cards}${addCard}</div>${seen}` };
 };
 const stackNames = (ms) => `<span class="cp">${esc(t('{n} people', { n: ms.length }))}</span>`;
+
+sheets.famCard = (sh) => {
+  const m = memberById(sh.id); if (!m) return '';
+  const isSelf = m.id === S.me?.id;
+  const notes = C.memberNotesList(m.id);
+  const vis = F('fn_vis', 'home');
+  return sheetFrame(`<div class="row2"><div class="row" style="gap:10px">${memberAv(m, 44)}<div><div class="t1">${esc(isSelf ? t('Your Family Card') : m.name)}</div><div class="cp">${esc(ROLE()[m.role])} · ${esc(isSelf ? t('Details about you') : t('Likes, favourite food, last loved meal & notes'))}</div></div></div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
+    <div class="fld"><span class="lbl">${esc(t('What kind of detail?'))}</span>${chips('fn_topic', TOPICS().map(([k, l, ic]) => [k, l, ic]), 'like')}</div>
+    ${field(t('Title / item'), input('fn_title', { ph: t('Masala dosa, cold coffee, window seat, allergy…'), enter: 'fnSave' }))}
+    ${field(t('Details (optional)'), textarea('fn_detail', { rows: 2, ph: t('Loved it at Cafe Mocha last Sunday, no sugar…') }))}
+    <div class="fld"><span class="lbl">${esc(t('Visibility'))}</span><div style="margin-top:6px">${seg('fn_vis', [['home', t('All family')], ['me', isSelf ? t('Only me') : t('Keep to myself')]], 'home')}</div><div class="cp" style="margin:6px 4px 0">${esc(vis === 'me' ? t('Only you can see this note.') : t('Everyone in this home can see this card note.'))}</div></div>
+    <div style="margin-top:14px">${btn(t('Add to card'), 'fnSave', { cls: 'w ac', d: { forMember: m.id } })}</div>
+    ${notes.length ? `<div class="lbl" style="margin:18px 4px 8px">${esc(t('Saved on card ({n})', { n: notes.length }))}</div><div style="display:flex;flex-direction:column;gap:8px">${notes.map((n) => `<div class="card s" style="background:rgba(255,255,255,.68)"><div class="row2" style="align-items:flex-start"><div style="min-width:0;flex:1"><div class="cp" style="font-weight:700;color:var(--ac-i)">${esc(topicLabel(n.topic))}${n.aud === 'me' ? ` · ${esc(t('Only you'))}` : ` · ${esc(t('Family'))}`}</div><div class="t2" style="margin-top:2px">${esc(n.title)}</div>${n.detail ? `<div class="cp" style="margin-top:2px">${esc(n.detail)}</div>` : ''}</div><button class="gb" data-a="fnDel" data-id="${n.id}" type="button" style="width:34px;height:34px">${icon('trash', 16, 2)}</button></div></div>`).join('')}</div>` : ''}`);
+};
+
 Object.assign(A, {
+  famCardOpen: (d) => {
+    resetF({ fn_topic: 'like', fn_title: '', fn_detail: '', fn_vis: 'home' });
+    openSheet('famCard', { id: d.id });
+  },
+  fnSave: async (d) => {
+    const title = F('fn_title', '').trim();
+    if (!title) { toast(t('Enter a title or item')); return; }
+    const vis = F('fn_vis', 'home');
+    await C.saveMemberNote(null, { forMember: d.forMember, topic: F('fn_topic', 'like'), title, detail: F('fn_detail', '') }, vis);
+    setF('fn_title', ''); setF('fn_detail', '');
+    emit();
+    toast(t('Saved to Family Card'));
+  },
+  fnDel: async (d) => { await C.delCare(d.id); emit(); toast(t('Removed')); },
   flipShare: async () => {
     if (!S.prefs.share && !S.prefs.shareAsked) { openSheet('shareOpt'); return; }
     await L.setSharing(!S.prefs.share);
@@ -58,7 +112,6 @@ Object.assign(A, {
 sheets.pickDay = () => sheetFrame(`<div class="t1">${esc(t('Pick a day'))}</div><div style="margin-top:10px"><input class="inp" id="f_pd" data-f="pd" type="date" max="${dayKey()}" min="${dayKey(Date.now() - 29 * 864e5)}" value="${esc(F('pd', ''))}"></div><div style="margin-top:16px">${btn(t('Show this day'), 'pickedDay', { cls: 'w' })}</div>`);
 sheets.shareOpt = () => sheetFrame(`<div class="ib" style="width:54px;height:54px;border-radius:18px">${icon('pin', 24, 1.9)}</div><div class="t1" style="margin-top:14px">${esc(t('Share where you are?'))}</div><div class="bd" style="margin-top:8px;color:var(--ink2)">${esc(t('Your phone seals your location so only the people in this home can open it. We cannot read it, and we do not use a map company. You can switch it off any time.'))}</div><div class="bd" style="margin-top:8px;color:var(--ink2)">${esc(t('It shares while the app is open on this phone.'))}</div><div class="row" style="gap:10px;margin-top:18px"><button class="btn ac" data-a="shareYes" type="button" style="flex:1">${esc(t('Share with family'))}</button><button class="btn g" data-a="closeSheet" type="button" style="flex:1">${esc(t('Not now'))}</button></div>`);
 
-// ---------- reminder for one person
 const REPEAT = () => [['once', t('Once')], ['daily', t('Every day')], ['weekdays', t('Weekdays')], ['weekly', t('Every week')], ['monthly', t('Every month')], ['yearly', t('Every year')]];
 const quick = () => {
   const d = new Date(), at = (h, plus = 0) => { const x = new Date(); x.setDate(x.getDate() + plus); x.setHours(h, 0, 0, 0); return x.getTime(); };

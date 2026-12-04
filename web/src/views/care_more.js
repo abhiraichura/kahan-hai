@@ -226,7 +226,100 @@ views.stillthere = () => {
 };
 
 // ===================== ACTIONS =====================
+
+// ===================== FOOD EXPIRY (CLOSEST EXPIRY FIRST) =====================
+views.food = () => {
+  const list = C.foodList();
+  const expSoon = list.filter((x) => x.daysLeft != null && x.daysLeft <= 3).length;
+  const body = !list.length
+    ? `<div class="px" style="margin-top:18px">${empty('leaf', t('No food items tracked yet'), t('Add milk, paneer, bread, vegetables or packaged food with expiry dates — sorted so what expires soonest is always first.'), btn(t('Add food item'), 'fdAdd', { cls: 'ac' }))}</div>`
+    : `<div class="px stat3" style="margin-top:14px">
+        <div class="gl stat"><b>${list.length}</b><span>${esc(t('Items'))}</span></div>
+        <div class="gl stat"><b>${expSoon}</b><span>${esc(t('≤ 3 days'))}</span></div>
+        <div class="gl stat"><b>${C.money(list.reduce((s, x) => s + (+x.price || 0), 0))}</b><span>${esc(t('Value'))}</span></div>
+      </div>
+      <div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${list.map((f) => {
+        const d = f.daysLeft;
+        const badge = d == null ? '' : d < 0 ? pill(t('Expired'), 'bad') : d === 0 ? pill(t('Today'), 'bad') : d <= 3 ? pill(t('{n}d left', { n: d }), 'mg') : pill(t('{n}d left', { n: d }), 'ok');
+        return `<div class="gl card s row2"><button style="flex:1;text-align:left;min-width:0" data-a="fdEdit" data-id="${f.id}" type="button"><div class="t2">${esc(f.name)}${f.weight ? ` <span class="cp">(${esc(f.weight)})</span>` : ''}</div><div class="cp">${esc([t('Exp {d}', { d: C.fmtDate(f.expiry) }), f.price != null ? C.money(f.price) : '', f.cat, f.storage, f.note].filter(Boolean).join(' · '))}</div></button>${badge}<button class="gb" data-a="fdDel" data-id="${f.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`;
+      }).join('')}</div>`;
+  return {
+    variant: 'care', nav: 'k', title: t('Food expiry'), keepScroll: true,
+    html: backBar(t('Care'), `<button class="btn s ac" data-a="fdAdd" type="button">${icon('plus', 16, 2.2)}${esc(t('Add'))}</button>`, 'care')
+      + `<div class="px" style="margin-top:10px"><div class="h1 s">${esc(t('Food expiry'))}</div><div class="cp">${esc(t('Sorted by closest expiry date first'))}</div></div>` + body,
+  };
+};
+
+sheets.fdForm = (sh) => {
+  const ed = sh.id && C.careById(sh.id)?.d;
+  return sheetFrame(`<div class="row2"><div class="t1">${esc(ed ? t('Edit food item') : t('Add food item'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
+    ${field(t('Product name'), input('fdf_name', { ph: t('Curd, Paneer, Bread, Apples…'), enter: 'fdSave' }))}
+    <div class="grid2">${field(t('Weight / pack (optional)'), input('fdf_wt', { ph: '500 g, 1 L, 6 pcs' }))}${field(t('Price (₹, optional)'), input('fdf_price', { type: 'number', inputmode: 'decimal', ph: '85' }))}</div>
+    ${field(t('Expiry date'), `<input class="inp" id="f_fdf_exp" data-f="fdf_exp" type="date" value="${esc(F('fdf_exp', C.addDays(C.todayStr(), 5)))}">`)}
+    <div class="grid2">${field(t('Category'), select('fdf_cat', C.FOOD_CATS.map((c) => [c, t(c)]), 'Dairy'))}${field(t('Stored in'), select('fdf_st', C.FOOD_STORAGE.map((s) => [s, t(s)]), 'Fridge'))}</div>
+    ${field(t('Note (optional)'), input('fdf_note', { ph: 'Opened packet, batch…' }))}
+    <div style="margin-top:16px">${btn(t('Save food item'), 'fdSave', { cls: 'w ac' })}</div>`);
+};
+
+// ===================== MONTHLY GROCERY & SPEND ANALYSIS =====================
+views.grocery = () => {
+  const ym = F('gr_ym', C.ymOf(C.todayStr()));
+  const ana = C.groceryAnalysis(ym);
+  const diffSign = ana.diff > 0 ? `+${C.money(ana.diff)}` : ana.diff < 0 ? `-${C.money(Math.abs(ana.diff))}` : C.money(0);
+  const cmpText = ana.prevTotal > 0
+    ? (ana.diff > 0
+        ? t('{x} more than last month ({p}% up)', { x: C.money(ana.diff), p: ana.pct })
+        : ana.diff < 0
+          ? t('{x} less than last month ({p}% down)', { x: C.money(Math.abs(ana.diff)), p: Math.abs(ana.pct) })
+          : t('Same spend as last month'))
+    : t('No prior month data yet for comparison');
+
+  const mNav = `<div class="px row2" style="margin-top:12px"><button class="gb gl" data-a="grYm" data-d="-1" type="button">${icon('back', 18, 2)}</button><div class="t2">${esc(C.monthLabel(ym))}</div><button class="gb gl" data-a="grYm" data-d="1" type="button">${icon('chev', 18, 2)}</button></div>`;
+  const catHtml = ana.cats.length ? `<div class="sec"><div class="t2">${esc(t('By category'))}</div></div><div class="px" style="display:flex;flex-direction:column;gap:8px">${ana.cats.map(([cat, amt]) => {
+    const pct = ana.curTotal > 0 ? Math.round((amt / ana.curTotal) * 100) : 0;
+    return `<div class="gl card s"><div class="row2"><div class="t2">${esc(t(cat))}</div><div class="t2">${C.money(amt)} <span class="cp">(${pct}%)</span></div></div><div style="height:6px;border-radius:3px;background:rgba(31,27,46,.08);margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--ac);border-radius:3px"></div></div></div>`;
+  }).join('')}</div>` : '';
+
+  return {
+    variant: 'care', nav: 'k', title: t('Monthly grocery'), keepScroll: true,
+    html: backBar(t('Care'), `<button class="btn s ac" data-a="grAdd" type="button">${icon('plus', 16, 2.2)}${esc(t('Buy'))}</button>`, 'care')
+      + `<div class="px" style="margin-top:10px"><div class="h1 s">${esc(t('Monthly grocery'))}</div></div>`
+      + mNav
+      + `<div class="gl card" style="margin:12px 22px 0">
+          <div class="lbl">${esc(t('Total spent'))}</div>
+          <div class="h1 s" style="margin-top:4px">${C.money(ana.curTotal)}</div>
+          <div class="cp" style="margin-top:6px;font-weight:600;color:${ana.diff > 0 ? '#A23A57' : '#1D6A56'}">${esc(cmpText)}</div>
+          <div class="cp" style="margin-top:4px">${esc(t('Last month: {x} · Avg/day: {a} · Est. month: {e}', { x: C.money(ana.prevTotal), a: C.money(Math.round(ana.dailyAvg)), e: C.money(ana.projected) }))}</div>
+          ${ana.topItem ? `<div class="cp" style="margin-top:4px">${esc(t('Biggest buy: {n} ({x})', { n: ana.topItem.name, x: C.money(ana.topItem.price) }))}</div>` : ''}
+        </div>`
+      + catHtml
+      + `<div class="sec"><div class="t2">${esc(t('Items bought ({n})', { n: ana.curItems.length }))}</div></div>
+      <div class="px" style="display:flex;flex-direction:column;gap:8px">${ana.curItems.length ? ana.curItems.map((g) => `<div class="gl card s row2"><button style="flex:1;text-align:left;min-width:0" data-a="grEdit" data-id="${g.id}" type="button"><div class="t2">${esc(g.name)}${g.qty ? ` <span class="cp">(${esc(g.qty)})</span>` : ''}</div><div class="cp">${esc([C.fmtDate(g.date), t(g.cat), g.store, g.note].filter(Boolean).join(' · '))}</div></button><div class="t2">${C.money(g.price)}</div><button class="gb" data-a="grDel" data-id="${g.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`).join('') : empty('cart', t('No grocery entries this month'), t('Log what you buy so you can compare month-over-month spend.'), btn(t('Add grocery item'), 'grAdd', { cls: 'ac' }))}</div>`,
+  };
+};
+
+sheets.grForm = (sh) => {
+  const ed = sh.id && C.careById(sh.id)?.d;
+  return sheetFrame(`<div class="row2"><div class="t1">${esc(ed ? t('Edit grocery') : t('Add grocery item'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
+    ${field(t('Item name'), input('grf_name', { ph: t('Basmati rice, Groundnut oil, Milk…'), enter: 'grSave' }))}
+    <div class="grid2">${field(t('Quantity / weight'), input('grf_qty', { ph: '5 kg, 2 L' }))}${field(t('Price (₹)'), input('grf_price', { type: 'number', inputmode: 'decimal', ph: '240' }))}</div>
+    <div class="grid2">${field(t('Category'), select('grf_cat', C.GROCERY_CATS.map((c) => [c, t(c)]), 'Other'))}${field(t('Date'), `<input class="inp" id="f_grf_date" data-f="grf_date" type="date" value="${esc(F('grf_date', C.todayStr()))}">`)}</div>
+    ${field(t('Shop / store (optional)'), input('grf_store', { ph: 'DMart, local kirana…' }))}
+    ${field(t('Note (optional)'), input('grf_note'))}
+    <div style="margin-top:16px">${btn(t('Save'), 'grSave', { cls: 'w ac' })}</div>`);
+};
+
 Object.assign(A, {
+  fdAdd: () => { resetF({ fdf_name: '', fdf_wt: '', fdf_price: '', fdf_exp: C.addDays(C.todayStr(), 5), fdf_cat: 'Dairy', fdf_st: 'Fridge', fdf_note: '' }); openSheet('fdForm'); },
+  fdEdit: (d) => { const f = C.careById(d.id)?.d; if (!f) return; resetF({ fdf_name: f.name, fdf_wt: f.weight || '', fdf_price: f.price == null ? '' : String(f.price), fdf_exp: f.expiry, fdf_cat: f.cat || 'Other', fdf_st: f.storage || 'Fridge', fdf_note: f.note || '' }); openSheet('fdForm', { id: d.id }); },
+  fdSave: async () => { const name = F('fdf_name', '').trim(); if (!name) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveFood(id, { name, weight: F('fdf_wt', ''), price: F('fdf_price', ''), expiry: F('fdf_exp', C.addDays(C.todayStr(), 5)), cat: F('fdf_cat', 'Other'), storage: F('fdf_st', 'Fridge'), note: F('fdf_note', '') }); toast(t('Food item saved')); },
+  fdDel: async (d) => { await C.delCare(d.id); await C.syncCarePush(d.id, { at: null }); toast(t('Removed')); },
+  grYm: (d) => { setF('gr_ym', C.ymAdd(F('gr_ym', C.ymOf(C.todayStr())), +d.d)); emit(); },
+  grAdd: () => { resetF({ grf_name: '', grf_qty: '', grf_price: '', grf_cat: 'Other', grf_date: C.todayStr(), grf_store: '', grf_note: '' }); openSheet('grForm'); },
+  grEdit: (d) => { const g = C.careById(d.id)?.d; if (!g) return; resetF({ grf_name: g.name, grf_qty: g.qty || '', grf_price: String(g.price || 0), grf_cat: g.cat || 'Other', grf_date: g.date || C.todayStr(), grf_store: g.store || '', grf_note: g.note || '' }); openSheet('grForm', { id: d.id }); },
+  grSave: async () => { const name = F('grf_name', '').trim(); if (!name) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveGrocery(id, { name, qty: F('grf_qty', ''), price: +F('grf_price', 0), cat: F('grf_cat', 'Other'), date: F('grf_date', C.todayStr()), store: F('grf_store', ''), note: F('grf_note', '') }); toast(t('Grocery saved')); },
+  grDel: async (d) => { await C.delCare(d.id); toast(t('Deleted')); },
+
   // Deliveries
   dlPickKind: (d) => { const k = C.dlvKind(d.k); setF('dlf_kind', k[0]); setF('dlf_name', t(k[1])); setF('dlf_unit', k[3]); setF('dlf_qty', String(k[4])); setF('dlf_price', String(k[5])); setF('dlf_mode', k[6]); emit(); },
   dlAdd: () => { resetF({ dlf_kind: 'milk', dlf_name: 'Milk', dlf_qty: '1', dlf_unit: 'litre', dlf_price: '60', dlf_mode: 'daily', dlf_vendor: '', dlf_phone: '', dlf_upi: '' }); openSheet('dlForm'); },

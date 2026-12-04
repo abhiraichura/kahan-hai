@@ -84,11 +84,16 @@ export const REMIND_TPL = [
   { k: 'medicine', ic: 'pill', text: 'Time to take your medicine' }, { k: 'water', ic: 'drop', text: 'Drink some water' },
   { k: 'call', ic: 'chat', text: 'Please call me when you are free' }, { k: 'own', ic: 'plus', text: '' },
 ];
-export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = false, id, every, until, extra = {} }) {
-  const me = S.me.id, aud = to === me ? 'me' : `${me},${to}`;
+export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = false, id, every, until, extra = {}, notify = 'me', toUsers = null }) {
+  const me = S.me.id;
+  const activeIds = (S.members || []).filter((m) => m.status === 'active').map((m) => m.id);
+  const isFamily = notify === 'family';
+  const aud = isFamily ? 'home' : (to === me ? 'me' : `${me},${to || me}`);
   const meta = { repeat, ask: ask ? 1 : 0, tz: -new Date().getTimezoneOffset() };
   if (repeat === 'interval') { meta.every = Math.max(1, Math.min(1440, Math.round(+every || 15))); if (until) meta.until = Math.floor(+until); }
-  await putRecord('reminder', id || uid('rem'), { ...extra, text, tpl, at, repeat, every: meta.every, until: meta.until, ask, from: me }, { aud, to, due: at, meta });
+  const targetList = Array.isArray(toUsers) && toUsers.length ? toUsers : (isFamily ? (activeIds.length ? activeIds : [me]) : [to || me]);
+  if (isFamily && targetList.length) meta.to_users = targetList.join(',');
+  await putRecord('reminder', id || uid('rem'), { ...extra, notify: isFamily ? 'family' : 'me', text, tpl, at, repeat, every: meta.every, until: meta.until, ask, from: me }, { aud, to: to || me, due: at, meta });
 }
 // the latest note one person left for another, for the sticky notes on the Family screen
 export const noteFor = (userId) => {
@@ -142,10 +147,10 @@ export function attention() {
   if (S.role !== 'child') for (const m of S.members.filter((x) => x.needs_key && x.status === 'active' && x.id !== S.me.id)) out.push({ k: 'key', m, text: t('{n} is on a new phone', { n: m.name }) });
   for (const m of needsMyYes()) out.push({ k: 'yes', mem: m, text: m.d.title });
   for (const m of didYouGo()) out.push({ k: 'went', mem: m, text: m.d.title });
-  const received = reminders()
-    .filter((x) => x.to === S.me.id && x.firedAt && !ackOf(x))
-    .sort((a, b) => (b.firedAt || 0) - (a.firedAt || 0));
-  for (const r of received) out.push({ k: 'done', r, text: r.d.text });
+  const isForMe = (r) => r.to === S.me.id || r.d?.notify === 'family' || r.aud === 'home' || (r.meta?.to_users && r.meta.to_users.split(',').includes(S.me.id));
+  for (const r of reminders()
+    .filter((x) => isForMe(x) && x.firedAt && !ackOf(x))
+    .sort((a, b) => (b.firedAt || 0) - (a.firedAt || 0))) out.push({ k: 'done', r, text: r.d.text });
   for (const th of things().filter((x) => x.d.low)) out.push({ k: 'low', th, text: th.d.name });
   return out;
 }
@@ -154,8 +159,9 @@ export function receivedHistory() {
   for (const a of S.acks || []) {
     if (a.user_id === S.me.id && !ackMap.has(a.rec_id)) ackMap.set(a.rec_id, a.at);
   }
+  const isForMe = (r) => r.to === S.me.id || r.d?.notify === 'family' || r.aud === 'home' || (r.meta?.to_users && r.meta.to_users.split(',').includes(S.me.id));
   return reminders()
-    .filter((x) => x.to === S.me.id && (x.firedAt || ackMap.has(x.id)))
+    .filter((x) => isForMe(x) && (x.firedAt || ackMap.has(x.id)))
     .map((r) => {
       const doneAt = ackOf(r) || ackMap.get(r.id) || null;
       return { r, at: r.firedAt || doneAt || r.updated, doneAt };
@@ -163,7 +169,6 @@ export function receivedHistory() {
     .sort((a, b) => b.at - a.at)
     .slice(0, 30);
 }
-
 // ---------- the day: a timeline made of reminders, plans, arrivals and low stock
 export function dayItems(day = Date.now()) {
   const s = startOfDay(day), e = s + 864e5, items = [];

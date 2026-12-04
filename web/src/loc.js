@@ -110,7 +110,7 @@ async function onPos(pos) {
   if (S.prefs.share) {
     const at = labelFor(p), live = { ...p, place: at?.name || null, kind: at?.kind || null, sp: pos.coords.speed || 0 };
     S.live.set(S.me.id, { ...live, at: now }); emit();
-    trackVisit(at, now);
+    trackVisit(at, now, p);
     if (now - lastSent.at > 25000 || dist(p, lastSent) > 40) {
       lastSent = { at: now, ...p };
       try { const s = await S.kr.sealHome(S.hid, live, 'live', S.me.id); wsSend({ t: 'loc', ct: s.ct, ver: s.ver }); } catch {}
@@ -119,20 +119,51 @@ async function onPos(pos) {
   nudges(p);
 }
 
-async function trackVisit(at, now) {
+function findNearbyArea(pt) {
+  let best = null;
+  for (const m of D.memories()) {
+    const g = m.d?.geo;
+    if (!g || g.lat == null || g.lng == null) continue;
+    const d = dist(pt, g);
+    if (d <= 600 && (!best || d < best.d)) best = { d: Math.round(d), label: m.d.title, area: m.d.area || m.d.where || '' };
+  }
+  return best;
+}
+
+async function trackVisit(at, now, pt) {
   const day = dayKey(now);
   if (day !== segDay) { segDay = day; segs = (await kv.get('visits:' + S.hid + ':' + day)) || []; cur = segs.length && !segs[segs.length - 1].closed ? segs[segs.length - 1] : null; }
-  const key = at ? at.name : null;
-  if (cur && (cur.p || null) === key) { cur.b = now; }
-  else {
+  const near = !at && pt ? findNearbyArea(pt) : null;
+  const key = at ? at.name : (near ? near.label : null);
+  const area = at?.area || near?.area || (pt ? `${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)}` : '');
+  if (cur && (cur.p || null) === key) {
+    cur.b = now;
+    if (pt) { cur.lat = pt.lat; cur.lng = pt.lng; }
+    if (area && !cur.area) cur.area = area;
+  } else {
     if (cur) { cur.b = now; cur.closed = 1; }
-    cur = { a: now, b: now, p: key, k: at ? (at.kind === 'home' ? 'home' : 'place') : 'move' }; segs.push(cur);
+    cur = { a: now, b: now, p: key, area, lat: pt?.lat ?? null, lng: pt?.lng ?? null, k: at ? (at.kind === 'home' ? 'home' : 'place') : (near ? 'near' : 'move') };
+    segs.push(cur);
   }
   if (now - lastUpload > 60000 || (cur && cur.a === now)) {
     lastUpload = now; await kv.set('visits:' + S.hid + ':' + day, segs);
     try { const s = await S.kr.sealHome(S.hid, { segs }, 'visit', S.me.id, day); await api('PUT', `/api/homes/${S.hid}/visits/${day}`, { ct: s.ct, ver: s.ver }); } catch {}
     const mine = S.visits.find((v) => v.u === S.me.id && v.day === day); if (mine) mine.segs = segs; else S.visits.push({ u: S.me.id, day, segs });
   }
+}
+
+export function locHistoryEntries(day) {
+  const dk = dayKey(day), out = [];
+  for (const v of S.visits || []) {
+    if (v.day !== dk) continue;
+    for (const sg of v.segs || []) {
+      const placeTitle = sg.p || (sg.k === 'move' ? t('Moving / on the road') : t('Unknown spot'));
+      const coords = sg.lat != null && sg.lng != null ? `${Number(sg.lat).toFixed(4)}, ${Number(sg.lng).toFixed(4)}` : '';
+      const detail = [sg.area, coords].filter(Boolean).join(' · ');
+      out.push({ uid: v.u, day: v.day, a: sg.a, b: sg.b || sg.a, kind: sg.k || 'move', place: placeTitle, detail, lat: sg.lat, lng: sg.lng });
+    }
+  }
+  return out.sort((x, y) => y.a - x.a);
 }
 export async function savePlace(name, kind, here) {
   const pos = here || await new Promise((res, rej) => navigator.geolocation.getCurrentPosition((p) => res({ lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }), () => rej(new Error(t('Could not find where you are. Turn on location and try again.'))), { enableHighAccuracy: true, timeout: 20000 }));
