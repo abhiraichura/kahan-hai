@@ -63,7 +63,7 @@ sheets.add = (sh) => {
     <div class="grid2">${field(t('Room'), select('a_room', roomOpts(), room).replace('<select', '<select data-change="refresh"'))}${field(t('Where in the room'), select('a_shelf', shelfOpts(room), F('a_shelf')))}</div>
     ${field(t('A note (optional)'), input('a_note', { ph: t('Blue folder, behind the clothes') }))}
     ${field(t('Expires on (optional)'), `<input class="inp" id="f_a_expiry" data-f="a_expiry" type="date" value="${esc(F('a_expiry', ''))}">`)}
-    ${editing ? '' : `<div class="fld"><span class="lbl">${esc(t('Who can see it'))}</span><div style="margin-top:6px">${seg('a_aud', [['home', t('Everyone at home')], ['me', t('Only me')]], 'home')}</div></div>`}
+    <div class="fld"><span class="lbl">${esc(t('Who can see it'))}</span><div style="margin-top:6px">${seg('a_aud', [['home', t('Family')], ['me', t('Only me')]], 'home')}</div></div>
     ${photo ? `<div class="row" style="gap:12px;margin-top:14px"><img src="${photo.url}" alt="" style="width:64px;height:64px;border-radius:16px;object-fit:cover"><div class="cp" style="flex:1">${esc(t('Photo ready'))}</div><button class="btn s g" data-a="dropPhoto" type="button">${esc(t('Remove'))}</button></div>` : ''}
     <div style="margin-top:18px">${btn(editing ? t('Save changes') : t('Add it'), 'saveAdd', { cls: 'w', dis: !name.trim(), needs: 'a_name' })}</div>${editing ? '' : meter('things')}`);
 };
@@ -84,7 +84,7 @@ Object.assign(A, {
   saveAdd: async () => {
     const name = F('a_name', '').trim(); if (!name) return;
     const sh = S.ui.sheet || {}, old = sh.id && D.thingById(sh.id), room = D.roomById(F('a_room')) || D.rooms()[0], shelves = D.shelvesOf(room), shelf = shelves.includes(F('a_shelf')) ? F('a_shelf') : shelves[0];
-    const aud = old ? old.aud : F('a_aud', 'home'), id = old?.id || uid('t');
+    const aud = F('a_aud', old?.aud || 'home') === 'me' ? 'me' : 'home', id = old?.id || uid('t');
     const d = { ...(old?.d || {}), name, note: F('a_note', '').trim(), room: room.id, shelf, expiry: F('a_expiry', '') || null, trail: old?.d.trail || [] };
     if (!old || old.d.room !== room.id || old.d.shelf !== shelf) d.trail = [{ at: Date.now(), by: S.me.id, room: room.id, shelf }, ...d.trail].slice(0, 12);
     if (S.ui.photo) { const bid = await putBlob(S.ui.photo.bytes, aud); if (old?.d.photo) delBlob(old.d.photo); d.photo = bid; d.photoAud = aud; }
