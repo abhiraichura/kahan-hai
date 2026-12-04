@@ -29,7 +29,7 @@ views.family = () => {
   const ms = activeMembers(), pl = L.places(), home = pl.find((x) => x.d.kind === 'home'), mine = S.live.get(S.me.id);
   const center = home?.d || mine || ms.map((m) => S.live.get(m.id)).find(Boolean) || null;
   const pins = ms.filter((m) => S.live.get(m.id)?.lat != null).map((m) => ({ name: m.name, color: colorOf(m), pos: S.live.get(m.id) }));
-  const rd = center ? radar(center, pins) : null;
+  
   const sharing = S.prefs.share;
   const rideTrail = L.getRideTrail();
   const curLive = mine || ms.map((m) => S.live.get(m.id)).find(Boolean) || null;
