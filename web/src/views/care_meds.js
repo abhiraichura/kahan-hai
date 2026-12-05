@@ -16,19 +16,45 @@ views.meds = () => {
 
   if (tab === 'today') {
     const lowBanner = refills.length ? `<div class="gl card s" style="margin:14px 22px 0;box-shadow:inset 0 0 0 1.5px rgba(240,85,107,.4)"><div class="lbl">${esc(t('Running low'))}</div>${refills.map((r) => `<div class="row2" style="margin-top:8px"><div><div class="t2">${esc(r.med.name)}</div><div class="cp">${esc(r.days <= 0 ? t('Finished') : t('{n} days left', { n: r.days }))}</div></div><button class="btn s g" data-a="mdRestockOpen" data-id="${r.med.id}" type="button">${esc(t('Got more'))}</button></div>`).join('')}</div>` : '';
-    const dRows = doses.length ? `<div class="px" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">${doses.map((d) => {
+    const pendingDoses = doses.filter((d) => !d.state).sort((a, b) => a.time.localeCompare(b.time) || a.med.name.localeCompare(b.med.name));
+    const doneDoses = doses.filter((d) => !!d.state).sort((a, b) => a.time.localeCompare(b.time) || a.med.name.localeCompare(b.med.name));
+    const renderDose = (d, isDone) => {
       const late = !d.state && d.at < Date.now() - 25 * 60e3;
       const mealL = d.meal ? t(C.MED_MEALS.find((x) => x[0] === d.meal)?.[1] || '') : '';
       const whoL = C.medWhoName(d.med);
       const famTag = (d.med.notify || 'me') === 'family' ? t('Family alert') : t('Only you');
-      return `<div class="gl card s"><div class="row2"><div style="min-width:0;flex:1"><div class="t2">${esc(d.time)} · ${esc(d.med.name)}${d.med.strength ? ' ' + esc(d.med.strength) : ''}</div><div class="cp">${esc([whoL, C.medQty(d.qty, d.med.form), mealL, famTag].filter(Boolean).join(' · '))}</div></div>${late ? pill(t('Late'), 'bad') : pill(famTag, (d.med.notify || 'me') === 'family' ? 'ac' : '')}</div>
+      return `<div class="gl card s" style="${isDone ? 'opacity:.7' : ''}"><div class="row2"><div style="min-width:0;flex:1"><div class="t2">${esc(d.time)} · ${esc(d.med.name)}${d.med.strength ? ' ' + esc(d.med.strength) : ''}</div><div class="cp">${esc([whoL, C.medQty(d.qty, d.med.form), mealL, famTag].filter(Boolean).join(' · '))}</div></div>${late ? pill(t('Late'), 'bad') : pill(famTag, (d.med.notify || 'me') === 'family' ? 'ac' : '')}</div>
         <div class="row" style="gap:8px;margin-top:10px">${d.state ? `${pill(d.state === 'taken' ? t('Taken {t}', { t: clock(d.doneAt) }) : t('Skipped'), d.state === 'taken' ? 'ok' : '')}<button class="btn s g" data-a="mdMark" data-id="${d.med.id}" data-tm="${d.time}" data-s="" type="button">${esc(t('Undo'))}</button>` : `<button class="btn s ac" data-a="mdMark" data-id="${d.med.id}" data-tm="${d.time}" data-s="taken" type="button" style="flex:1">${icon('check', 16, 2.3)}${esc(t('Taken'))}</button><button class="btn s g" data-a="mdMark" data-id="${d.med.id}" data-tm="${d.time}" data-s="skipped" type="button">${esc(t('Skip'))}</button>`}</div></div>`;
-    }).join('')}</div>` : `<div class="px" style="margin-top:18px">${empty('pill', t('No medicines in this view'), t('Add daily tablets, drops or syrups for anyone—including family members not on the app.'), btn(t('Add medicine'), 'mdAdd', { cls: 'ac' }))}</div>`;
-    body = `${scopeBar}${lowBanner}${wk.total ? `<div class="px stat3" style="margin-top:12px"><div class="gl stat"><b>${wk.taken}</b><span>${esc(t('Taken (7d)'))}</span></div><div class="gl stat"><b>${wk.skipped}</b><span>${esc(t('Skipped'))}</span></div><div class="gl stat"><b>${wk.missed}</b><span>${esc(t('Missed'))}</span></div></div>` : ''}${dRows}`;
+    };
+    let dRows = '';
+    if (!doses.length) {
+      dRows = `<div class="px" style="margin-top:18px">${empty('pill', t('No medicines in this view'), t('Add daily tablets, drops or syrups for anyone—including family members not on the app.'), btn(t('Add medicine'), 'mdAdd', { cls: 'ac' }))}</div>`;
+    } else {
+      const upHtml = pendingDoses.length
+        ? `<div class="px" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">${pendingDoses.map((d) => renderDose(d, false)).join('')}</div>`
+        : `<div class="gl card s" style="margin:12px 22px 0"><div class="t2">${esc(t('All medicines taken for today'))}</div><div class="cp" style="margin-top:2px">${esc(t('Completed doses are listed below if you need to undo.'))}</div></div>`;
+      const doneHtml = doneDoses.length
+        ? `<div class="sec"><div class="t2">${esc(t('Done today ({n})', { n: doneDoses.length }))}</div></div><div class="px" style="display:flex;flex-direction:column;gap:10px">${doneDoses.map((d) => renderDose(d, true)).join('')}</div>`
+        : '';
+      dRows = upHtml + doneHtml;
+    }
+    body = `${scopeBar}${lowBanner}${dRows}${wk.total ? `<div class="px stat3" style="margin-top:14px"><div class="gl stat"><b>${wk.taken}</b><span>${esc(t('Taken (7d)'))}</span></div><div class="gl stat"><b>${wk.skipped}</b><span>${esc(t('Skipped'))}</span></div><div class="gl stat"><b>${wk.missed}</b><span>${esc(t('Missed'))}</span></div></div>` : ''}`;
   } else if (tab === 'list') {
-    body = `${scopeBar}<div class="px" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">${meds.length ? meds.map((m) => {
-      const days = C.medDaysLeft(m), fam = (m.notify || 'me') === 'family';
-      return `<div class="gl card s"><div class="row2"><button style="flex:1;text-align:left;min-width:0" data-a="mdEdit" data-id="${m.id}" type="button"><div class="t2">${esc(m.name)}${m.strength ? ' ' + esc(m.strength) : ''}</div><div class="cp">${esc([C.medWhoName(m), fam ? t('For family') : t('For me'), m.doses.map((x) => x.time).join(', '), m.stock != null ? `${m.stock} left (${days ?? 0}d)` : ''].filter(Boolean).join(' · '))}</div></button><div class="row" style="gap:6px"><button class="btn s g" data-a="mdRestockOpen" data-id="${m.id}" type="button">${esc(t('+ Stock'))}</button><button class="gb" data-a="mdDel" data-id="${m.id}" aria-label="${esc(t('Delete'))}" type="button" style="width:34px;height:34px">${icon('trash', 16, 2)}</button></div></div></div>`;
+    const nextPendingByMed = new Map();
+    for (const d of allDoses) {
+      if (!d.state && !nextPendingByMed.has(d.med.id)) nextPendingByMed.set(d.med.id, d.time);
+    }
+    const sortedMeds = [...meds].sort((a, b) => {
+      if (a.active !== b.active) return b.active - a.active;
+      const ap = nextPendingByMed.get(a.id), bp = nextPendingByMed.get(b.id);
+      if (!!ap !== !!bp) return ap ? -1 : 1;
+      const at = ap || a.doses?.[0]?.time || '99:99', bt = bp || b.doses?.[0]?.time || '99:99';
+      return at.localeCompare(bt) || a.name.localeCompare(b.name);
+    });
+    body = `${scopeBar}<div class="px" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">${sortedMeds.length ? sortedMeds.map((m) => {
+      const days = C.medDaysLeft(m), fam = (m.notify || 'me') === 'family', nextTm = nextPendingByMed.get(m.id);
+      const timesTxt = m.doses.map((x) => x.time).join(', ');
+      return `<div class="gl card s" style="${!nextTm && m.active ? 'opacity:.78' : ''}"><div class="row2"><button style="flex:1;text-align:left;min-width:0" data-a="mdEdit" data-id="${m.id}" type="button"><div class="t2">${nextTm ? `${esc(nextTm)} · ` : ''}${esc(m.name)}${m.strength ? ' ' + esc(m.strength) : ''}</div><div class="cp">${esc([C.medWhoName(m), fam ? t('For family') : t('For me'), timesTxt, m.stock != null ? `${m.stock} left (${days ?? 0}d)` : ''].filter(Boolean).join(' · '))}</div></button><div class="row" style="gap:6px"><button class="btn s g" data-a="mdRestockOpen" data-id="${m.id}" type="button">${esc(t('+ Stock'))}</button><button class="gb" data-a="mdDel" data-id="${m.id}" aria-label="${esc(t('Delete'))}" type="button" style="width:34px;height:34px">${icon('trash', 16, 2)}</button></div></div></div>`;
     }).join('') : empty('pill', t('No medicines yet'), '', btn(t('Add medicine'), 'mdAdd', { cls: 'ac' }))}</div>`;
   } else if (tab === 'records') {
     body = `<div class="px" style="margin-top:14px"><button class="btn s ac w" data-a="mrAdd" type="button">${icon('plus', 16, 2.2)}${esc(t('Add doctor visit / report'))}</button></div>
@@ -118,7 +144,11 @@ Object.assign(A, {
     toast(t('Medicine saved & reminder scheduled'));
   },
   mdDel: async (d) => { const snap = C.medById(d.id); closeSheet(); await C.deleteMed(d.id); if (snap) undoToast(t('Medicine deleted'), () => C.saveMed(snap.id, snap)); else toast(t('Deleted')); },
-  mdMark: async (d) => { await C.doseMark(d.id, d.tm, C.todayStr(), d.s); },
+  mdMark: async (d) => {
+    const ds = C.todayStr();
+    await C.doseMark(d.id, d.tm, ds, d.s);
+    if (d.s) undoToast(d.s === 'taken' ? t('Marked taken') : t('Skipped'), () => C.doseMark(d.id, d.tm, ds, ''));
+  },
   mdRestockOpen: (d) => { setF('mr_qty', '30'); openSheet('mdRestock', { id: d.id }); },
   mdRestockSave: async (d) => { closeSheet(); await C.medRestock(d.id, +F('mr_qty', 0)); toast(t('Stock updated')); },
   mrAdd: () => { resetF({ mrf_type: 'visit', mrf_title: '', mrf_who: S.me?.id || '', mrf_date: C.todayStr(), mrf_doc: '', mrf_fu: '', mrf_note: '' }); openSheet('mrForm'); },
