@@ -11,7 +11,7 @@ views.meds = () => {
   const allMeds = C.medsList();
   const meds = scopeFilter === 'all' ? allMeds : allMeds.filter((m) => (m.notify || 'me') === scopeFilter);
   const refills = C.medRefills(ds), wk = C.medWeek(ds), recs = C.medRecords();
-  const scopeBar = `<div class="px" style="margin-top:10px">${seg('md_scope', [['all', t('All')], ['me', t('For me')], ['family', t('For family')]], 'all')}</div>`;
+  const scopeBar = `<div class="px scroll-x" style="margin-top:10px">${[['all', t('All')], ['me', t('For me')], ['family', t('For family')]].map(([k, l]) => `<button type="button" class="chip ${scopeFilter === k ? 'on' : ''}" data-a="pick" data-k="md_scope" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
   let body = '';
 
   if (tab === 'today') {

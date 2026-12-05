@@ -33,6 +33,7 @@ function statusOf(m) {
 }
 
 views.family = () => {
+  const ftab = F('fam_tab', 'people');
   const ms = activeMembers(), pl = L.places(), home = pl.find((x) => x.d.kind === 'home'), mine = S.live.get(S.me.id);
   const center = home?.d || mine || ms.map((m) => S.live.get(m.id)).find(Boolean) || null;
   const sharing = S.prefs.share;
@@ -51,101 +52,98 @@ views.family = () => {
     });
 
   const allLocRems = C.locRemList(), activeLocRems = allLocRems.filter((r) => !r.done), doneLocRems = allLocRems.filter((r) => r.done);
+  const showDoneLr = !!F('lr_show_done', false);
 
-  const mapCard = `<div class="gl card" style="margin:16px 22px 0;padding:0;overflow:hidden;border-radius:30px">
-    <div id="kh_live_map" style="height:268px;width:100%;position:relative;background:#EDE9F6"></div>
-    <div style="padding:14px 16px">
-      <div class="row2">
-        <div style="min-width:0;flex:1">
-          <div class="lbl">${esc(spd >= 5 ? t('Live ride · {s} km/h', { s: spd }) : t('Live location'))}</div>
-          <div class="t2" style="margin-top:2px">${esc(curLive?.place || (spd >= 5 ? t('On the road') : curLive ? t('Resolving street…') : t('Waiting for GPS signal')))}</div>
-          <div class="cp" style="margin-top:2px">${esc([curLive?.area, fromHome].filter(Boolean).join(' · ') || t('Real street map with automatic place & geofence detection'))}</div>
-        </div>
-        ${dirLink ? `<a class="btn s g" href="${esc(dirLink)}" target="_blank" rel="noopener">${icon('nav', 15, 2)}${esc(t('Directions'))}</a>` : ''}
-      </div>
-      <div class="row2" style="margin-top:12px;border-top:1px solid var(--hair);padding-top:12px">
-        <div class="row" style="gap:10px;min-width:0">${icon('lockc', 18, 2)}<div class="cp" style="line-height:1.3">${esc(sharing ? t('Sharing live location & ride path with family.') : t('Share location so family sees your live ride & stops.'))}</div></div>
-        ${toggle('share', sharing).replace('data-a="flip"', 'data-a="flipShare"')}
-      </div>
-      ${!home ? `<div style="margin-top:10px"><button class="btn s ac w" data-a="setHere" data-kind="home" type="button">${icon('home', 16, 2)}${esc(t('Save current spot as Home'))}</button></div>` : ''}
-    </div>
-  </div>`;
+  let tabBody = '';
+  let headerRight = `<span class="cp">${esc(t('{n} people', { n: ms.length }))}</span>`;
 
-  // Location-Based Reminders section (Buy medicine near shop, Eat pizza near restaurant, etc.)
-  const locRemSection = `<div class="sec"><div class="t1">${esc(t('Place reminders'))}</div><button class="btn s ac" data-a="lrAddOpen" type="button">${icon('plus', 15, 2.3)}${esc(t('Add'))}</button></div>
-    <div class="px" style="display:flex;flex-direction:column;gap:8px">
-      ${activeLocRems.length ? activeLocRems.map((r) => {
-        const myPos = L.myPos();
-        const distM = myPos?.lat != null && r.lat != null ? Math.round(dist(myPos, r)) : null;
-        const distBadge = distM != null ? (distM < 1000 ? `${distM}m away` : `${(distM / 1000).toFixed(1)}km`) : `${r.radius || 200}m zone`;
-        return `<div class="gl card s">
-          <div class="row2" style="align-items:flex-start">
-            <button type="button" data-a="lrFocus" data-id="${r.id}" style="flex:1;text-align:left;min-width:0">
-              <div class="t2">${esc(r.title)}</div>
-              <div class="cp" style="margin-top:2px">${icon('pin', 13, 2)} ${esc(r.placeName)}${r.area ? ` · ${esc(r.area)}` : ''}</div>
-              <div class="cp" style="margin-top:2px">${esc([distBadge, r.repeat === 'always' ? t('Every visit') : t('Once'), r.notify === 'family' ? t('All family') : t('Only you')].join(' · '))}</div>
-            </button>
-            <div class="row" style="gap:6px">
-              <button class="btn s ac" data-a="lrDone" data-id="${r.id}" type="button" style="padding:0 12px">${icon('check', 14, 2.5)}${esc(r.kind === 'buy' || r.kind === 'med' ? t('Bought') : t('Done'))}</button>
-              <button class="gb" data-a="lrDel" data-id="${r.id}" type="button" style="width:34px;height:34px">${icon('trash', 16, 2)}</button>
+  if (ftab === 'people') {
+    if (isManager()) headerRight = `<button class="btn s g" data-a="goto" data-to="invite" type="button">${icon('plus', 15, 2.2)}${esc(t('Invite'))}</button>`;
+    const cards = ms.map((m) => {
+      const st = statusOf(m), note = m.id === S.me.id ? null : D.noteFor(m.id), p = S.live.get(m.id), d = center && p?.lat != null && m.id !== S.me.id ? fmtDist(dist(center, p)) : '';
+      const mNotes = C.memberNotesList(m.id);
+      const previewChips = mNotes.length
+        ? `<div class="stripe" style="margin-top:10px">${mNotes.slice(0, 3).map((n) => {
+            const ti = topicInfo(n.topic);
+            return `<button type="button" class="chip" data-a="famCardView" data-id="${m.id}" style="height:30px;padding:0 10px;font-size:12.5px">${icon(ti[2], 13, 2)}${esc(n.title)}</button>`;
+          }).join('')}${mNotes.length > 3 ? `<button type="button" class="chip" data-a="famCardView" data-id="${m.id}" style="height:30px;padding:0 10px;font-size:12.5px">+${mNotes.length - 3}</button>` : ''}</div>`
+        : '';
+
+      return `<div class="gl card s" style="border-radius:24px;padding:14px 16px">
+        <div class="row2">
+          <button type="button" data-a="famCardView" data-id="${m.id}" style="display:flex;align-items:center;gap:11px;text-align:left;flex:1;min-width:0">
+            ${memberAv(m, 42)}
+            <div style="min-width:0;flex:1">
+              <div class="t2">${esc(m.id === S.me.id ? `${m.name} (${t('You')})` : m.name)}</div>
+              <div class="cp" style="display:flex;align-items:center;gap:5px;margin-top:2px"><i class="${st.dot ? 'dotg' : 'dotx'}"></i><span>${esc(ROLE()[m.role])} · ${esc(st.text)}${d && d !== 'here' ? ` · ${esc(d)}` : ''}</span></div>
             </div>
-          </div>
-        </div>`;
-      }).join('') : `<div class="gl card s"><div class="t2">${esc(t('No place-based reminders yet'))}</div><div class="cp" style="margin-top:3px">${esc(t('Add a shop, pharmacy or pizza place — get alerted automatically when you are nearby.'))}</div></div>`}
-      ${doneLocRems.map((r) => `<div class="gl card s" style="opacity:.68"><div class="row2"><div style="min-width:0;flex:1"><div class="t2" style="text-decoration:line-through">${esc(r.title)}</div><div class="cp">${esc(r.placeName)} · ${esc(t('Completed'))}</div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="lrUndo" data-id="${r.id}" type="button" style="padding:0 10px">${esc(t('Undo'))}</button><button class="gb" data-a="lrDel" data-id="${r.id}" type="button" style="width:34px;height:34px">${icon('trash', 16, 2)}</button></div></div></div>`).join('')}
-    </div>`;
-
-  // Redesigned Family Member Cards: clean details shown directly, "+ Add" opens Add form, card click opens Details view!
-  const cards = ms.map((m) => {
-    const st = statusOf(m), note = m.id === S.me.id ? null : D.noteFor(m.id), p = S.live.get(m.id), d = center && p?.lat != null && m.id !== S.me.id ? fmtDist(dist(center, p)) : '';
-    const mNotes = C.memberNotesList(m.id);
-    const detailsPreview = mNotes.length
-      ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--hair);padding-top:10px">${mNotes.slice(0, 3).map((n) => {
-          const ti = topicInfo(n.topic);
-          return `<div class="row" style="gap:8px;align-items:flex-start"><span style="color:var(--ac-i);margin-top:2px">${icon(ti[2], 14, 2)}</span><div style="min-width:0;flex:1;font-size:13.5px;line-height:1.3"><span class="cp" style="font-weight:700">${esc(ti[1])}:</span> <span style="font-weight:600">${esc(n.title)}</span>${n.aud === 'me' ? ` <span class="cp">(${esc(t('Only you'))})</span>` : ''}</div></div>`;
-        }).join('')}${mNotes.length > 3 ? `<div class="cp" style="color:var(--ac-i);font-weight:600">${esc(t('+{n} more details…', { n: mNotes.length - 3 }))}</div>` : ''}</div>`
-      : `<div class="cp" style="margin-top:8px">${esc(t('No favourites or details saved yet.'))}</div>`;
-
-    return `<div class="gl card s" style="border-radius:26px">
-      <div class="row2">
-        <button type="button" data-a="famCardView" data-id="${m.id}" style="display:flex;align-items:center;gap:11px;text-align:left;flex:1;min-width:0">
-          ${memberAv(m, 44)}
+          </button>
+          <button class="gb" data-a="famCardAdd" data-id="${m.id}" aria-label="${esc(t('Add detail'))}" type="button" style="width:36px;height:36px">${icon('plus', 17, 2.3)}</button>
+        </div>
+        ${previewChips}
+        ${note ? `<div class="note" style="margin-top:10px"><div class="t hw">${esc(note.d.text)}</div><div class="f">${esc(note.owner === S.me.id ? t('You asked') : t('From {n}', { n: firstName(note.owner) }))}${D.ackOf(note) ? ' · ' + esc(t('Done')) : ''}</div></div>` : ''}
+        <div class="row" style="gap:8px;margin-top:12px">
+          <button class="btn s g" data-a="famCardView" data-id="${m.id}" type="button" style="flex:1">${esc(mNotes.length ? t('Details ({n})', { n: mNotes.length }) : t('Open card'))}</button>
+          <button class="btn s ac" data-a="remind" data-id="${m.id}" type="button" style="flex:1">${icon('bell', 14, 2)}${esc(t('Remind'))}</button>
+        </div>
+      </div>`;
+    }).join('');
+    tabBody = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:11px">${cards}</div>`;
+  } else if (ftab === 'map') {
+    headerRight = `<button class="btn s ac" data-a="lrAddOpen" type="button">${icon('plus', 15, 2.3)}${esc(t('Place alert'))}</button>`;
+    const mapCard = `<div class="gl card" style="margin:14px 22px 0;padding:0;overflow:hidden;border-radius:28px">
+      <div id="kh_live_map" style="height:290px;width:100%;position:relative;background:#EDE9F6"></div>
+      <div style="padding:12px 15px">
+        <div class="row2">
           <div style="min-width:0;flex:1">
-            <div class="t2">${esc(m.id === S.me.id ? `${m.name} (${t('You')})` : m.name)}</div>
-            <div class="cp" style="display:flex;align-items:center;gap:5px;margin-top:2px"><i class="${st.dot ? 'dotg' : 'dotx'}"></i><span>${esc(ROLE()[m.role])} · ${esc(st.text)}${d && d !== 'here' ? ` · ${esc(d)}` : ''}</span></div>
+            <div class="t2">${esc(curLive?.place || (spd >= 5 ? t('On a ride · {s} km/h', { s: spd }) : curLive ? t('Resolving street…') : t('Waiting for GPS signal')))}</div>
+            <div class="cp" style="margin-top:2px">${esc([curLive?.area, fromHome, spd > 0 ? `${spd} km/h` : ''].filter(Boolean).join(' · ') || t('Live street map & geofence alerts'))}</div>
           </div>
-        </button>
-        <button class="btn s g" data-a="famCardAdd" data-id="${m.id}" type="button" style="padding:0 12px">${icon('plus', 15, 2.3)}${esc(t('Add'))}</button>
-      </div>
-      ${detailsPreview}
-      ${note ? `<div class="note" style="margin-top:10px"><div class="t hw">${esc(note.d.text)}</div><div class="f">${esc(note.owner === S.me.id ? t('You asked') : t('From {n}', { n: firstName(note.owner) }))}${D.ackOf(note) ? ' · ' + esc(t('Done')) : ''}</div></div>` : ''}
-      <div class="row" style="gap:8px;margin-top:12px">
-        <button class="btn s g" data-a="famCardView" data-id="${m.id}" type="button" style="flex:1">${esc(t('All details ({n})', { n: mNotes.length }))}</button>
-        <button class="btn s ac" data-a="remind" data-id="${m.id}" type="button" style="flex:1">${icon('bell', 14, 2)}${esc(t('Remind'))}</button>
+          ${dirLink ? `<a class="btn s g" href="${esc(dirLink)}" target="_blank" rel="noopener">${icon('nav', 14, 2)}${esc(t('Directions'))}</a>` : ''}
+        </div>
+        <div class="row2" style="margin-top:10px;border-top:1px solid var(--hair);padding-top:10px">
+          <div class="row" style="gap:8px;min-width:0">${icon('lockc', 16, 2)}<div class="cp">${esc(sharing ? t('Sharing live ride with family') : t('Live sharing is off'))}</div></div>
+          ${toggle('share', sharing).replace('data-a="flip"', 'data-a="flipShare"')}
+        </div>
+        ${!home ? `<div style="margin-top:10px"><button class="btn s ac w" data-a="setHere" data-kind="home" type="button">${icon('home', 15, 2)}${esc(t('Save current spot as Home'))}</button></div>` : ''}
       </div>
     </div>`;
-  }).join('');
 
-  const addMemberBtn = isManager() ? `<button class="btn g w" data-a="goto" data-to="invite" type="button" style="margin-top:4px">${icon('plus', 18, 2.2)}${esc(t('Invite family member'))}</button>` : '';
+    const locRemSection = `<div class="sec"><div class="t2">${esc(t('Place reminders'))}</div>${doneLocRems.length ? `<button class="link cp" data-a="lrToggleDone" type="button">${esc(showDoneLr ? t('Hide completed') : t('Completed ({n})', { n: doneLocRems.length }))}</button>` : ''}</div>
+      <div class="px" style="display:flex;flex-direction:column;gap:8px">
+        ${activeLocRems.length ? activeLocRems.map((r) => {
+          const myPos = L.myPos();
+          const distM = myPos?.lat != null && r.lat != null ? Math.round(dist(myPos, r)) : null;
+          const distBadge = distM != null ? (distM < 1000 ? `${distM}m away` : `${(distM / 1000).toFixed(1)}km`) : `${r.radius || 200}m zone`;
+          return `<div class="gl card s"><div class="row2" style="align-items:flex-start"><button type="button" data-a="lrFocus" data-id="${r.id}" style="flex:1;text-align:left;min-width:0"><div class="t2">${esc(r.title)}</div><div class="cp" style="margin-top:2px">${icon('pin', 13, 2)} ${esc(r.placeName)}${r.area ? ` · ${esc(r.area)}` : ''} · ${esc(distBadge)}</div></button><div class="row" style="gap:6px"><button class="btn s ac" data-a="lrDone" data-id="${r.id}" type="button" style="padding:0 11px">${icon('check', 14, 2.5)}${esc(r.kind === 'buy' || r.kind === 'med' ? t('Bought') : t('Done'))}</button><button class="gb" data-a="lrDel" data-id="${r.id}" type="button" style="width:32px;height:32px">${icon('trash', 15, 2)}</button></div></div></div>`;
+        }).join('') : `<div class="gl card s"><div class="cp">${esc(t('No active place alerts. Tap + Place alert to get reminded near any shop, pharmacy or restaurant.'))}</div></div>`}
+        ${showDoneLr ? doneLocRems.map((r) => `<div class="gl card s" style="opacity:.68"><div class="row2"><div style="min-width:0;flex:1"><div class="t2" style="text-decoration:line-through">${esc(r.title)}</div><div class="cp">${esc(r.placeName)} · ${esc(t('Completed'))}</div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="lrUndo" data-id="${r.id}" type="button" style="padding:0 10px">${esc(t('Undo'))}</button><button class="gb" data-a="lrDel" data-id="${r.id}" type="button" style="width:32px;height:32px">${icon('trash', 15, 2)}</button></div></div></div>`).join('') : ''}
+      </div>`;
 
-  // Location history: timeline bars + street/place/speed entries
-  const histDays = S.info?.limits?.historyDays || 2, fd = F('fd', 'today');
-  const day = fd === 'today' ? Date.now() : fd === 'yest' ? Date.now() - 864e5 : new Date(fd + 'T12:00:00').getTime();
-  const dk = dayKey(day), d0 = startOfDay(day);
-  const W = Math.max(176, Math.min(480, window.innerWidth) - 124);
-  const rows = ms.map((m) => ({ name: m.name, color: colorOf(m), segs: (S.visits.find((v) => v.u === m.id && v.day === dk)?.segs) || [] }));
-  const any = rows.some((r) => r.segs.length);
-  const entries = L.locHistoryEntries(day);
-  const entriesHtml = entries.length
-    ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--hair);padding-top:10px">${entries.slice(0, 15).map((e) => `<div class="row2" style="align-items:flex-start"><div style="min-width:0;flex:1"><div class="t2" style="font-size:15px">${esc(firstName(e.uid))} · ${esc(e.place)}</div><div class="cp">${esc([`${clockShort(e.a)} – ${clockShort(e.b)}`, e.detail].filter(Boolean).join(' · '))}</div></div>${e.lat != null && e.lng != null ? `<a class="btn s g" href="${esc(L.directionsUrl(e.lat, e.lng))}" target="_blank" rel="noopener">${icon('nav', 14, 2)}${esc(t('Directions'))}</a>` : ''}</div>`).join('')}</div>`
-    : `<div class="cp" style="padding:0 4px 12px">${esc(t('Places, streets and ride times appear here when location is active.'))}</div>`;
-  const seen = `<div class="sec"><div class="t1">${esc(t('Location history'))}</div><span class="cp">${esc(longDate(day))}</span></div>
-    <div class="px">${seg('fd', [['today', t('Today')], ['yest', t('Yesterday')], [fd !== 'today' && fd !== 'yest' ? fd : 'older', t('Older')]], 'today').replace(/data-a="pick" data-k="fd" data-v="older"/, 'data-a="olderDays"')}</div>
-    <div class="gl card" style="margin:12px 22px 0;padding:16px 14px 12px">${any ? `${laneAxis(W)}${lanes(rows, W, d0)}` : ''}${entriesHtml}${histDays > 2 ? '' : `<div class="cp" style="padding:8px 4px 0">${icon('spark', 13, 2)} ${esc(t('Free keeps 2 days. Plus keeps 30.'))}</div>`}</div>`;
+    tabBody = mapCard + locRemSection;
+  } else {
+    // Location History tab
+    const histDays = S.info?.limits?.historyDays || 2, fd = F('fd', 'today');
+    const day = fd === 'today' ? Date.now() : fd === 'yest' ? Date.now() - 864e5 : new Date(fd + 'T12:00:00').getTime();
+    const dk = dayKey(day), d0 = startOfDay(day);
+    const W = Math.max(176, Math.min(480, window.innerWidth) - 124);
+    const rows = ms.map((m) => ({ name: m.name, color: colorOf(m), segs: (S.visits.find((v) => v.u === m.id && v.day === dk)?.segs) || [] }));
+    const any = rows.some((r) => r.segs.length);
+    const entries = L.locHistoryEntries(day);
+    const entriesHtml = entries.length
+      ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--hair);padding-top:10px">${entries.slice(0, 15).map((e) => `<div class="row2" style="align-items:flex-start"><div style="min-width:0;flex:1"><div class="t2" style="font-size:15px">${esc(firstName(e.uid))} · ${esc(e.place)}</div><div class="cp">${esc([`${clockShort(e.a)} – ${clockShort(e.b)}`, e.detail].filter(Boolean).join(' · '))}</div></div>${e.lat != null && e.lng != null ? `<a class="btn s g" href="${esc(L.directionsUrl(e.lat, e.lng))}" target="_blank" rel="noopener">${icon('nav', 14, 2)}${esc(t('Map'))}</a>` : ''}</div>`).join('')}</div>`
+      : `<div class="cp" style="padding:4px">${esc(t('Places, streets and ride times appear here when location sharing is on.'))}</div>`;
+    tabBody = `<div class="px scroll-x" style="margin-top:12px">
+        ${[['today', t('Today')], ['yest', t('Yesterday')], [fd !== 'today' && fd !== 'yest' ? fd : 'older', t('Pick date')]].map(([k, l]) => `<button type="button" class="chip ${fd === k ? 'on' : ''}" data-a="${k === 'older' ? 'olderDays' : 'pick'}" data-k="fd" data-v="${k}">${esc(l)}</button>`).join('')}
+      </div>
+      <div class="gl card" style="margin:12px 22px 0;padding:16px 14px 12px">${any ? `${laneAxis(W)}${lanes(rows, W, d0)}` : ''}${entriesHtml}${histDays > 2 ? '' : `<div class="cp" style="padding:8px 4px 0">${icon('spark', 13, 2)} ${esc(t('Free keeps 2 days. Plus keeps 30.'))}</div>`}</div>`;
+  }
 
   return {
     variant: 'fam', nav: 'f', title: t('Family'), keepScroll: true,
-    html: `<div class="tr"><div><div class="h1 s">${esc(t('Family'))}</div></div><span class="cp">${esc(t('{n} people', { n: ms.length }))}</span></div>${mapCard}${locRemSection}<div class="sec"><div class="t1">${esc(t('Family cards'))}</div></div><div class="px" style="display:flex;flex-direction:column;gap:12px">${cards}${addMemberBtn}</div>${seen}`,
+    html: `<div class="tr"><div><div class="h1 s">${esc(t('Family'))}</div></div>${headerRight}</div>`
+      + `<div class="px" style="margin-top:12px">${seg('fam_tab', [['people', t('People')], ['map', activeLocRems.length ? `${t('Live Map')} (${activeLocRems.length})` : t('Live Map')], ['history', t('History')]], 'people')}</div>`
+      + tabBody,
     mounted: (el) => {
       const box = el.querySelector('#kh_live_map');
       if (box) {
@@ -322,9 +320,10 @@ Object.assign(A, {
   lrDone: async (d) => { await C.completeLocRem(d.id, true); undoToast(t('Marked done'), () => C.undoLocRem(d.id)); },
   lrUndo: async (d) => { if (await C.undoLocRem(d.id)) toast(t('Restored')); },
   lrDel: async (d) => { await C.delCare(d.id); toast(t('Deleted')); },
+  lrToggleDone: () => { setF('lr_show_done', !F('lr_show_done', false)); emit(); },
   lrFocus: (d) => {
     const r = C.locRemList().find((x) => x.id === d.id);
-    if (r?.lat != null) { setMapCenter(r.lat, r.lng, 16); emit(); }
+    if (r?.lat != null) { setF('fam_tab', 'map'); setMapCenter(r.lat, r.lng, 16); emit(); }
   },
   flipShare: async () => {
     if (!S.prefs.share && !S.prefs.shareAsked) { openSheet('shareOpt'); return; }
