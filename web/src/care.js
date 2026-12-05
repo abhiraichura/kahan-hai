@@ -305,6 +305,13 @@ export async function saveMed(id, d) {
   }
   return recId;
 }
+export async function deleteMed(id) {
+  if (!id) return;
+  for (let i = 0; i < 4; i++) {
+    await syncCarePush(`${id}_d${i}`, { at: null }).catch(() => {});
+  }
+  await delCare(id);
+}
 export const medOnDay = (m, ds) => m.active && m.start <= ds && (!m.end || ds <= m.end) && (m.days === 'daily' || m.days.includes(dow(ds)));
 export function dosesOn(ds = todayStr()) {
   const log = doseLogMonth(ymOf(ds)).log?.[ds] || {}, out = [];
@@ -910,7 +917,7 @@ export function handoverText() {
   const ms = activeMembers(); if (ms.length) L.push(`${t('Family')}: ${ms.map((m) => m.name).join(', ')}`);
   const st = staffList().filter((s) => s.active); if (st.length) { L.push('', t('Helpers')); for (const s of st) L.push(`• ${s.name}${s.job ? ' (' + s.job + ')' : ''}${s.phone ? ' · ' + s.phone : ''}`); }
   const dl = dlvList(); if (dl.length) { L.push('', t('Deliveries')); for (const d of dl) L.push(`• ${d.name}: ${d.qty} ${d.unit}${d.vendor ? ' · ' + d.vendor : ''}${d.phone ? ' · ' + d.phone : ''}`); }
-  const md = medsList().filter((m) => m.active); if (md.length) { L.push('', t('Daily medicines')); for (const m of md) L.push(`• ${m.name}${m.strength ? ' ' + m.strength : ''} (${medWhoName(m.who)}): ${m.doses.map((x) => x.time).join(', ')}`); }
+  const md = medsList().filter((m) => m.active); if (md.length) { L.push('', t('Daily medicines')); for (const m of md) L.push(`• ${m.name}${m.strength ? ' ' + m.strength : ''} (${medWhoName(m)}): ${m.doses.map((x) => x.time).join(', ')}`); }
   const bl = billsList().filter((b) => !b.done).slice(0, 5); if (bl.length) { L.push('', t('Upcoming bills')); for (const b of bl) L.push(`• ${b.name}${b.amount ? ' ' + money(b.amount) : ''} — ${fmtDate(b.due)}`); }
   const ths = D.things().slice(0, 15); if (ths.length) { L.push('', t('Key places')); for (const th of ths) L.push(`• ${th.d.name}: ${D.whereIs(th)}`); }
   return L.join('\n');

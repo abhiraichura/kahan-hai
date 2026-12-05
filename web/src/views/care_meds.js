@@ -1,4 +1,4 @@
-import { S, emit, toast } from '../state.js';
+import { S, emit, toast, undoToast } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeSheet, backBar, field, input, textarea, select, seg, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc, clock } from '../util.js';
@@ -28,7 +28,7 @@ views.meds = () => {
   } else if (tab === 'list') {
     body = `${scopeBar}<div class="px" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">${meds.length ? meds.map((m) => {
       const days = C.medDaysLeft(m), fam = (m.notify || 'me') === 'family';
-      return `<div class="gl card s"><div class="row2"><button style="flex:1;text-align:left;min-width:0" data-a="mdEdit" data-id="${m.id}" type="button"><div class="t2">${esc(m.name)}${m.strength ? ' ' + esc(m.strength) : ''}</div><div class="cp">${esc([C.medWhoName(m), fam ? t('For family') : t('For me'), m.doses.map((x) => x.time).join(', '), m.stock != null ? `${m.stock} left (${days ?? 0}d)` : ''].filter(Boolean).join(' · '))}</div></button><button class="btn s g" data-a="mdRestockOpen" data-id="${m.id}" type="button">${esc(t('+ Stock'))}</button></div></div>`;
+      return `<div class="gl card s"><div class="row2"><button style="flex:1;text-align:left;min-width:0" data-a="mdEdit" data-id="${m.id}" type="button"><div class="t2">${esc(m.name)}${m.strength ? ' ' + esc(m.strength) : ''}</div><div class="cp">${esc([C.medWhoName(m), fam ? t('For family') : t('For me'), m.doses.map((x) => x.time).join(', '), m.stock != null ? `${m.stock} left (${days ?? 0}d)` : ''].filter(Boolean).join(' · '))}</div></button><div class="row" style="gap:6px"><button class="btn s g" data-a="mdRestockOpen" data-id="${m.id}" type="button">${esc(t('+ Stock'))}</button><button class="gb" data-a="mdDel" data-id="${m.id}" aria-label="${esc(t('Delete'))}" type="button" style="width:34px;height:34px">${icon('trash', 16, 2)}</button></div></div></div>`;
     }).join('') : empty('pill', t('No medicines yet'), '', btn(t('Add medicine'), 'mdAdd', { cls: 'ac' }))}</div>`;
   } else if (tab === 'records') {
     body = `<div class="px" style="margin-top:14px"><button class="btn s ac w" data-a="mrAdd" type="button">${icon('plus', 16, 2.2)}${esc(t('Add doctor visit / report'))}</button></div>
@@ -117,7 +117,7 @@ Object.assign(A, {
     });
     toast(t('Medicine saved & reminder scheduled'));
   },
-  mdDel: async (d) => { closeSheet(); await C.deleteMed(d.id); toast(t('Deleted')); },
+  mdDel: async (d) => { const snap = C.medById(d.id); closeSheet(); await C.deleteMed(d.id); if (snap) undoToast(t('Medicine deleted'), () => C.saveMed(snap.id, snap)); else toast(t('Deleted')); },
   mdMark: async (d) => { await C.doseMark(d.id, d.tm, C.todayStr(), d.s); },
   mdRestockOpen: (d) => { setF('mr_qty', '30'); openSheet('mdRestock', { id: d.id }); },
   mdRestockSave: async (d) => { closeSheet(); await C.medRestock(d.id, +F('mr_qty', 0)); toast(t('Stock updated')); },
