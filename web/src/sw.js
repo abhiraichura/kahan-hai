@@ -13,11 +13,12 @@ self.addEventListener('fetch', (e) => {
 });
 
 async function keyring(h) {
-  const [priv, pub, sess, me, extraKeys, rawKeys, names] = await Promise.all([
+  const [priv, pub, sess, me, extraKeys, rawKeys, names, remcache] = await Promise.all([
     kv.get('priv'), kv.get('pub'), kv.get('session'), kv.get('me'),
     h ? kv.get('hkeys:' + h) : null,
     h ? kv.get('hraw:' + h) : null,
     h ? kv.get('mnames:' + h) : null,
+    h ? kv.get('remcache:' + h) : null,
   ]);
   if (!sess) return null;
   const kr = new Keyring(priv, pub, sess.userId);
@@ -31,17 +32,36 @@ async function keyring(h) {
     if (home?.keys?.length) await kr.loadHome(h, home.keys).catch(() => {});
     if (extraKeys?.length) await kr.loadHome(h, extraKeys).catch(() => {});
   }
-  return { kr, sess, names: names || {} };
+  return { kr, sess, names: names || {}, remcache: remcache || {} };
+}
+
+function inferCategory(p, d) {
+  const tpl = (d?.tpl || p.c || '').toLowerCase();
+  if (tpl && tpl !== 'own') return tpl;
+  const id = String(p.id || '');
+  if (id === 'crem_outing_nudge') return 'outing';
+  if (id.startsWith('crem_care_md_') || id.startsWith('crem_care_mr_')) return 'medicine';
+  if (id.startsWith('crem_care_fn_')) return 'finance';
+  if (id.startsWith('crem_care_bl_')) return 'bill';
+  if (id.startsWith('crem_care_td_')) return 'todo';
+  if (id.startsWith('crem_care_fd_') || id.startsWith('exp_')) return 'food';
+  if (id.startsWith('crem_care_oc_')) return 'occasion';
+  if (id.startsWith('crem_care_up_')) return 'upkeep';
+  if (id.startsWith('crem_care_ve_')) return 'vault';
+  if (p.k === 'memory') return 'memory';
+  return 'own';
 }
 
 function targetRoute(p, d) {
   if (p.t === 'msg') return '/#/chat';
-  if (p.id === 'crem_outing_nudge' || d?.tpl === 'outing' || d?.tpl === 'buy') return '/#/errands';
-  if (d?.tpl === 'medicine' || String(p.id || '').startsWith('crem_care_md_') || String(p.id || '').startsWith('crem_care_mr_')) return '/#/meds';
-  if (d?.tpl === 'finance' || String(p.id || '').startsWith('crem_care_fn_')) return '/#/finances';
-  if (d?.tpl === 'bill' || String(p.id || '').startsWith('crem_care_bl_') || String(p.id || '').startsWith('crem_care_oc_') || String(p.id || '').startsWith('crem_care_td_')) return '/#/bills';
-  if (String(p.id || '').startsWith('crem_care_up_')) return '/#/upkeep';
-  if (String(p.id || '').startsWith('crem_care_ve_')) return '/#/vault';
+  const cat = inferCategory(p, d);
+  if (cat === 'outing' || cat === 'buy') return '/#/errands';
+  if (cat === 'medicine') return '/#/meds';
+  if (cat === 'finance') return '/#/finances';
+  if (cat === 'bill' || cat === 'todo' || cat === 'occasion') return '/#/bills';
+  if (cat === 'food') return '/#/food';
+  if (cat === 'upkeep') return '/#/upkeep';
+  if (cat === 'vault') return '/#/vault';
   if (p.t === 'due' && p.k === 'memory') return '/#/mem/' + p.id;
   if (p.k === 'care') return '/#/care';
   if (p.t === 'due' || p.t === 'rem_set') return '/#/home?notif=' + encodeURIComponent(p.id || '1');
@@ -51,56 +71,168 @@ function targetRoute(p, d) {
 function actionsFor(p, d) {
   if (p.t === 'msg') return [{ action: 'open_chat', title: 'Reply' }];
   if (p.t !== 'due') return [];
-  const tpl = d?.tpl || p._tpl || '';
-  if (tpl === 'medicine' || d?.medId) {
+  const cat = inferCategory(p, d);
+  if (cat === 'medicine' || d?.medId) {
     return [{ action: 'med_taken', title: 'Taken' }, { action: 'snooze_10', title: 'Snooze 10m' }];
   }
-  if (tpl === 'finance' || d?.finId || tpl === 'bill' || d?.billId) {
+  if (cat === 'finance' || d?.finId || cat === 'bill' || d?.billId) {
     return [{ action: 'bill_paid', title: 'Mark paid' }, { action: 'snooze_60', title: 'Snooze 1h' }];
   }
-  if (p.id === 'crem_outing_nudge' || tpl === 'outing' || tpl === 'buy') {
+  if (cat === 'outing' || cat === 'buy') {
     return [{ action: 'bought', title: 'Bought' }, { action: 'snooze_15', title: 'Snooze 15m' }];
   }
-  if (tpl === 'eat') {
+  if (cat === 'eat') {
     return [{ action: 'done', title: 'Done' }, { action: 'snooze_30', title: 'Snooze 30m' }];
   }
   return [{ action: 'done', title: 'Done' }, { action: 'snooze_10', title: 'Snooze 10m' }];
 }
 
+function formatReminder(cat, d, p, sender) {
+  let text = String(d?.text || d?.title || '').trim();
+  let who = d?.forWho || '';
+  const mBracket = text.match(/^\[([^\]]+)\]\s*(.+)$/);
+  if (mBracket) {
+    if (!who) who = mBracket[1];
+    text = mBracket[2];
+  }
+  const titleByCat = {
+    medicine: who ? `Medicine · ${who}` : 'Medicine reminder',
+    finance: 'Finance / EMI due',
+    bill: 'Bill payment due',
+    todo: 'To-do reminder',
+    food: 'Food expiring soon',
+    outing: 'Heading out list',
+    buy: 'Shopping reminder',
+    eat: 'Food spot reminder',
+    upkeep: 'Home upkeep due',
+    vault: 'Document expiring',
+    occasion: 'Upcoming occasion',
+    water: 'Water reminder',
+    call: sender ? `Call ${sender}` : 'Call reminder',
+  };
+  const fallbackBodyByCat = {
+    medicine: 'Check Medicines & Health to mark dose taken.',
+    finance: 'Check Finances & EMIs to view or mark paid.',
+    bill: 'Check Bills & Reminders to view or mark paid.',
+    todo: 'Check your To-do list to mark done.',
+    food: 'Check Food expiry to see what expires next.',
+    outing: 'Check your Heading out list for remaining items.',
+    buy: 'Check your shopping items.',
+    upkeep: 'Check Home upkeep for scheduled service.',
+    vault: 'Check Document vault for expiring document.',
+    occasion: 'Check Bills & Occasions for details.',
+  };
+  const title = titleByCat[cat] || (sender && p.o !== p._me ? `Reminder from ${sender}` : 'Home reminder');
+  const body = text || fallbackBodyByCat[cat] || (sender ? `From ${sender} — tap to view.` : 'Tap to view details.');
+  return { title, body };
+}
+
+async function openPayloadRecord(k, p) {
+  // 1. Primary E2EE record decryption
+  try {
+    return await k.kr.openRecord(p.h, p.id, {
+      aud: p.a || 'home',
+      ver: p.ver,
+      ct: p.ct,
+      owner_id: p.o,
+      wraps: p.w ? { [k.sess.userId]: p.w } : null,
+    });
+  } catch {}
+  // 2. Fallback: try decrypting with any cached home key version (handles rotated home keys)
+  if (k.kr.hasHome(p.h) && p.ct) {
+    try { return await k.kr.openHomeAny(p.h, p.ct, 'rec', p.id); } catch {}
+  }
+  // 3. Fallback: local device cache populated whenever app syncs/saves (fixes iOS Safari SW CryptoKey limits on aud='me')
+  if (k.remcache && p.id && k.remcache[p.id]) {
+    return k.remcache[p.id];
+  }
+  return null;
+}
+
 async function describe(p) {
   if (p.t === 'test') return { title: 'Kahan Hai', body: 'Notifications are working on this phone.', tag: 'kh-test', route: '/#/settings', actions: [] };
   if (p.t === 'wrap') return { title: 'Today at home', body: `${p.things} things moved, ${p.done} reminders done.`, tag: 'wrap', route: '/#/home', actions: [] };
-  const tag = p.t === 'due' ? `${p.id || 'due'}-${p.at || Date.now()}` : (p.id || ('kh-' + Date.now()));
+
+  // Non-interval reminders reuse p.id as tag so 10-min nags replace/update instead of stacking duplicate banners.
+  // Repeating interval nudges (Heading out / every N min) use a unique timestamp tag so each interval chimes.
+  const isInterval = !!p.int || p.id === 'crem_outing_nudge';
+  const tag = p.t === 'due'
+    ? (isInterval ? `${p.id || 'due'}-${p.at || Date.now()}` : (p.id || ('kh-' + Date.now())))
+    : (p.id || ('kh-' + Date.now()));
+
   const k = await keyring(p.h).catch(() => null);
-  if (!k) return { title: p.t === 'msg' ? 'Family chat' : 'Kahan Hai reminder', body: 'Open Kahan Hai to read it.', tag, route: targetRoute(p, null), actions: actionsFor(p, null) };
-  try {
-    if (p.t === 'msg') {
-      const sender = k.names[p.u] || 'Family chat';
-      if (!k.kr.hasHome(p.h)) return { title: sender, body: 'New message from your family', tag, route: '/#/chat', actions: actionsFor(p, null) };
-      const d = p.ver && k.kr.homeKey(p.h, p.ver)
-        ? await k.kr.openHome(p.h, p.ver, p.ct, 'msg', p.id)
-        : await k.kr.openHomeAny(p.h, p.ct, 'msg', p.id);
-      const body = d.k === 'text' ? d.t : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Sent a photo' : d.k === 'poll' ? `Poll: ${d.q}` : 'New message';
-      return { title: sender, body, tag, route: '/#/chat', actions: actionsFor(p, d) };
-    }
-    if (p.t === 'due' || p.t === 'rem_set') {
-      const d = await k.kr.openRecord(p.h, p.id, { aud: p.a || 'home', ver: p.ver, ct: p.ct, wraps: p.w ? { [k.sess.userId]: p.w } : null });
-      const route = targetRoute(p, d);
-      const actions = actionsFor(p, d);
-      const meta = { _medId: d.medId || '', _medTime: d.medTime || '', _todoId: d.todoId || '', _billId: d.billId || '', _finId: d.finId || '', _tpl: d.tpl || '' };
-      if (p.t === 'rem_set') return { title: `Reminder from ${k.names[p.o] || 'family'}`, body: d.text || 'Open Kahan Hai to see it.', tag: 'set-' + tag, route, actions: [], meta };
-      if (p.k === 'reminder') {
-        const title = d.tpl === 'medicine' ? 'Medicine reminder' : d.tpl === 'finance' ? 'Finance / EMI due' : d.tpl === 'bill' ? 'Bill due' : d.tpl === 'outing' ? 'Heading out' : d.tpl === 'buy' ? 'Shopping reminder' : d.tpl === 'eat' ? 'Food spot reminder' : 'Reminder';
-        return { title, body: d.text || 'Time for your reminder', tag, route, actions, meta };
+  const catFallback = inferCategory(p, null);
+  if (!k) {
+    const f = formatReminder(catFallback, null, p, '');
+    return {
+      title: p.t === 'msg' ? 'Family chat' : f.title,
+      body: p.t === 'msg' ? 'New message from your family' : f.body,
+      tag,
+      route: targetRoute(p, null),
+      actions: actionsFor(p, null),
+    };
+  }
+
+  const pWithMe = { ...p, _me: k.sess.userId };
+  const sender = k.names[p.u || p.o] || '';
+
+  if (p.t === 'msg') {
+    const title = sender || 'Family chat';
+    try {
+      if (k.kr.hasHome(p.h)) {
+        const d = p.ver && k.kr.homeKey(p.h, p.ver)
+          ? await k.kr.openHome(p.h, p.ver, p.ct, 'msg', p.id)
+          : await k.kr.openHomeAny(p.h, p.ct, 'msg', p.id);
+        const body = d.k === 'text' ? d.t : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Sent a photo' : d.k === 'poll' ? `Poll: ${d.q}` : 'New message';
+        return { title, body, tag, route: '/#/chat', actions: actionsFor(p, d) };
       }
-      if (p.k === 'memory') {
-        const title = d.type === 'place' ? 'Did you go?' : d.type === 'lent' ? 'Time to ask for it back' : 'Memory reminder';
-        return { title, body: d.type === 'place' ? `Did you go to ${d.title}?` : d.title, tag, route, actions, meta };
-      }
-      if (p.k === 'care') return { title: d.title || d.name || 'Care reminder', body: d.note || 'Open Care to check.', tag, route, actions, meta };
+    } catch {}
+    return { title, body: 'New message in family chat', tag, route: '/#/chat', actions: actionsFor(p, null) };
+  }
+
+  if (p.t === 'due' || p.t === 'rem_set') {
+    const d = await openPayloadRecord(k, p);
+    const cat = inferCategory(p, d);
+    const route = targetRoute(p, d);
+    const actions = actionsFor(p, d);
+    const meta = {
+      _medId: d?.medId || '',
+      _medTime: d?.medTime || '',
+      _todoId: d?.todoId || '',
+      _billId: d?.billId || '',
+      _finId: d?.finId || '',
+      _tpl: cat,
+    };
+
+    if (p.t === 'rem_set') {
+      const f = formatReminder(cat, d, pWithMe, sender);
+      return {
+        title: sender ? `New ${cat === 'medicine' ? 'medicine' : 'reminder'} from ${sender}` : `New ${f.title}`,
+        body: f.body,
+        tag: 'set-' + tag,
+        route,
+        actions: [],
+        meta,
+      };
     }
-  } catch {}
-  return { title: p.t === 'msg' ? (k.names[p.u] || 'Family chat') : 'You have a reminder', body: 'Open Kahan Hai to read it.', tag, route: targetRoute(p, null), actions: actionsFor(p, null) };
+
+    if (p.k === 'memory') {
+      const title = d?.type === 'place' ? 'Did you go?' : d?.type === 'lent' ? 'Time to ask for it back' : 'Memory Bank';
+      const body = d?.title ? (d.type === 'place' ? `Did you go to ${d.title}?` : d.title) : 'Check Memory Bank for details.';
+      return { title, body, tag, route, actions, meta };
+    }
+
+    if (p.k === 'care') {
+      const f = formatReminder(cat, d, pWithMe, sender);
+      return { title: d?.title || d?.name || f.title, body: d?.note || f.body, tag, route, actions, meta };
+    }
+
+    const f = formatReminder(cat, d, pWithMe, sender);
+    return { title: f.title, body: f.body, tag, route, actions, meta };
+  }
+
+  const f = formatReminder(catFallback, null, pWithMe, sender);
+  return { title: f.title, body: f.body, tag, route: targetRoute(p, null), actions: actionsFor(p, null) };
 }
 
 self.addEventListener('push', (e) => {
@@ -110,12 +242,13 @@ self.addEventListener('push', (e) => {
       const m = await describe(p);
       const data = { ...p, ...(m.meta || {}), _route: m.route };
       const opts = { body: m.body, tag: m.tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data };
-      if (p.nag) opts.renotify = true;
+      if (p.nag || p.int) opts.renotify = true;
       if (m.actions?.length) opts.actions = m.actions;
       try { await self.registration.showNotification(m.title, opts); }
       catch { delete opts.actions; delete opts.renotify; await self.registration.showNotification(m.title, opts); }
     } catch {
-      await self.registration.showNotification('Kahan Hai', { body: 'You have a new update.', icon: '/icons/icon-192.png', data: p });
+      const fallback = formatReminder(inferCategory(p, null), null, p, '');
+      await self.registration.showNotification(fallback.title, { body: fallback.body, icon: '/icons/icon-192.png', data: p });
     }
   })());
 });

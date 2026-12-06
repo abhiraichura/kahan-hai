@@ -54,7 +54,7 @@ export async function tick(env, t = Date.now(), o = {}) {
     const wraps = r.wraps ? parse(r.wraps) : null;
     const targets = await recipientsOf(r, meta);
     for (const uidTarget of targets) {
-      await send(uidTarget, { t: 'due', h: r.home_id, id: r.id, k: r.kind, ct: r.ct, ver: r.ver, w: wraps ? wraps[uidTarget] : undefined, o: r.owner_id, a: r.aud, ask: meta.ask ? 1 : 0, at: r.due }, { urgency: 'high', ttl: 6 * 3600 });
+      await send(uidTarget, { t: 'due', h: r.home_id, id: r.id, k: r.kind, ct: r.ct, ver: r.ver, w: wraps ? wraps[uidTarget] : undefined, o: r.owner_id, a: r.aud, ask: meta.ask ? 1 : 0, c: meta.cat || '', int: meta.repeat === 'interval' ? 1 : 0, at: r.due }, { urgency: 'high', ttl: 6 * 3600 });
       await notifyHub(env, r.home_id, { t: 'due', id: r.id, to: uidTarget, rev, kind: r.kind }, null);
     }
   }
@@ -67,7 +67,7 @@ export async function tick(env, t = Date.now(), o = {}) {
     const meta = parse(r.meta);
     const targets = await recipientsOf(r, meta);
     for (const uidTarget of targets) {
-      await send(uidTarget, { t: 'due', h: r.home_id, id: r.id, k: r.kind, ct: r.ct, ver: r.ver, w: wraps ? wraps[uidTarget] : undefined, o: r.owner_id, a: r.aud, ask: 1, nag: 1, at: r.fired_at || t }, { urgency: 'high', ttl: 3600 });
+      await send(uidTarget, { t: 'due', h: r.home_id, id: r.id, k: r.kind, ct: r.ct, ver: r.ver, w: wraps ? wraps[uidTarget] : undefined, o: r.owner_id, a: r.aud, ask: 1, nag: 1, c: meta.cat || '', int: meta.repeat === 'interval' ? 1 : 0, at: r.fired_at || t }, { urgency: 'high', ttl: 3600 });
       await notifyHub(env, r.home_id, { t: 'due', id: r.id, to: uidTarget, nag: 1, kind: r.kind }, null);
     }
   }

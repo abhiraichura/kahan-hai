@@ -190,7 +190,39 @@ async function ingest(items) {
     if (r) S.rec.set(row.id, r); else S.rec.delete(row.id);
   }
 }
-let saveT; const saveCache = () => { clearTimeout(saveT); saveT = setTimeout(() => kv.set('cache:' + S.hid, { rev: S.rev, items: [...S.sealed.values()] }).catch(() => {}), 400); };
+let saveT;
+const saveRemCache = () => {
+  if (!S.hid) return;
+  const map = {};
+  for (const r of S.rec.values()) {
+    if (r.kind === 'reminder' || r.kind === 'memory' || r.kind === 'care') {
+      const d = r.d || {};
+      if (d.text || d.title || d.name) {
+        map[r.id] = {
+          text: d.text || '',
+          title: d.title || d.name || '',
+          tpl: d.tpl || r.meta?.cat || '',
+          type: d.type || '',
+          note: d.note || '',
+          forWho: d.forWho || d.whoName || '',
+          medId: d.medId || '',
+          medTime: d.medTime || '',
+          todoId: d.todoId || '',
+          billId: d.billId || '',
+          finId: d.finId || '',
+        };
+      }
+    }
+  }
+  kv.set('remcache:' + S.hid, map).catch(() => {});
+};
+const saveCache = () => {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    kv.set('cache:' + S.hid, { rev: S.rev, items: [...S.sealed.values()] }).catch(() => {});
+    saveRemCache();
+  }, 300);
+};
 let syncing = null;
 export function syncRecords() {
   if (syncing) return syncing;

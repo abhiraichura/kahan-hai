@@ -10,37 +10,86 @@ import { pushState, enablePush } from '../push.js';
 let homePush = ''; let homePushAt = 0;
 
 const roomsForHouse = () => D.rooms().map((r) => ({ id: r.id, name: D.roomName(r), n: D.thingsIn(r.id).length }));
+
+function remCategory(r) {
+  const tpl = String(r?.d?.tpl || r?.meta?.cat || '').toLowerCase();
+  if (tpl && tpl !== 'own') return tpl;
+  const id = String(r?.id || '');
+  if (id === 'crem_outing_nudge') return 'outing';
+  if (id.startsWith('crem_care_md_') || id.startsWith('crem_care_mr_')) return 'medicine';
+  if (id.startsWith('crem_care_fn_')) return 'finance';
+  if (id.startsWith('crem_care_bl_')) return 'bill';
+  if (id.startsWith('crem_care_td_')) return 'todo';
+  if (id.startsWith('crem_care_fd_') || id.startsWith('exp_')) return 'food';
+  if (id.startsWith('crem_care_oc_')) return 'occasion';
+  if (id.startsWith('crem_care_up_')) return 'upkeep';
+  if (id.startsWith('crem_care_ve_')) return 'vault';
+  return 'own';
+}
+
+function remTheme(r) {
+  const cat = remCategory(r);
+  const map = {
+    medicine: { label: t('Medicine'), ic: 'pill', tone: 'rose', accent: '#E04F67', bg: 'rgba(253,235,239,.86)', border: 'rgba(224,79,103,.38)', text: '#9E2944', goTo: 'meds', act: t('Taken') },
+    finance:  { label: t('Finance'), ic: 'wallet', tone: 'amber', accent: '#D68512', bg: 'rgba(254,244,223,.88)', border: 'rgba(214,133,18,.40)', text: '#8A5309', goTo: 'finances', act: t('Mark paid') },
+    bill:     { label: t('Bill'), ic: 'card', tone: 'amber', accent: '#D68512', bg: 'rgba(254,244,223,.88)', border: 'rgba(214,133,18,.40)', text: '#8A5309', goTo: 'bills', act: t('Mark paid') },
+    food:     { label: t('Grocery & food'), ic: 'leaf', tone: 'green', accent: '#268553', bg: 'rgba(230,246,237,.88)', border: 'rgba(38,133,83,.38)', text: '#185E3A', goTo: 'food', act: t('Done') },
+    grocery:  { label: t('Grocery'), ic: 'cart', tone: 'green', accent: '#268553', bg: 'rgba(230,246,237,.88)', border: 'rgba(38,133,83,.38)', text: '#185E3A', goTo: 'groceries', act: t('Bought') },
+    outing:   { label: t('Heading out'), ic: 'bag', tone: 'teal', accent: '#1D6A56', bg: 'rgba(224,243,238,.88)', border: 'rgba(29,106,86,.38)', text: '#134E3F', goTo: 'errands', act: t('Bought') },
+    buy:      { label: t('Shopping'), ic: 'cart', tone: 'teal', accent: '#1D6A56', bg: 'rgba(224,243,238,.88)', border: 'rgba(29,106,86,.38)', text: '#134E3F', goTo: 'errands', act: t('Bought') },
+    todo:     { label: t('To-do'), ic: 'check', tone: 'lav', accent: '#6A55E8', bg: 'rgba(239,235,255,.88)', border: 'rgba(106,85,232,.36)', text: '#4B36B8', goTo: 'bills', act: t('Done') },
+    upkeep:   { label: t('Upkeep'), ic: 'wrench', tone: 'amber', accent: '#C67B10', bg: 'rgba(254,244,223,.88)', border: 'rgba(198,123,16,.38)', text: '#8A5309', goTo: 'upkeep', act: t('Done') },
+    vault:    { label: t('Document'), ic: 'lock', tone: 'rose', accent: '#D64560', bg: 'rgba(253,235,239,.86)', border: 'rgba(214,69,96,.38)', text: '#9E2944', goTo: 'vault', act: t('Done') },
+    occasion: { label: t('Occasion'), ic: 'gift', tone: 'lav', accent: '#6A55E8', bg: 'rgba(239,235,255,.88)', border: 'rgba(106,85,232,.36)', text: '#4B36B8', goTo: 'bills', act: t('Done') },
+    eat:      { label: t('Food spot'), ic: 'food', tone: 'green', accent: '#268553', bg: 'rgba(230,246,237,.88)', border: 'rgba(38,133,83,.38)', text: '#185E3A', goTo: 'memory', act: t('Done') },
+    water:    { label: t('Water'), ic: 'drop', tone: 'teal', accent: '#2382B8', bg: 'rgba(230,244,252,.88)', border: 'rgba(35,130,184,.36)', text: '#1A567C', goTo: '', act: t('Done') },
+    call:     { label: t('Call'), ic: 'chat', tone: 'lav', accent: '#2C6FD1', bg: 'rgba(232,241,253,.88)', border: 'rgba(44,111,209,.36)', text: '#1E4D94', goTo: '', act: t('Done') },
+  };
+  return map[cat] || { label: t('Reminder'), ic: 'bell', tone: 'lav', accent: '#6A55E8', bg: 'rgba(239,235,255,.86)', border: 'rgba(106,85,232,.34)', text: '#4B36B8', goTo: '', act: t('Done') };
+}
+
+function splitRemText(r) {
+  let text = String(r?.d?.text || '').trim();
+  let who = r?.d?.forWho || '';
+  const m = text.match(/^\[([^\]]+)\]\s*(.+)$/);
+  if (m) {
+    if (!who) who = m[1];
+    text = m[2];
+  }
+  return { who, text };
+}
+
 const resultRow = (r) => {
-  const th = r.kind === 'thing', m = r.kind === 'memory', ty = D.MEM_TYPES.find((x) => x.k === r.d.type);
+  const th = r.kind === 'thing', ty = D.MEM_TYPES.find((x) => x.k === r.d.type);
   return `<button class="thing gl" data-a="${th ? 'thing' : 'mem'}" data-id="${r.id}" type="button"><span class="ib">${th ? objSvg(D.objKey(r.d.name), 34, 28) : icon(ty?.ic || 'mark', 20, 1.9)}</span><span class="tt"><div class="t2">${esc(r.d.name || r.d.title)}</div><div class="cp">${esc(th ? D.whereIs(r) : [ty && t(ty.one), r.d.area].filter(Boolean).join(', '))}</div></span>${icon('chev', 18, 2)}</button>`;
 };
+
 views.home = () => {
   if (Date.now() - homePushAt > 12000) { homePushAt = Date.now(); pushState().then((s) => { if (s !== homePush) { homePush = s; emit(); } }); }
   const me = memberById(S.me.id), rs = roomsForHouse(), att = D.attention(), q = F('q', ''), found = q ? D.search(q) : [];
   const total = D.things().length, name = me?.name || S.me.name || '';
   const head = `<div class="tr"><button class="hm" data-a="openHomes" type="button">${esc(homeName())} ${icon('chev', 14, 2.4).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button><div class="row" style="gap:8px">${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}</div></div>`;
-  const hi = `<div class="px" style="margin-top:12px"><div class="h1 s">${esc(t('Namaste, {n}', { n: name.split(' ')[0] }))}</div><div class="cp" style="margin-top:3px;font-size:14px">${esc(longDate(Date.now()))}</div></div>`;
-  const search = `<div class="sr gl" style="margin-top:14px">${icon('search', 19, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Where is the passport?'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15.5px;font-weight:500;color:var(--ink);outline:none"><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 18, 2)}</button></div>`;
+  const hi = `<div class="px" style="margin-top:10px"><div class="h1 s">${esc(t('Namaste, {n}', { n: name.split(' ')[0] }))}</div><div class="cp" style="margin-top:2px;font-size:13.5px">${esc(longDate(Date.now()))}</div></div>`;
+  const search = `<div class="sr gl" style="margin-top:12px">${icon('search', 19, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Where is the passport?'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15.5px;font-weight:500;color:var(--ink);outline:none"><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 18, 2)}</button></div>`;
   let body;
   if (q) {
     body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${found.length ? found.map(resultRow).join('') : `<div class="cp" style="padding:8px 6px">${esc(t('Nothing called that yet.'))} <button class="link" data-a="addNamed" type="button">${esc(t('Add “{x}”', { x: q }))}</button></div>`}</div>`;
   } else {
     const extra = rs.slice(4), emptyHouse = rs.length === 0;
-    // Show at most ONE highest-priority live status banner to avoid stacked banner clutter
     let liveBanner = '';
     if (S.ui.geoAlert) {
       const g = S.ui.geoAlert, dir = L.directionsUrl(g.lat, g.lng);
-      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;box-shadow:0 8px 26px rgba(245,181,68,.2),inset 0 0 0 1.5px rgba(245,181,68,.65)"><div class="row2" style="align-items:flex-start"><div class="row" style="gap:10px;min-width:0;flex:1"><span class="ib amber" style="width:36px;height:36px;border-radius:12px">${icon('pin', 18, 2)}</span><div style="min-width:0"><div class="lbl">${esc(g.title)}</div><div class="t2" style="margin-top:2px">${esc(g.body)}</div></div></div><button class="gb" data-a="dismissGeo" type="button" style="width:30px;height:30px">${icon('x', 15, 2)}</button></div><div class="row" style="gap:8px;margin-top:10px">${g.locRemId ? `<button class="btn s ac" data-a="lrDoneDismiss" data-id="${esc(g.locRemId)}" type="button">${icon('check', 14, 2.5)}${esc(t('Bought / Done'))}</button>` : ''}${dir ? `<a class="btn s g" href="${esc(dir)}" target="_blank" rel="noopener">${icon('nav', 14, 2)}${esc(t('Directions'))}</a>` : ''}</div></div>`;
+      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:12px 14px;border-left:4px solid #D68512;box-shadow:0 8px 24px rgba(214,133,18,.15),inset 0 0 0 1px rgba(214,133,18,.4)"><div class="row2" style="align-items:flex-start"><div class="row" style="gap:9px;min-width:0;flex:1"><span class="ib amber" style="width:32px;height:32px;border-radius:10px">${icon('pin', 16, 2)}</span><div style="min-width:0"><div class="cp" style="font-weight:700;color:#8A5309">${esc(g.title)}</div><div class="t2" style="font-size:15px;margin-top:1px">${esc(g.body)}</div></div></div><button class="gb" data-a="dismissGeo" type="button" style="width:28px;height:28px">${icon('x', 14, 2)}</button></div><div class="row" style="gap:7px;margin-top:9px">${g.locRemId ? `<button class="btn s ac" data-a="lrDoneDismiss" data-id="${esc(g.locRemId)}" type="button" style="height:32px;padding:0 12px;font-size:13px">${icon('check', 13, 2.5)}${esc(t('Bought / Done'))}</button>` : ''}${dir ? `<a class="btn s g" href="${esc(dir)}" target="_blank" rel="noopener" style="height:32px;padding:0 12px;font-size:13px">${icon('nav', 13, 2)}${esc(t('Directions'))}</a>` : ''}</div></div>`;
     } else if (C.outingActive()) {
       const o = C.outingState(), sn = o?.snoozedUntil > Date.now();
-      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;box-shadow:0 8px 26px rgba(29,106,86,.12),inset 0 0 0 1.5px rgba(29,106,86,.4)"><div class="row2"><div class="row" style="gap:10px;min-width:0"><span class="ib teal" style="width:36px;height:36px;border-radius:12px">${icon('bag', 18, 1.9)}</span><div style="min-width:0"><div class="t2">${esc(t('Heading out · {n} left', { n: C.outingLeft().length }))}</div><div class="cp">${esc(sn ? t('Snoozed until {t}', { t: clock(o.snoozedUntil) }) : t('Every {i} min until {u}', { i: o.interval || 15, u: clockShort(o.until) }))}</div></div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="erSnoozeOpen" type="button" style="padding:0 11px">${esc(t('Snooze'))}</button><button class="btn s ac" data-a="goto" data-to="errands" type="button" style="padding:0 13px">${esc(t('List'))}</button></div></div></div>`;
+      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:12px 14px;border-left:4px solid #1D6A56;box-shadow:0 8px 24px rgba(29,106,86,.11),inset 0 0 0 1px rgba(29,106,86,.32)"><div class="row2"><div class="row" style="gap:9px;min-width:0"><span class="ib teal" style="width:32px;height:32px;border-radius:10px">${icon('bag', 16, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(t('Heading out · {n} left', { n: C.outingLeft().length }))}</div><div class="cp">${esc(sn ? t('Snoozed until {t}', { t: clock(o.snoozedUntil) }) : t('Every {i} min until {u}', { i: o.interval || 15, u: clockShort(o.until) }))}</div></div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="erSnoozeOpen" type="button" style="height:32px;padding:0 10px;font-size:13px">${esc(t('Snooze'))}</button><button class="btn s ac" data-a="goto" data-to="errands" type="button" style="height:32px;padding:0 12px;font-size:13px">${esc(t('List'))}</button></div></div></div>`;
     } else if (C.awayActive()) {
-      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;box-shadow:inset 0 0 0 1.5px rgba(106,85,232,.38)"><div class="row2"><div class="row" style="gap:10px"><span class="ib lav" style="width:36px;height:36px;border-radius:12px">${icon('plane', 18, 1.9)}</span><div><div class="t2">${esc(t('You are away'))}</div><div class="cp">${esc(t('Everyone has what they need.'))}</div></div></div><button class="btn s g" data-a="goto" data-to="leave" type="button">${esc(t('Open'))}</button></div></div>`;
+      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:12px 14px;border-left:4px solid #6A55E8;box-shadow:inset 0 0 0 1px rgba(106,85,232,.35)"><div class="row2"><div class="row" style="gap:9px"><span class="ib lav" style="width:32px;height:32px;border-radius:10px">${icon('plane', 16, 1.9)}</span><div><div class="t2" style="font-size:15px">${esc(t('You are away'))}</div><div class="cp">${esc(t('Everyone has what they need.'))}</div></div></div><button class="btn s g" data-a="goto" data-to="leave" type="button" style="height:32px;padding:0 12px;font-size:13px">${esc(t('Open'))}</button></div></div>`;
     } else if (homePush === 'off') {
-      liveBanner = `<div class="gl card s" style="margin:12px 22px 0"><div class="row2"><div class="row" style="gap:10px;min-width:0"><span class="ib amber" style="width:36px;height:36px;border-radius:12px">${icon('bell', 18, 2)}</span><div style="min-width:0"><div class="t2">${esc(t('Turn on notifications'))}</div><div class="cp">${esc(t('For reminders when the app is closed'))}</div></div></div><button class="btn s ac" data-a="homeEnablePush" type="button">${esc(t('Enable'))}</button></div></div>`;
+      liveBanner = `<div class="gl card s" style="margin:12px 22px 0;padding:12px 14px"><div class="row2"><div class="row" style="gap:9px;min-width:0"><span class="ib amber" style="width:32px;height:32px;border-radius:10px">${icon('bell', 16, 2)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(t('Turn on notifications'))}</div><div class="cp">${esc(t('For reminders when the app is closed'))}</div></div></div><button class="btn s ac" data-a="homeEnablePush" type="button" style="height:32px;padding:0 12px;font-size:13px">${esc(t('Enable'))}</button></div></div>`;
     }
 
-    const houseCard = `<div class="gl card" style="margin:14px 22px 0;border-radius:28px;padding:12px 12px 10px"><div class="row2" style="padding:2px 6px 0"><div><div class="t2">${esc(homeName())}</div><div class="cp" style="margin-top:1px">${esc(t('{r} rooms · {n} things', { r: rs.length, n: total }))}</div></div>${stack(activeMembers().slice(0, 4).map((m) => [m.name, colorOf(m)]), 26)}</div>
+    const houseCard = `<div class="gl card" style="margin:12px 22px 0;border-radius:28px;padding:12px 12px 10px"><div class="row2" style="padding:2px 6px 0"><div><div class="t2">${esc(homeName())}</div><div class="cp" style="margin-top:1px">${esc(t('{r} rooms · {n} things', { r: rs.length, n: total }))}</div></div>${stack(activeMembers().slice(0, 4).map((m) => [m.name, colorOf(m)]), 26)}</div>
       <div style="height:218px;margin-top:2px">${house(rs, null, '4 8 332 286')}</div>
       ${emptyHouse ? `<div style="padding:0 6px 6px">${btn(t('Add your first room'), 'openRooms', { cls: 'w s' })}</div>` : (extra.length || isManager()) ? `<div class="stripe" style="padding:0 4px 4px">${extra.map((r) => `<button class="chip" data-a="room" data-id="${r.id}" type="button">${esc(r.name)} <span class="cp">${r.n}</span></button>`).join('')}${isManager() ? `<button class="chip" data-a="openRooms" type="button">${icon('plus', 14, 2.2)}${esc(t('Room'))}</button>` : ''}</div>` : ''}</div>`;
 
@@ -49,36 +98,59 @@ views.home = () => {
       <button class="gl card s row" data-a="goto" data-to="errands" type="button" style="gap:10px;padding:12px 14px;border-radius:20px;text-align:left"><span class="ib teal" style="width:34px;height:34px;border-radius:11px">${icon('bag', 17, 2)}</span><span class="t2" style="font-size:14.5px">${esc(t('Heading out'))}</span></button>
     </div>`;
 
-    body = liveBanner + houseCard + attentionCard(att) + quickRow;
+    // Reminders FIRST right after Search bar, then Home layout!
+    body = liveBanner + attentionCard(att) + houseCard + quickRow;
   }
   return { html: head + hi + search + body, nav: 'h', variant: '', title: homeName(), keepScroll: true };
 };
+
 function attentionCard(att) {
   if (!att.length) return '';
-  const a = att[0], label = { yes: t('Needs your yes'), went: t('Did you go?'), join: t('Someone new'), key: t('On a new phone'), done: t('Reminder'), low: t('Running low') }[a.k] || t('Needs you');
-  const more = att.length > 1 ? `<button class="link cp" data-a="openBell" type="button">${esc(t('{n} more', { n: att.length - 1 }))}</button>` : '';
-  return `<div class="gl gs card" style="margin:14px 22px 0;box-shadow:0 10px 34px rgba(90,70,160,.10),inset 0 0 0 1.5px rgba(245,181,68,.55)"><div class="row2"><div class="lbl">${esc(label)}</div>${more}</div>${attItem(a)}</div>`;
-}
-function attItem(a) {
-  const mem = a.mem;
-  if (a.k === 'yes') return `<div class="t1" style="margin-top:4px">${esc(mem.d.title)}${mem.d.planAt ? `, <span style="font-weight:500">${esc(clockShort(mem.d.planAt))}</span>` : ''}</div><div class="cp">${esc(t('{n} asks: are you in?', { n: firstName(mem.owner) }))}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s" data-a="rsvp" data-id="${mem.id}" data-v="in" type="button">${esc(t('I’m in'))}</button><button class="btn s g" data-a="rsvp" data-id="${mem.id}" data-v="maybe" type="button">${esc(t('Maybe'))}</button></div>`;
-  if (a.k === 'went') return `<div class="t1" style="margin-top:4px">${esc(t('Did you go to {x}?', { x: mem.d.title }))}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s" data-a="went" data-id="${mem.id}" type="button">${esc(t('Yes, we went'))}</button><button class="btn s g" data-a="notWent" data-id="${mem.id}" type="button">${esc(t('Not yet'))}</button></div>`;
-  if (a.k === 'join') return `<div class="t1" style="margin-top:4px">${esc(a.text)}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s" data-a="approve" data-id="${a.m.id}" type="button">${esc(t('Approve'))}</button><button class="btn s g" data-a="openInvite" type="button">${esc(t('Look'))}</button></div>`;
-  if (a.k === 'key') return `<div class="t1" style="margin-top:4px">${esc(a.text)}</div><div class="cp">${esc(t('Share access so their things open on the new phone.'))}</div><div style="margin-top:12px"><button class="btn s" data-a="shareAccess" data-id="${a.m.id}" type="button">${esc(t('Share access'))}</button></div>`;
+  const a = att[0];
+  const more = att.length > 1 ? `<button class="link cp" data-a="openBell" type="button" style="font-weight:700">${esc(t('{n} more', { n: att.length - 1 }))}</button>` : '';
   if (a.k === 'done') {
-    const tpl = a.r.d?.tpl || '';
-    const goTo = tpl === 'medicine' ? 'meds' : tpl === 'finance' ? 'finances' : tpl === 'bill' ? 'bills' : tpl === 'outing' || tpl === 'buy' ? 'errands' : tpl === 'eat' ? 'memory' : '';
-    const primaryLabel = tpl === 'medicine' ? t('Taken') : (tpl === 'finance' || tpl === 'bill') ? t('Mark paid') : (tpl === 'buy' || tpl === 'outing') ? t('Bought') : t('Done');
-    return `<div class="t1" style="margin-top:4px">${esc(a.r.d.text)}</div>
-      <div class="cp">${esc(a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }))}${a.r.firedAt ? ` · ${esc(ago(a.r.firedAt))}` : ''}</div>
-      <div class="stripe" style="margin-top:12px">
-        <button class="btn s ac" data-a="bellAct" data-id="${a.r.id}" type="button">${icon('check', 14, 2.5)}${esc(primaryLabel)}</button>
-        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button">${esc(t('Snooze 10m'))}</button>
-        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="60" type="button">${esc(t('1h'))}</button>
-        ${goTo ? `<button class="btn s g" data-a="goto" data-to="${goTo}" type="button">${esc(t('Open'))}</button>` : ''}
+    const th = remTheme(a.r);
+    return `<div class="gl gs card s" style="margin:12px 22px 0;padding:12px 14px;background:${th.bg};border-left:4px solid ${th.accent};box-shadow:0 8px 24px rgba(31,27,46,.07),inset 0 0 0 1px ${th.border}">
+      <div class="row2" style="margin-bottom:6px">
+        <div class="row" style="gap:7px;min-width:0">
+          <span class="ib ${th.tone}" style="width:24px;height:24px;border-radius:8px">${icon(th.ic, 13, 2.2)}</span>
+          <span style="font-size:12px;font-weight:800;letter-spacing:.02em;color:${th.text};text-transform:uppercase">${esc(th.label)}</span>
+        </div>
+        ${more}
+      </div>
+      ${attItem(a, th)}
+    </div>`;
+  }
+  const metaByK = {
+    yes: { label: t('Needs your yes'), accent: '#6A55E8', bg: 'rgba(239,235,255,.86)', border: 'rgba(106,85,232,.35)', text: '#4B36B8' },
+    went: { label: t('Did you go?'), accent: '#1D6A56', bg: 'rgba(224,243,238,.86)', border: 'rgba(29,106,86,.35)', text: '#134E3F' },
+    join: { label: t('Someone new'), accent: '#6A55E8', bg: 'rgba(239,235,255,.86)', border: 'rgba(106,85,232,.35)', text: '#4B36B8' },
+    key: { label: t('On a new phone'), accent: '#D68512', bg: 'rgba(254,244,223,.86)', border: 'rgba(214,133,18,.38)', text: '#8A5309' },
+    low: { label: t('Running low'), accent: '#268553', bg: 'rgba(230,246,237,.86)', border: 'rgba(38,133,83,.38)', text: '#185E3A' },
+  }[a.k] || { label: t('Needs you'), accent: '#D68512', bg: 'rgba(255,255,255,.82)', border: 'rgba(245,181,68,.5)', text: '#8A5309' };
+  return `<div class="gl gs card s" style="margin:12px 22px 0;padding:12px 14px;background:${metaByK.bg};border-left:4px solid ${metaByK.accent};box-shadow:0 8px 24px rgba(31,27,46,.07),inset 0 0 0 1px ${metaByK.border}"><div class="row2" style="margin-bottom:4px"><span style="font-size:12px;font-weight:800;letter-spacing:.02em;color:${metaByK.text};text-transform:uppercase">${esc(metaByK.label)}</span>${more}</div>${attItem(a)}</div>`;
+}
+
+function attItem(a, themeOverride) {
+  const mem = a.mem;
+  if (a.k === 'yes') return `<div class="t2" style="font-size:15.5px;line-height:1.3">${esc(mem.d.title)}${mem.d.planAt ? `, <span style="font-weight:500">${esc(clockShort(mem.d.planAt))}</span>` : ''}</div><div class="cp" style="margin-top:2px">${esc(t('{n} asks: are you in?', { n: firstName(mem.owner) }))}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s ac" data-a="rsvp" data-id="${mem.id}" data-v="in" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(t('I’m in'))}</button><button class="btn s g" data-a="rsvp" data-id="${mem.id}" data-v="maybe" type="button" style="height:34px;padding:0 12px;font-size:13px">${esc(t('Maybe'))}</button></div>`;
+  if (a.k === 'went') return `<div class="t2" style="font-size:15.5px;line-height:1.3">${esc(t('Did you go to {x}?', { x: mem.d.title }))}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s ac" data-a="went" data-id="${mem.id}" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(t('Yes, we went'))}</button><button class="btn s g" data-a="notWent" data-id="${mem.id}" type="button" style="height:34px;padding:0 12px;font-size:13px">${esc(t('Not yet'))}</button></div>`;
+  if (a.k === 'join') return `<div class="t2" style="font-size:15.5px;line-height:1.3">${esc(a.text)}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s ac" data-a="approve" data-id="${a.m.id}" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(t('Approve'))}</button><button class="btn s g" data-a="openInvite" type="button" style="height:34px;padding:0 12px;font-size:13px">${esc(t('Look'))}</button></div>`;
+  if (a.k === 'key') return `<div class="t2" style="font-size:15.5px;line-height:1.3">${esc(a.text)}</div><div class="cp" style="margin-top:2px">${esc(t('Share access so their things open on the new phone.'))}</div><div style="margin-top:10px"><button class="btn s ac" data-a="shareAccess" data-id="${a.m.id}" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(t('Share access'))}</button></div>`;
+  if (a.k === 'done') {
+    const th = themeOverride || remTheme(a.r);
+    const { who, text } = splitRemText(a.r);
+    const metaParts = [who, a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }), a.r.firedAt ? ago(a.r.firedAt) : ''].filter(Boolean);
+    return `<div style="font-size:15.5px;font-weight:700;line-height:1.32;color:var(--ink)">${esc(text)}</div>
+      <div class="cp" style="margin-top:2px;font-size:12.5px">${esc(metaParts.join(' · '))}</div>
+      <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn s" data-a="bellAct" data-id="${a.r.id}" type="button" style="height:34px;padding:0 13px;font-size:13px;background:${th.accent};color:#fff;border:0">${icon('check', 13, 2.6)}${esc(th.act)}</button>
+        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button" style="height:34px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.85)">${esc(t('10m'))}</button>
+        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="60" type="button" style="height:34px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.85)">${esc(t('1h'))}</button>
+        ${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="height:34px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.85)">${esc(t('Open'))}</button>` : ''}
       </div>`;
   }
-  if (a.k === 'low') return `<div class="t1" style="margin-top:4px">${esc(t('{x} is running low', { x: a.th.d.name }))}</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn s" data-a="bought" data-id="${a.th.id}" type="button">${esc(t('I got it'))}</button></div>`;
+  if (a.k === 'low') return `<div class="t2" style="font-size:15.5px;line-height:1.3">${esc(t('{x} is running low', { x: a.th.d.name }))}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s ac" data-a="bought" data-id="${a.th.id}" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(t('I got it'))}</button></div>`;
   return '';
 }
 
@@ -92,7 +164,8 @@ sheets.today = () => {
   for (const it of items) {
     if (!placed && it.at > t0) { rows += nowRow; placed = true; }
     const who = it.who ? avById(it.who, 28) : '';
-    rows += `<div class="e ${it.done ? 'dn' : ''}"><span class="tm">${esc(clockShort(it.at))}</span><i class="dt"></i><div class="a">${esc(it.a)}</div>${it.b ? `<div class="b">${esc(it.b)}</div>` : ''}${who ? `<span class="r">${who}</span>` : ''}${it.doneAt ? `<div class="b">${esc(t('Done at {x}', { x: clock(it.doneAt) }))}</div>` : ''}</div>`;
+    const dotCol = it.k === 'reminder' && it.rec ? remTheme(it.rec).accent : '';
+    rows += `<div class="e ${it.done ? 'dn' : ''}"><span class="tm">${esc(clockShort(it.at))}</span><i class="dt" ${dotCol ? `style="background:${dotCol};border-color:${dotCol}"` : ''}></i><div class="a">${esc(it.a)}</div>${it.b ? `<div class="b">${esc(it.b)}</div>` : ''}${who ? `<span class="r">${who}</span>` : ''}${it.doneAt ? `<div class="b">${esc(t('Done at {x}', { x: clock(it.doneAt) }))}</div>` : ''}</div>`;
   }
   if (!placed) rows += nowRow;
   for (const th of low) rows += `<div class="e"><span class="tm"></span><i class="dt" style="background:var(--mg);border-color:var(--mg)"></i><div class="need"><div class="a">${esc(t('{x} is running low', { x: th.d.name }))}</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn s" data-a="bought" data-id="${th.id}" type="button">${esc(t('I got it'))}</button></div></div></div>`;
@@ -100,19 +173,38 @@ sheets.today = () => {
     <div style="height:150px;margin:6px 0 14px">${arc(nowH, dots)}</div>
     <div class="tl"><i class="rail"></i>${rows}${!items.length ? `<div class="e"><span class="tm"></span><i class="dt"></i><div class="a" style="color:var(--ink2)">${esc(t('Nothing planned yet. Add a reminder from Family.'))}</div></div>` : ''}</div>`);
 };
+
 sheets.bell = () => {
   const att = D.attention(), hist = D.receivedHistory();
+  const activeHtml = att.map((a) => {
+    if (a.k === 'done') {
+      const th = remTheme(a.r);
+      return `<div class="card s" style="padding:12px 14px;background:${th.bg};border-left:4px solid ${th.accent};box-shadow:inset 0 0 0 1px ${th.border};margin-bottom:10px">
+        <div class="row" style="gap:6px;margin-bottom:5px"><span class="ib ${th.tone}" style="width:22px;height:22px;border-radius:7px">${icon(th.ic, 12, 2.2)}</span><span style="font-size:11.5px;font-weight:800;letter-spacing:.02em;color:${th.text};text-transform:uppercase">${esc(th.label)}</span></div>
+        ${attItem(a, th)}
+      </div>`;
+    }
+    return `<div class="card s" style="padding:12px 14px;background:rgba(255,255,255,.78);margin-bottom:10px">${attItem(a)}</div>`;
+  }).join('');
+
   const histHtml = hist.length ? `<div class="lbl" style="margin:16px 4px 8px">${esc(t('Notification history'))}</div>${hist.map(({ r, at, doneAt }) => {
-    const tpl = r.d?.tpl || '';
-    const goTo = tpl === 'medicine' ? 'meds' : tpl === 'finance' ? 'finances' : tpl === 'bill' ? 'bills' : tpl === 'outing' || tpl === 'buy' ? 'errands' : tpl === 'eat' ? 'memory' : '';
-    const primaryLabel = tpl === 'medicine' ? t('Taken') : (tpl === 'finance' || tpl === 'bill') ? t('Mark paid') : (tpl === 'buy' || tpl === 'outing') ? t('Bought') : t('Mark done');
-    return `<div class="card s" style="background:rgba(255,255,255,.55);margin-bottom:8px">
-      <div class="row2" style="align-items:flex-start"><div style="min-width:0;flex:1"><div class="t2">${esc(r.d.text)}</div><div class="cp" style="margin-top:2px">${esc(r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(r.owner) }))} · ${esc(ago(at))}</div></div>${doneAt ? pill(t('Done {t}', { t: clock(doneAt) }), 'ok') : pill(t('New'), 'mg')}</div>
-      <div class="stripe" style="margin-top:10px">${!doneAt ? `<button class="btn s ac" data-a="bellAct" data-id="${r.id}" type="button">${esc(primaryLabel)}</button><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button">${esc(t('Snooze 15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button">${esc(t('Undo'))}</button>`}${goTo ? `<button class="btn s g" data-a="goto" data-to="${goTo}" type="button">${esc(t('Open'))}</button>` : ''}</div>
+    const th = remTheme(r), { who, text } = splitRemText(r);
+    const metaParts = [who, r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(r.owner) }), ago(at)].filter(Boolean);
+    return `<div class="card s" style="padding:11px 13px;background:${doneAt ? 'rgba(255,255,255,.62)' : th.bg};border-left:4px solid ${th.accent};box-shadow:inset 0 0 0 1px ${doneAt ? 'rgba(31,27,46,.08)' : th.border};margin-bottom:8px">
+      <div class="row2" style="align-items:flex-start;gap:8px">
+        <div style="min-width:0;flex:1">
+          <div class="row" style="gap:5px;margin-bottom:3px"><span style="font-size:11px;font-weight:800;color:${th.text};text-transform:uppercase;letter-spacing:.02em">${esc(th.label)}</span></div>
+          <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--ink)">${esc(text)}</div>
+          <div class="cp" style="margin-top:2px;font-size:12px">${esc(metaParts.join(' · '))}</div>
+        </div>
+        ${doneAt ? pill(t('Done {t}', { t: clock(doneAt) }), 'ok') : pill(t('New'), 'mg')}
+      </div>
+      <div class="row" style="gap:6px;margin-top:9px;flex-wrap:wrap">${!doneAt ? `<button class="btn s" data-a="bellAct" data-id="${r.id}" type="button" style="height:32px;padding:0 12px;font-size:12.5px;background:${th.accent};color:#fff;border:0">${esc(th.act)}</button><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button" style="height:32px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.85)">${esc(t('15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button" style="height:32px;padding:0 10px;font-size:12.5px">${esc(t('Undo'))}</button>`}${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="height:32px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.85)">${esc(t('Open'))}</button>` : ''}</div>
     </div>`;
   }).join('')}` : '';
+
   return sheetFrame(`<div class="row2" style="margin-bottom:12px"><div class="t1">${esc(t('Notifications'))}</div><button class="gb gl" data-a="closeSheet" type="button" aria-label="${esc(t('Close'))}">${icon('x', 20, 2)}</button></div>
-    ${att.length ? att.map((a) => `<div class="card s" style="background:rgba(255,255,255,.78);margin-bottom:10px">${attItem(a)}</div>`).join('') : (!hist.length ? empty('check', t('All quiet'), t('Nothing needs you right now.')) : `<div class="cp" style="padding:4px 4px 8px">${esc(t('All caught up. Past reminders stay below.'))}</div>`)}
+    ${att.length ? activeHtml : (!hist.length ? empty('check', t('All quiet'), t('Nothing needs you right now.')) : `<div class="cp" style="padding:4px 4px 8px">${esc(t('All caught up. Past reminders stay below.'))}</div>`)}
     ${histHtml}`);
 };
 sheets.homes = () => `${sheetFrame(`<div class="t1" style="margin-bottom:12px">${esc(t('Your homes'))}</div>${S.homes.filter((h) => h.status === 'active').map((h) => `<button class="thing gl" data-a="pickHome" data-id="${h.id}" type="button" style="margin-bottom:10px"><span class="ib">${icon('home', 21, 1.9)}</span><span class="tt"><div class="t2">${esc(h.name || t('Home'))}</div><div class="cp">${esc(t(h.role === 'owner' ? 'Owner' : h.role === 'adult' ? 'Adult' : h.role === 'elder' ? 'Elder' : 'Child'))} · ${esc(h.plan === 'plus' ? 'Plus' : 'Free')}</div></span>${h.id === S.hid ? icon('check', 20, 2.4) : ''}</button>`).join('')}

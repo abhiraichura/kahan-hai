@@ -546,7 +546,7 @@ export async function saveOccasion(id, d) {
   const obj = { mod: 'occasion', title: String(d.title || '').trim(), date: DATE_OK.test(d.date || '') ? d.date : todayStr(), kind: d.kind || 'birthday', repeat: d.repeat === 'once' ? 'once' : 'yearly', note: String(d.note || '').trim() };
   await saveCare(recId, obj);
   const at = new Date(obj.date + 'T09:00:00').getTime();
-  await syncCarePush(recId, { text: obj.title, at: at < Date.now() ? new Date(addDays(todayStr(), 1) + 'T09:00:00').getTime() : at, repeat: obj.repeat === 'yearly' ? 'yearly' : 'once' });
+  await syncCarePush(recId, { text: obj.title, at: at < Date.now() ? new Date(addDays(todayStr(), 1) + 'T09:00:00').getTime() : at, repeat: obj.repeat === 'yearly' ? 'yearly' : 'once', tpl: 'occasion' });
   return recId;
 }
 export const todosList = () => careRecs('todo').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => (a.done - b.done) || (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
@@ -580,6 +580,7 @@ export async function saveTodo(id, d) {
     repeat: every ? 'interval' : rep,
     every: every || undefined,
     until: until || undefined,
+    tpl: 'todo',
     ask: true,
     extra: { todoId: recId },
   });
@@ -594,7 +595,7 @@ export async function completeTodo(id) {
     const recId = id || uid('care_td_');
     const obj = { ...x, prevDate: x.date, date: step, done: false };
     await saveCare(recId, obj);
-    await syncCarePush(recId, { text: obj.title, at: new Date(`${step}T${obj.time || '09:00'}:00`).getTime(), repeat: obj.repeat, ask: true, extra: { todoId: recId } });
+    await syncCarePush(recId, { text: obj.title, at: new Date(`${step}T${obj.time || '09:00'}:00`).getTime(), repeat: obj.repeat, tpl: 'todo', ask: true, extra: { todoId: recId } });
   } else {
     await saveTodo(id, { ...x, done: true });
   }
@@ -610,7 +611,7 @@ export async function undoCompleteTodo(id) {
     const { prevDate, ...rest } = x;
     const obj = { ...rest, date: prevDate, done: false };
     await saveCare(id, obj);
-    await syncCarePush(id, { text: obj.title, at: new Date(`${prevDate}T${obj.time || '09:00'}:00`).getTime(), repeat: obj.repeat, ask: true, extra: { todoId: id } });
+    await syncCarePush(id, { text: obj.title, at: new Date(`${prevDate}T${obj.time || '09:00'}:00`).getTime(), repeat: obj.repeat, tpl: 'todo', ask: true, extra: { todoId: id } });
     return true;
   }
   return false;
@@ -805,7 +806,7 @@ export async function saveUpkeep(id, d) {
   const obj = { mod: 'upkeep', name: String(d.name || '').trim(), icon: d.icon || 'wrench', every, last: d.last || '', next, day: +(d.day || next.slice(8)), lead: clamp(Math.round(d.lead ?? 7), 0, 30), vendor: String(d.vendor || '').trim(), cost: d.cost === '' || d.cost == null ? null : +d.cost, note: String(d.note || '').trim(), paused: !!d.paused, history: (d.history || []).slice(-20) };
   await saveCare(recId, obj);
   const at = obj.paused ? null : new Date(addDays(next, -obj.lead) + 'T09:00:00').getTime();
-  await syncCarePush(recId, { text: `${obj.name} — ${t('due')} ${fmtDate(next)}`, at: at && at < Date.now() ? new Date(next + 'T09:00:00').getTime() : at });
+  await syncCarePush(recId, { text: `${obj.name} — ${t('due')} ${fmtDate(next)}`, at: at && at < Date.now() ? new Date(next + 'T09:00:00').getTime() : at, tpl: 'upkeep' });
   return recId;
 }
 export async function upkeepDone(id, cost = null, note = '') {
@@ -856,7 +857,7 @@ export async function vaultSaveEntry(id, meta, body) {
   const recId = id || uid('care_ve_'), enc = await vEnc(vKey, { holder: (body.holder || '').trim(), number: (body.number || '').trim(), notes: (body.notes || '').trim() });
   const obj = { mod: 'vault_entry', kind: vaultKind(meta.kind)[0], label: (meta.label || '').trim() || t(vaultKind(meta.kind)[1]), expiry: DATE_OK.test(meta.expiry || '') ? meta.expiry : '', enc };
   await saveCare(recId, obj, 'me');
-  if (obj.expiry) { const at = new Date(addDays(obj.expiry, -14) + 'T09:00:00').getTime(); await syncCarePush(recId, { text: `${obj.label} — ${t('expires')} ${fmtDate(obj.expiry)}`, at: at < Date.now() ? new Date(obj.expiry + 'T09:00:00').getTime() : at }); }
+  if (obj.expiry) { const at = new Date(addDays(obj.expiry, -14) + 'T09:00:00').getTime(); await syncCarePush(recId, { text: `${obj.label} — ${t('expires')} ${fmtDate(obj.expiry)}`, at: at < Date.now() ? new Date(obj.expiry + 'T09:00:00').getTime() : at, tpl: 'vault' }); }
   return recId;
 }
 export async function vaultOpenEntry(entry) { if (!vaultIsOpen()) throw new Error(t('Vault is locked')); vaultTouch(); return vDec(vKey, entry.enc); }
@@ -965,8 +966,9 @@ export async function saveFood(id, d) {
   const alertDay = addDays(expiry, -1);
   const at = new Date(`${alertDay}T09:00:00`).getTime();
   await syncCarePush(recId, {
-    text: `${t('Food expiring')}: ${obj.name}${obj.weight ? ' (' + obj.weight + ')' : ''} — ${t('expires')} ${fmtDate(expiry)}`,
+    text: `${obj.name}${obj.weight ? ' (' + obj.weight + ')' : ''} — ${t('expires')} ${fmtDate(expiry)}`,
     at: at < Date.now() ? new Date(`${expiry}T09:00:00`).getTime() : at,
+    tpl: 'food',
   });
   return recId;
 }

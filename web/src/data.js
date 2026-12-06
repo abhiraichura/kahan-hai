@@ -89,7 +89,8 @@ export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = f
   const activeIds = (S.members || []).filter((m) => m.status === 'active').map((m) => m.id);
   const isFamily = notify === 'family';
   const aud = isFamily ? 'home' : (to === me ? 'me' : `${me},${to || me}`);
-  const meta = { repeat, ask: ask ? 1 : 0, ...(stopOnAck ? { stopOnAck: 1 } : {}), tz: -new Date().getTimezoneOffset() };
+  const cat = String(tpl || 'own').toLowerCase().replace(/[^a-z_]/g, '').slice(0, 20) || 'own';
+  const meta = { repeat, cat, ask: ask ? 1 : 0, ...(stopOnAck ? { stopOnAck: 1 } : {}), tz: -new Date().getTimezoneOffset() };
   if (repeat === 'interval') { meta.every = Math.max(1, Math.min(1440, Math.round(+every || 15))); if (until) meta.until = Math.floor(+until); }
   const targetList = Array.isArray(toUsers) && toUsers.length ? toUsers : (isFamily ? (activeIds.length ? activeIds : [me]) : [to || me]);
   if (isFamily && targetList.length) meta.to_users = targetList.join(',');
