@@ -27,26 +27,57 @@ function remCategory(r) {
   return 'own';
 }
 
+const PAL = {
+  rose:  { accent: '#E11D48', btnGrad: 'linear-gradient(180deg,#F43F5E,#E11D48)', aura: 'rgba(244,63,94,.20)', pillBg: 'rgba(244,63,94,.11)', ring: 'rgba(244,63,94,.22)', shadow: 'rgba(225,29,72,.09)', glow: 'rgba(225,29,72,.26)', text: '#BE123C' },
+  amber: { accent: '#D97706', btnGrad: 'linear-gradient(180deg,#F59E0B,#D97706)', aura: 'rgba(245,158,11,.22)', pillBg: 'rgba(245,158,11,.12)', ring: 'rgba(245,158,11,.24)', shadow: 'rgba(217,119,6,.09)', glow: 'rgba(217,119,6,.25)', text: '#B45309' },
+  green: { accent: '#059669', btnGrad: 'linear-gradient(180deg,#10B981,#059669)', aura: 'rgba(16,185,129,.20)', pillBg: 'rgba(16,185,129,.11)', ring: 'rgba(16,185,129,.22)', shadow: 'rgba(5,150,105,.09)', glow: 'rgba(5,150,105,.25)', text: '#047857' },
+  teal:  { accent: '#0F766E', btnGrad: 'linear-gradient(180deg,#14B8A6,#0F766E)', aura: 'rgba(20,184,166,.20)', pillBg: 'rgba(20,184,166,.12)', ring: 'rgba(20,184,166,.22)', shadow: 'rgba(15,118,110,.09)', glow: 'rgba(15,118,110,.25)', text: '#115E59' },
+  lav:   { accent: '#6A55E8', btnGrad: 'linear-gradient(180deg,#7E6BF2,#5F4AE0)', aura: 'rgba(106,85,232,.20)', pillBg: 'rgba(106,85,232,.11)', ring: 'rgba(106,85,232,.22)', shadow: 'rgba(106,85,232,.10)', glow: 'rgba(106,85,232,.28)', text: '#4B36B8' },
+  sky:   { accent: '#0284C7', btnGrad: 'linear-gradient(180deg,#38BDF8,#0284C7)', aura: 'rgba(14,165,233,.20)', pillBg: 'rgba(14,165,233,.11)', ring: 'rgba(14,165,233,.22)', shadow: 'rgba(2,132,199,.09)', glow: 'rgba(2,132,199,.25)', text: '#0369A1' },
+};
+
 function remTheme(r) {
   const cat = remCategory(r);
   const map = {
-    medicine: { label: t('Medicine'), ic: 'pill', tone: 'rose', accent: '#E04F67', bg: 'rgba(253,235,239,.86)', border: 'rgba(224,79,103,.38)', text: '#9E2944', goTo: 'meds', act: t('Taken') },
-    finance:  { label: t('Finance'), ic: 'wallet', tone: 'amber', accent: '#D68512', bg: 'rgba(254,244,223,.88)', border: 'rgba(214,133,18,.40)', text: '#8A5309', goTo: 'finances', act: t('Mark paid') },
-    bill:     { label: t('Bill'), ic: 'card', tone: 'amber', accent: '#D68512', bg: 'rgba(254,244,223,.88)', border: 'rgba(214,133,18,.40)', text: '#8A5309', goTo: 'bills', act: t('Mark paid') },
-    food:     { label: t('Grocery & food'), ic: 'leaf', tone: 'green', accent: '#268553', bg: 'rgba(230,246,237,.88)', border: 'rgba(38,133,83,.38)', text: '#185E3A', goTo: 'food', act: t('Done') },
-    grocery:  { label: t('Grocery'), ic: 'cart', tone: 'green', accent: '#268553', bg: 'rgba(230,246,237,.88)', border: 'rgba(38,133,83,.38)', text: '#185E3A', goTo: 'groceries', act: t('Bought') },
-    outing:   { label: t('Heading out'), ic: 'bag', tone: 'teal', accent: '#1D6A56', bg: 'rgba(224,243,238,.88)', border: 'rgba(29,106,86,.38)', text: '#134E3F', goTo: 'errands', act: t('Bought') },
-    buy:      { label: t('Shopping'), ic: 'cart', tone: 'teal', accent: '#1D6A56', bg: 'rgba(224,243,238,.88)', border: 'rgba(29,106,86,.38)', text: '#134E3F', goTo: 'errands', act: t('Bought') },
-    todo:     { label: t('To-do'), ic: 'check', tone: 'lav', accent: '#6A55E8', bg: 'rgba(239,235,255,.88)', border: 'rgba(106,85,232,.36)', text: '#4B36B8', goTo: 'bills', act: t('Done') },
-    upkeep:   { label: t('Upkeep'), ic: 'wrench', tone: 'amber', accent: '#C67B10', bg: 'rgba(254,244,223,.88)', border: 'rgba(198,123,16,.38)', text: '#8A5309', goTo: 'upkeep', act: t('Done') },
-    vault:    { label: t('Document'), ic: 'lock', tone: 'rose', accent: '#D64560', bg: 'rgba(253,235,239,.86)', border: 'rgba(214,69,96,.38)', text: '#9E2944', goTo: 'vault', act: t('Done') },
-    occasion: { label: t('Occasion'), ic: 'gift', tone: 'lav', accent: '#6A55E8', bg: 'rgba(239,235,255,.88)', border: 'rgba(106,85,232,.36)', text: '#4B36B8', goTo: 'bills', act: t('Done') },
-    eat:      { label: t('Food spot'), ic: 'food', tone: 'green', accent: '#268553', bg: 'rgba(230,246,237,.88)', border: 'rgba(38,133,83,.38)', text: '#185E3A', goTo: 'memory', act: t('Done') },
-    water:    { label: t('Water'), ic: 'drop', tone: 'teal', accent: '#2382B8', bg: 'rgba(230,244,252,.88)', border: 'rgba(35,130,184,.36)', text: '#1A567C', goTo: '', act: t('Done') },
-    call:     { label: t('Call'), ic: 'chat', tone: 'lav', accent: '#2C6FD1', bg: 'rgba(232,241,253,.88)', border: 'rgba(44,111,209,.36)', text: '#1E4D94', goTo: '', act: t('Done') },
+    medicine: { ...PAL.rose,  label: t('Medicine'), ic: 'pill', goTo: 'meds', act: t('Taken') },
+    finance:  { ...PAL.amber, label: t('Finance'), ic: 'wallet', goTo: 'finances', act: t('Mark paid') },
+    bill:     { ...PAL.amber, label: t('Bill'), ic: 'card', goTo: 'bills', act: t('Mark paid') },
+    food:     { ...PAL.green, label: t('Grocery & food'), ic: 'leaf', goTo: 'food', act: t('Done') },
+    grocery:  { ...PAL.green, label: t('Grocery'), ic: 'cart', goTo: 'groceries', act: t('Bought') },
+    outing:   { ...PAL.teal,  label: t('Heading out'), ic: 'bag', goTo: 'errands', act: t('Bought') },
+    buy:      { ...PAL.teal,  label: t('Shopping'), ic: 'cart', goTo: 'errands', act: t('Bought') },
+    todo:     { ...PAL.lav,   label: t('To-do'), ic: 'check', goTo: 'bills', act: t('Done') },
+    upkeep:   { ...PAL.amber, label: t('Upkeep'), ic: 'wrench', goTo: 'upkeep', act: t('Done') },
+    vault:    { ...PAL.rose,  label: t('Document'), ic: 'lock', goTo: 'vault', act: t('Done') },
+    occasion: { ...PAL.lav,   label: t('Occasion'), ic: 'gift', goTo: 'bills', act: t('Done') },
+    eat:      { ...PAL.green, label: t('Food spot'), ic: 'food', goTo: 'memory', act: t('Done') },
+    water:    { ...PAL.sky,   label: t('Water'), ic: 'drop', goTo: '', act: t('Done') },
+    call:     { ...PAL.sky,   label: t('Call'), ic: 'chat', goTo: '', act: t('Done') },
   };
-  return map[cat] || { label: t('Reminder'), ic: 'bell', tone: 'lav', accent: '#6A55E8', bg: 'rgba(239,235,255,.86)', border: 'rgba(106,85,232,.34)', text: '#4B36B8', goTo: '', act: t('Done') };
+  return map[cat] || { ...PAL.lav, label: t('Reminder'), ic: 'bell', goTo: '', act: t('Done') };
 }
+
+function attTheme(a) {
+  if (a.k === 'done') return remTheme(a.r);
+  const map = {
+    yes:  { ...PAL.lav,   label: t('Needs your yes'), ic: 'cal' },
+    went: { ...PAL.teal,  label: t('Did you go?'), ic: 'pin' },
+    join: { ...PAL.lav,   label: t('Someone new'), ic: 'people' },
+    key:  { ...PAL.amber, label: t('New phone'), ic: 'lock' },
+    low:  { ...PAL.green, label: t('Running low'), ic: 'cart' },
+  };
+  return map[a.k] || { ...PAL.amber, label: t('Needs you'), ic: 'bell' };
+}
+
+// iOS 27 Liquid Glass surface: soft corner aura + specular top edge + delicate tinted hairline ring (zero left borders)
+const glassSurface = (th, muted = false) => muted
+  ? 'background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.58));box-shadow:0 4px 14px rgba(31,27,46,.04),inset 0 1px 0 rgba(255,255,255,.94),inset 0 0 0 1px rgba(31,27,46,.06);border-radius:22px'
+  : `background:radial-gradient(115% 95% at 0% 0%,${th.aura} 0%,rgba(255,255,255,0) 58%),linear-gradient(180deg,rgba(255,255,255,.93) 0%,rgba(255,255,255,.78) 100%);box-shadow:0 10px 26px ${th.shadow},inset 0 1px 0 rgba(255,255,255,.98),inset 0 0 0 1px ${th.ring};border-radius:24px`;
+
+const catCapsule = (th) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 7px;border-radius:999px;background:${th.pillBg};color:${th.text};font-size:11.5px;font-weight:700;letter-spacing:.01em;box-shadow:inset 0 0 0 1px ${th.ring}"><span style="width:6px;height:6px;border-radius:50%;background:${th.accent};box-shadow:0 0 7px ${th.glow}"></span>${icon(th.ic, 12, 2.2)}<span>${esc(th.label)}</span></span>`;
+
+const glassBtn = (th) => `height:33px;padding:0 13px;font-size:13px;background:${th.btnGrad};color:#fff;border:0;box-shadow:0 4px 12px ${th.glow},inset 0 1px 0 rgba(255,255,255,.32)`;
+const softChipBtn = 'height:33px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.76);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(31,27,46,.07)';
 
 function splitRemText(r) {
   let text = String(r?.d?.text || '').trim();
@@ -78,18 +109,20 @@ views.home = () => {
     const extra = rs.slice(4), emptyHouse = rs.length === 0;
     let liveBanner = '';
     if (S.ui.geoAlert) {
-      const g = S.ui.geoAlert, dir = L.directionsUrl(g.lat, g.lng);
-      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:12px 14px;border-left:4px solid #D68512;box-shadow:0 8px 24px rgba(214,133,18,.15),inset 0 0 0 1px rgba(214,133,18,.4)"><div class="row2" style="align-items:flex-start"><div class="row" style="gap:9px;min-width:0;flex:1"><span class="ib amber" style="width:32px;height:32px;border-radius:10px">${icon('pin', 16, 2)}</span><div style="min-width:0"><div class="cp" style="font-weight:700;color:#8A5309">${esc(g.title)}</div><div class="t2" style="font-size:15px;margin-top:1px">${esc(g.body)}</div></div></div><button class="gb" data-a="dismissGeo" type="button" style="width:28px;height:28px">${icon('x', 14, 2)}</button></div><div class="row" style="gap:7px;margin-top:9px">${g.locRemId ? `<button class="btn s ac" data-a="lrDoneDismiss" data-id="${esc(g.locRemId)}" type="button" style="height:32px;padding:0 12px;font-size:13px">${icon('check', 13, 2.5)}${esc(t('Bought / Done'))}</button>` : ''}${dir ? `<a class="btn s g" href="${esc(dir)}" target="_blank" rel="noopener" style="height:32px;padding:0 12px;font-size:13px">${icon('nav', 13, 2)}${esc(t('Directions'))}</a>` : ''}</div></div>`;
+      const g = S.ui.geoAlert, dir = L.directionsUrl(g.lat, g.lng), th = { ...PAL.amber, label: g.title, ic: 'pin' };
+      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:13px 15px;${glassSurface(th)}"><div class="row2" style="align-items:center;margin-bottom:6px">${catCapsule(th)}<button class="gb" data-a="dismissGeo" type="button" style="width:28px;height:28px">${icon('x', 14, 2)}</button></div><div style="font-size:15px;font-weight:700;line-height:1.3">${esc(g.body)}</div><div class="row" style="gap:7px;margin-top:9px">${g.locRemId ? `<button class="btn s" data-a="lrDoneDismiss" data-id="${esc(g.locRemId)}" type="button" style="${glassBtn(th)}">${icon('check', 13, 2.5)}${esc(t('Bought / Done'))}</button>` : ''}${dir ? `<a class="btn s g" href="${esc(dir)}" target="_blank" rel="noopener" style="${softChipBtn}">${icon('nav', 13, 2)}${esc(t('Directions'))}</a>` : ''}</div></div>`;
     } else if (C.outingActive()) {
-      const o = C.outingState(), sn = o?.snoozedUntil > Date.now();
-      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:12px 14px;border-left:4px solid #1D6A56;box-shadow:0 8px 24px rgba(29,106,86,.11),inset 0 0 0 1px rgba(29,106,86,.32)"><div class="row2"><div class="row" style="gap:9px;min-width:0"><span class="ib teal" style="width:32px;height:32px;border-radius:10px">${icon('bag', 16, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(t('Heading out · {n} left', { n: C.outingLeft().length }))}</div><div class="cp">${esc(sn ? t('Snoozed until {t}', { t: clock(o.snoozedUntil) }) : t('Every {i} min until {u}', { i: o.interval || 15, u: clockShort(o.until) }))}</div></div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="erSnoozeOpen" type="button" style="height:32px;padding:0 10px;font-size:13px">${esc(t('Snooze'))}</button><button class="btn s ac" data-a="goto" data-to="errands" type="button" style="height:32px;padding:0 12px;font-size:13px">${esc(t('List'))}</button></div></div></div>`;
+      const o = C.outingState(), sn = o?.snoozedUntil > Date.now(), th = { ...PAL.teal, label: t('Heading out'), ic: 'bag' };
+      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:13px 15px;${glassSurface(th)}"><div class="row2"><div style="min-width:0;flex:1">${catCapsule(th)}<div style="font-size:15px;font-weight:700;margin-top:6px">${esc(t('{n} items left', { n: C.outingLeft().length }))}</div><div class="cp" style="margin-top:1px">${esc(sn ? t('Snoozed until {t}', { t: clock(o.snoozedUntil) }) : t('Every {i} min until {u}', { i: o.interval || 15, u: clockShort(o.until) }))}</div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="erSnoozeOpen" type="button" style="${softChipBtn}">${esc(t('Snooze'))}</button><button class="btn s" data-a="goto" data-to="errands" type="button" style="${glassBtn(th)}">${esc(t('List'))}</button></div></div></div>`;
     } else if (C.awayActive()) {
-      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:12px 14px;border-left:4px solid #6A55E8;box-shadow:inset 0 0 0 1px rgba(106,85,232,.35)"><div class="row2"><div class="row" style="gap:9px"><span class="ib lav" style="width:32px;height:32px;border-radius:10px">${icon('plane', 16, 1.9)}</span><div><div class="t2" style="font-size:15px">${esc(t('You are away'))}</div><div class="cp">${esc(t('Everyone has what they need.'))}</div></div></div><button class="btn s g" data-a="goto" data-to="leave" type="button" style="height:32px;padding:0 12px;font-size:13px">${esc(t('Open'))}</button></div></div>`;
+      const th = { ...PAL.lav, label: t('Away mode'), ic: 'plane' };
+      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:13px 15px;${glassSurface(th)}"><div class="row2"><div>${catCapsule(th)}<div class="cp" style="margin-top:5px">${esc(t('Everyone has what they need.'))}</div></div><button class="btn s g" data-a="goto" data-to="leave" type="button" style="${softChipBtn}">${esc(t('Open'))}</button></div></div>`;
     } else if (homePush === 'off') {
-      liveBanner = `<div class="gl card s" style="margin:12px 22px 0;padding:12px 14px"><div class="row2"><div class="row" style="gap:9px;min-width:0"><span class="ib amber" style="width:32px;height:32px;border-radius:10px">${icon('bell', 16, 2)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(t('Turn on notifications'))}</div><div class="cp">${esc(t('For reminders when the app is closed'))}</div></div></div><button class="btn s ac" data-a="homeEnablePush" type="button" style="height:32px;padding:0 12px;font-size:13px">${esc(t('Enable'))}</button></div></div>`;
+      const th = { ...PAL.amber, label: t('Notifications off'), ic: 'bell' };
+      liveBanner = `<div class="gl card s" style="margin:12px 22px 0;padding:13px 15px;${glassSurface(th)}"><div class="row2"><div style="min-width:0">${catCapsule(th)}<div class="cp" style="margin-top:5px">${esc(t('Enable so reminders reach this phone'))}</div></div><button class="btn s" data-a="homeEnablePush" type="button" style="${glassBtn(th)}">${esc(t('Enable'))}</button></div></div>`;
     }
 
-    const houseCard = `<div class="gl card" style="margin:12px 22px 0;border-radius:28px;padding:12px 12px 10px"><div class="row2" style="padding:2px 6px 0"><div><div class="t2">${esc(homeName())}</div><div class="cp" style="margin-top:1px">${esc(t('{r} rooms · {n} things', { r: rs.length, n: total }))}</div></div>${stack(activeMembers().slice(0, 4).map((m) => [m.name, colorOf(m)]), 26)}</div>
+    const houseCard = `<div class="gl card" style="margin:10px 22px 0;border-radius:28px;padding:12px 12px 10px"><div class="row2" style="padding:2px 6px 0"><div><div class="t2">${esc(homeName())}</div><div class="cp" style="margin-top:1px">${esc(t('{r} rooms · {n} things', { r: rs.length, n: total }))}</div></div>${stack(activeMembers().slice(0, 4).map((m) => [m.name, colorOf(m)]), 26)}</div>
       <div style="height:218px;margin-top:2px">${house(rs, null, '4 8 332 286')}</div>
       ${emptyHouse ? `<div style="padding:0 6px 6px">${btn(t('Add your first room'), 'openRooms', { cls: 'w s' })}</div>` : (extra.length || isManager()) ? `<div class="stripe" style="padding:0 4px 4px">${extra.map((r) => `<button class="chip" data-a="room" data-id="${r.id}" type="button">${esc(r.name)} <span class="cp">${r.n}</span></button>`).join('')}${isManager() ? `<button class="chip" data-a="openRooms" type="button">${icon('plus', 14, 2.2)}${esc(t('Room'))}</button>` : ''}</div>` : ''}</div>`;
 
@@ -98,7 +131,7 @@ views.home = () => {
       <button class="gl card s row" data-a="goto" data-to="errands" type="button" style="gap:10px;padding:12px 14px;border-radius:20px;text-align:left"><span class="ib teal" style="width:34px;height:34px;border-radius:11px">${icon('bag', 17, 2)}</span><span class="t2" style="font-size:14.5px">${esc(t('Heading out'))}</span></button>
     </div>`;
 
-    // Reminders FIRST right after Search bar, then Home layout!
+    // Horizontal scrollable reminders right after Search bar, then Home layout!
     body = liveBanner + attentionCard(att) + houseCard + quickRow;
   }
   return { html: head + hi + search + body, nav: 'h', variant: '', title: homeName(), keepScroll: true };
@@ -106,51 +139,40 @@ views.home = () => {
 
 function attentionCard(att) {
   if (!att.length) return '';
-  const a = att[0];
-  const more = att.length > 1 ? `<button class="link cp" data-a="openBell" type="button" style="font-weight:700">${esc(t('{n} more', { n: att.length - 1 }))}</button>` : '';
-  if (a.k === 'done') {
-    const th = remTheme(a.r);
-    return `<div class="gl gs card s" style="margin:12px 22px 0;padding:12px 14px;background:${th.bg};border-left:4px solid ${th.accent};box-shadow:0 8px 24px rgba(31,27,46,.07),inset 0 0 0 1px ${th.border}">
-      <div class="row2" style="margin-bottom:6px">
-        <div class="row" style="gap:7px;min-width:0">
-          <span class="ib ${th.tone}" style="width:24px;height:24px;border-radius:8px">${icon(th.ic, 13, 2.2)}</span>
-          <span style="font-size:12px;font-weight:800;letter-spacing:.02em;color:${th.text};text-transform:uppercase">${esc(th.label)}</span>
-        </div>
-        ${more}
-      </div>
+  const multi = att.length > 1;
+  const cardWidth = multi ? 'flex:0 0 calc(100% - 26px);max-width:348px' : 'flex:0 0 100%';
+  const cardsHtml = att.map((a, idx) => {
+    const th = attTheme(a);
+    const counter = multi
+      ? `<button type="button" data-a="openBell" style="font-size:11.5px;font-weight:700;color:var(--ink2);background:rgba(255,255,255,.72);padding:3px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(31,27,46,.07)">${idx + 1} / ${att.length}</button>`
+      : '';
+    return `<div class="gl gs card s" style="${cardWidth};scroll-snap-align:start;padding:13px 15px;display:flex;flex-direction:column;justify-content:space-between;${glassSurface(th)}">
+      <div class="row2" style="margin-bottom:7px;align-items:center">${catCapsule(th)}${counter}</div>
       ${attItem(a, th)}
     </div>`;
-  }
-  const metaByK = {
-    yes: { label: t('Needs your yes'), accent: '#6A55E8', bg: 'rgba(239,235,255,.86)', border: 'rgba(106,85,232,.35)', text: '#4B36B8' },
-    went: { label: t('Did you go?'), accent: '#1D6A56', bg: 'rgba(224,243,238,.86)', border: 'rgba(29,106,86,.35)', text: '#134E3F' },
-    join: { label: t('Someone new'), accent: '#6A55E8', bg: 'rgba(239,235,255,.86)', border: 'rgba(106,85,232,.35)', text: '#4B36B8' },
-    key: { label: t('On a new phone'), accent: '#D68512', bg: 'rgba(254,244,223,.86)', border: 'rgba(214,133,18,.38)', text: '#8A5309' },
-    low: { label: t('Running low'), accent: '#268553', bg: 'rgba(230,246,237,.86)', border: 'rgba(38,133,83,.38)', text: '#185E3A' },
-  }[a.k] || { label: t('Needs you'), accent: '#D68512', bg: 'rgba(255,255,255,.82)', border: 'rgba(245,181,68,.5)', text: '#8A5309' };
-  return `<div class="gl gs card s" style="margin:12px 22px 0;padding:12px 14px;background:${metaByK.bg};border-left:4px solid ${metaByK.accent};box-shadow:0 8px 24px rgba(31,27,46,.07),inset 0 0 0 1px ${metaByK.border}"><div class="row2" style="margin-bottom:4px"><span style="font-size:12px;font-weight:800;letter-spacing:.02em;color:${metaByK.text};text-transform:uppercase">${esc(metaByK.label)}</span>${more}</div>${attItem(a)}</div>`;
+  }).join('');
+  return `<div class="scroll-x" style="padding:12px 22px 4px;gap:12px;scroll-snap-type:x mandatory;scroll-padding-left:22px;align-items:stretch">${cardsHtml}</div>`;
 }
 
 function attItem(a, themeOverride) {
-  const mem = a.mem;
-  if (a.k === 'yes') return `<div class="t2" style="font-size:15.5px;line-height:1.3">${esc(mem.d.title)}${mem.d.planAt ? `, <span style="font-weight:500">${esc(clockShort(mem.d.planAt))}</span>` : ''}</div><div class="cp" style="margin-top:2px">${esc(t('{n} asks: are you in?', { n: firstName(mem.owner) }))}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s ac" data-a="rsvp" data-id="${mem.id}" data-v="in" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(t('I’m in'))}</button><button class="btn s g" data-a="rsvp" data-id="${mem.id}" data-v="maybe" type="button" style="height:34px;padding:0 12px;font-size:13px">${esc(t('Maybe'))}</button></div>`;
-  if (a.k === 'went') return `<div class="t2" style="font-size:15.5px;line-height:1.3">${esc(t('Did you go to {x}?', { x: mem.d.title }))}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s ac" data-a="went" data-id="${mem.id}" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(t('Yes, we went'))}</button><button class="btn s g" data-a="notWent" data-id="${mem.id}" type="button" style="height:34px;padding:0 12px;font-size:13px">${esc(t('Not yet'))}</button></div>`;
-  if (a.k === 'join') return `<div class="t2" style="font-size:15.5px;line-height:1.3">${esc(a.text)}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s ac" data-a="approve" data-id="${a.m.id}" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(t('Approve'))}</button><button class="btn s g" data-a="openInvite" type="button" style="height:34px;padding:0 12px;font-size:13px">${esc(t('Look'))}</button></div>`;
-  if (a.k === 'key') return `<div class="t2" style="font-size:15.5px;line-height:1.3">${esc(a.text)}</div><div class="cp" style="margin-top:2px">${esc(t('Share access so their things open on the new phone.'))}</div><div style="margin-top:10px"><button class="btn s ac" data-a="shareAccess" data-id="${a.m.id}" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(t('Share access'))}</button></div>`;
+  const th = themeOverride || attTheme(a), mem = a.mem;
+  if (a.k === 'yes') return `<div><div style="font-size:15px;font-weight:700;line-height:1.3">${esc(mem.d.title)}${mem.d.planAt ? `, <span style="font-weight:500">${esc(clockShort(mem.d.planAt))}</span>` : ''}</div><div class="cp" style="margin-top:2px;font-size:12.5px">${esc(t('{n} asks: are you in?', { n: firstName(mem.owner) }))}</div></div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s" data-a="rsvp" data-id="${mem.id}" data-v="in" type="button" style="${glassBtn(th)}">${esc(t('I’m in'))}</button><button class="btn s g" data-a="rsvp" data-id="${mem.id}" data-v="maybe" type="button" style="${softChipBtn}">${esc(t('Maybe'))}</button></div>`;
+  if (a.k === 'went') return `<div style="font-size:15px;font-weight:700;line-height:1.3">${esc(t('Did you go to {x}?', { x: mem.d.title }))}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s" data-a="went" data-id="${mem.id}" type="button" style="${glassBtn(th)}">${esc(t('Yes, we went'))}</button><button class="btn s g" data-a="notWent" data-id="${mem.id}" type="button" style="${softChipBtn}">${esc(t('Not yet'))}</button></div>`;
+  if (a.k === 'join') return `<div style="font-size:15px;font-weight:700;line-height:1.3">${esc(a.text)}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s" data-a="approve" data-id="${a.m.id}" type="button" style="${glassBtn(th)}">${esc(t('Approve'))}</button><button class="btn s g" data-a="openInvite" type="button" style="${softChipBtn}">${esc(t('Look'))}</button></div>`;
+  if (a.k === 'key') return `<div><div style="font-size:15px;font-weight:700;line-height:1.3">${esc(a.text)}</div><div class="cp" style="margin-top:2px;font-size:12.5px">${esc(t('Share access so their things open on the new phone.'))}</div></div><div style="margin-top:10px"><button class="btn s" data-a="shareAccess" data-id="${a.m.id}" type="button" style="${glassBtn(th)}">${esc(t('Share access'))}</button></div>`;
   if (a.k === 'done') {
-    const th = themeOverride || remTheme(a.r);
     const { who, text } = splitRemText(a.r);
     const metaParts = [who, a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }), a.r.firedAt ? ago(a.r.firedAt) : ''].filter(Boolean);
-    return `<div style="font-size:15.5px;font-weight:700;line-height:1.32;color:var(--ink)">${esc(text)}</div>
-      <div class="cp" style="margin-top:2px;font-size:12.5px">${esc(metaParts.join(' · '))}</div>
-      <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">
-        <button class="btn s" data-a="bellAct" data-id="${a.r.id}" type="button" style="height:34px;padding:0 13px;font-size:13px;background:${th.accent};color:#fff;border:0">${icon('check', 13, 2.6)}${esc(th.act)}</button>
-        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button" style="height:34px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.85)">${esc(t('10m'))}</button>
-        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="60" type="button" style="height:34px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.85)">${esc(t('1h'))}</button>
-        ${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="height:34px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.85)">${esc(t('Open'))}</button>` : ''}
+    return `<div><div style="font-size:15px;font-weight:700;line-height:1.32;color:var(--ink)">${esc(text)}</div>
+      <div class="cp" style="margin-top:2px;font-size:12.5px">${esc(metaParts.join(' · '))}</div></div>
+      <div class="row" style="gap:6px;margin-top:11px;flex-wrap:wrap">
+        <button class="btn s" data-a="bellAct" data-id="${a.r.id}" type="button" style="${glassBtn(th)}">${icon('check', 13, 2.6)}${esc(th.act)}</button>
+        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button" style="${softChipBtn}">${esc(t('10m'))}</button>
+        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="60" type="button" style="${softChipBtn}">${esc(t('1h'))}</button>
+        ${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}
       </div>`;
   }
-  if (a.k === 'low') return `<div class="t2" style="font-size:15.5px;line-height:1.3">${esc(t('{x} is running low', { x: a.th.d.name }))}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s ac" data-a="bought" data-id="${a.th.id}" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(t('I got it'))}</button></div>`;
+  if (a.k === 'low') return `<div style="font-size:15px;font-weight:700;line-height:1.3">${esc(t('{x} is running low', { x: a.th.d.name }))}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s" data-a="bought" data-id="${a.th.id}" type="button" style="${glassBtn(th)}">${esc(t('I got it'))}</button></div>`;
   return '';
 }
 
@@ -177,29 +199,21 @@ sheets.today = () => {
 sheets.bell = () => {
   const att = D.attention(), hist = D.receivedHistory();
   const activeHtml = att.map((a) => {
-    if (a.k === 'done') {
-      const th = remTheme(a.r);
-      return `<div class="card s" style="padding:12px 14px;background:${th.bg};border-left:4px solid ${th.accent};box-shadow:inset 0 0 0 1px ${th.border};margin-bottom:10px">
-        <div class="row" style="gap:6px;margin-bottom:5px"><span class="ib ${th.tone}" style="width:22px;height:22px;border-radius:7px">${icon(th.ic, 12, 2.2)}</span><span style="font-size:11.5px;font-weight:800;letter-spacing:.02em;color:${th.text};text-transform:uppercase">${esc(th.label)}</span></div>
-        ${attItem(a, th)}
-      </div>`;
-    }
-    return `<div class="card s" style="padding:12px 14px;background:rgba(255,255,255,.78);margin-bottom:10px">${attItem(a)}</div>`;
+    const th = attTheme(a);
+    return `<div class="card s" style="padding:13px 15px;${glassSurface(th)};margin-bottom:10px">
+      <div style="margin-bottom:7px">${catCapsule(th)}</div>
+      ${attItem(a, th)}
+    </div>`;
   }).join('');
 
-  const histHtml = hist.length ? `<div class="lbl" style="margin:16px 4px 8px">${esc(t('Notification history'))}</div>${hist.map(({ r, at, doneAt }) => {
+  const histHtml = hist.length ? `<div class="lbl" style="margin:18px 4px 8px">${esc(t('Notification history'))}</div>${hist.map(({ r, at, doneAt }) => {
     const th = remTheme(r), { who, text } = splitRemText(r);
     const metaParts = [who, r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(r.owner) }), ago(at)].filter(Boolean);
-    return `<div class="card s" style="padding:11px 13px;background:${doneAt ? 'rgba(255,255,255,.62)' : th.bg};border-left:4px solid ${th.accent};box-shadow:inset 0 0 0 1px ${doneAt ? 'rgba(31,27,46,.08)' : th.border};margin-bottom:8px">
-      <div class="row2" style="align-items:flex-start;gap:8px">
-        <div style="min-width:0;flex:1">
-          <div class="row" style="gap:5px;margin-bottom:3px"><span style="font-size:11px;font-weight:800;color:${th.text};text-transform:uppercase;letter-spacing:.02em">${esc(th.label)}</span></div>
-          <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--ink)">${esc(text)}</div>
-          <div class="cp" style="margin-top:2px;font-size:12px">${esc(metaParts.join(' · '))}</div>
-        </div>
-        ${doneAt ? pill(t('Done {t}', { t: clock(doneAt) }), 'ok') : pill(t('New'), 'mg')}
-      </div>
-      <div class="row" style="gap:6px;margin-top:9px;flex-wrap:wrap">${!doneAt ? `<button class="btn s" data-a="bellAct" data-id="${r.id}" type="button" style="height:32px;padding:0 12px;font-size:12.5px;background:${th.accent};color:#fff;border:0">${esc(th.act)}</button><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button" style="height:32px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.85)">${esc(t('15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button" style="height:32px;padding:0 10px;font-size:12.5px">${esc(t('Undo'))}</button>`}${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="height:32px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.85)">${esc(t('Open'))}</button>` : ''}</div>
+    return `<div class="card s" style="padding:12px 14px;${glassSurface(th, !!doneAt)};margin-bottom:9px">
+      <div class="row2" style="align-items:center;margin-bottom:6px">${catCapsule(th)}${doneAt ? pill(t('Done {t}', { t: clock(doneAt) }), 'ok') : pill(t('New'), 'mg')}</div>
+      <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--ink)">${esc(text)}</div>
+      <div class="cp" style="margin-top:2px;font-size:12px">${esc(metaParts.join(' · '))}</div>
+      <div class="row" style="gap:6px;margin-top:9px;flex-wrap:wrap">${!doneAt ? `<button class="btn s" data-a="bellAct" data-id="${r.id}" type="button" style="${glassBtn(th)}">${esc(th.act)}</button><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button" style="${softChipBtn}">${esc(t('15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button" style="${softChipBtn}">${esc(t('Undo'))}</button>`}${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}</div>
     </div>`;
   }).join('')}` : '';
 
