@@ -558,7 +558,12 @@ export async function saveTodo(id, d) {
   const every = presetMins || customMins || 0;
   const durHrs = every ? Math.max(0, Math.min(24, Number(d.forHours) || 0)) : 0;
   const startAt = new Date(`${date}T${TIME_OK.test(d.time || '') ? d.time : '09:00'}:00`).getTime();
-  const effectiveStart = every && startAt < Date.now() - 60e3 ? Date.now() + 60e3 : startAt;
+  let effectiveStart = startAt;
+  if (every && effectiveStart <= Date.now()) {
+    const stepMs = every * 60e3;
+    const steps = Math.floor((Date.now() - effectiveStart) / stepMs) + 1;
+    effectiveStart = effectiveStart + steps * stepMs;
+  }
   const until = every && durHrs > 0 ? effectiveStart + durHrs * 3600e3 : 0;
   const obj = {
     mod: 'todo',
@@ -581,7 +586,7 @@ export async function saveTodo(id, d) {
     every: every || undefined,
     until: until || undefined,
     tpl: 'todo',
-    ask: true,
+    ask: !every,
     extra: { todoId: recId },
   });
   return recId;

@@ -82,8 +82,9 @@ export async function putRecord(c) {
         if (isNow) {
           const { nextDue } = await import('./cron.js');
           const next = nextDue(due, meta, t);
+          const wantNag = !!(meta.ask && meta.repeat !== 'interval');
           const claim = await env.DB.prepare('UPDATE records SET due = ?, fired_at = ?, acked_at = NULL, nag_left = ?, nag_at = ?, updated_at = ? WHERE home_id = ? AND id = ? AND due = ?')
-            .bind(next, t, meta.ask ? 2 : 0, meta.ask ? t + 10 * 60e3 : null, t, hid, id, due).run();
+            .bind(next, t, wantNag ? 2 : 0, wantNag ? t + 10 * 60e3 : null, t, hid, id, due).run();
           if (claim.meta.changes) {
             for (const uidTarget of targets) {
               await pushToUser(env, uidTarget, { t: 'due', h: hid, id, k: b.kind, ct: b.ct, ver, w: wObj ? wObj[uidTarget] : undefined, o: user.id, a: aud, ask: meta.ask ? 1 : 0, c: meta.cat || '', int: meta.repeat === 'interval' ? 1 : 0, at: due }, { urgency: 'high', ttl: 6 * 3600 });

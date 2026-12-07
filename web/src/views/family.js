@@ -412,7 +412,7 @@ Object.assign(A, {
       at,
       repeat: mins ? 'interval' : rawRep,
       every: mins || undefined,
-      ask: F('r_ask', true),
+      ask: mins ? false : F('r_ask', true),
     });
     toast(d.id === S.me.id ? t('Reminder set') : t('Reminder sent to {n}', { n: firstName(d.id) }));
     resetF({ tpl: 'own', r_rep: 'once', r_ask: true });
