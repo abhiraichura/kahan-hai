@@ -206,11 +206,12 @@ sheets.bell = () => {
     </div>`;
   }).join('');
 
-  const histHtml = hist.length ? `<div class="lbl" style="margin:18px 4px 8px">${esc(t('Notification history'))}</div>${hist.map(({ r, at, doneAt }) => {
+  const histHtml = hist.length ? `<div class="lbl" style="margin:18px 4px 8px">${esc(t('Notification history'))}</div>${hist.map(({ r, at, doneAt, doneBy }) => {
     const th = remTheme(r), { who, text } = splitRemText(r);
     const metaParts = [who, r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(r.owner) }), ago(at)].filter(Boolean);
+    const doneLbl = doneAt ? (doneBy && doneBy !== S.me?.id ? t('Done by {n} · {t}', { n: firstName(doneBy), t: clock(doneAt) }) : t('Done {t}', { t: clock(doneAt) })) : '';
     return `<div class="card s" style="padding:12px 14px;${glassSurface(th, !!doneAt)};margin-bottom:9px">
-      <div class="row2" style="align-items:center;margin-bottom:6px">${catCapsule(th)}${doneAt ? pill(t('Done {t}', { t: clock(doneAt) }), 'ok') : pill(t('New'), 'mg')}</div>
+      <div class="row2" style="align-items:center;margin-bottom:6px">${catCapsule(th)}${doneAt ? pill(doneLbl, 'ok') : pill(t('New'), 'mg')}</div>
       <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--ink)">${esc(text)}</div>
       <div class="cp" style="margin-top:2px;font-size:12px">${esc(metaParts.join(' · '))}</div>
       <div class="row" style="gap:6px;margin-top:9px;flex-wrap:wrap">${!doneAt ? `<button class="btn s" data-a="bellAct" data-id="${r.id}" type="button" style="${glassBtn(th)}">${esc(th.act)}</button><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button" style="${softChipBtn}">${esc(t('15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button" style="${softChipBtn}">${esc(t('Undo'))}</button>`}${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}</div>
@@ -270,24 +271,38 @@ Object.assign(A, {
   ack: async (d) => {
     const { api } = await import('../api.js');
     const at = Date.now();
-    await api('POST', `/api/homes/${S.hid}/records/${d.id}/ack`, {});
     const r = S.rec.get(d.id);
-    if (r) r.ackedAt = at;
-    S.acks = [{ rec_id: d.id, user_id: S.me.id, at }, ...(S.acks || [])];
+    if (r) { r.ackedAt = at; r.ackedBy = S.me.id; }
+    S.acks = [{ rec_id: d.id, user_id: S.me.id, at }, ...(S.acks || []).filter((a) => !(a.rec_id === d.id && a.user_id === S.me.id))];
     emit();
     undoToast(t('Marked done'), () => A.bellUndo(d));
+    await api('POST', `/api/homes/${S.hid}/records/${d.id}/ack`, {}).catch(() => {});
   },
   bellAct: async (d) => {
     const r = S.rec.get(d.id);
+    const at = Date.now();
+    if (r) { r.ackedAt = at; r.ackedBy = S.me.id; }
+    S.acks = [{ rec_id: d.id, user_id: S.me.id, at }, ...(S.acks || []).filter((a) => !(a.rec_id === d.id && a.user_id === S.me.id))];
+    emit();
     if (r?.d?.medId && r?.d?.medTime) {
-      await C.doseMark(r.d.medId, r.d.medTime, C.todayStr(), 'taken').catch(() => {});
-    } else if (r?.d?.finId) {
-      await C.payFinance(r.d.finId).catch(() => {});
-      undoToast(t('Marked paid! Next month scheduled'), () => A.bellUndo(d));
+      undoToast(t('Medicine marked taken'), () => A.bellUndo(d));
+      await C.doseMark(r.d.medId, r.d.medTime, C.todayStr(), 'taken', { skipPushSync: true }).catch(() => {});
+      await C.ackCarePushById(d.id).catch(() => {});
       return;
-    } else if (r?.d?.billId) {
-      await C.payBill(r.d.billId).catch(() => {});
+    }
+    if (r?.d?.finId) {
+      undoToast(t('Marked paid! Next month scheduled'), () => A.bellUndo(d));
+      await C.payFinance(r.d.finId).catch(() => {});
+      return;
+    }
+    if (r?.d?.billId) {
       undoToast(t('Marked paid!'), () => A.bellUndo(d));
+      await C.payBill(r.d.billId).catch(() => {});
+      return;
+    }
+    if (r?.d?.todoId) {
+      undoToast(t('Marked done'), () => A.bellUndo(d));
+      await C.completeTodo(r.d.todoId).catch(() => {});
       return;
     }
     await A.ack(d);
@@ -295,11 +310,13 @@ Object.assign(A, {
   bellUndo: async (d) => {
     const r = S.rec.get(d.id);
     if (r?.d?.medId && r?.d?.medTime) {
-      await C.doseMark(r.d.medId, r.d.medTime, C.todayStr(), '').catch(() => {});
+      await C.doseMark(r.d.medId, r.d.medTime, C.todayStr(), '', { skipPushSync: true }).catch(() => {});
     } else if (r?.d?.finId) {
       await C.undoPayFinance(r.d.finId).catch(() => {});
     } else if (r?.d?.billId) {
       await C.undoPayBill(r.d.billId).catch(() => {});
+    } else if (r?.d?.todoId) {
+      await C.undoCompleteTodo(r.d.todoId).catch(() => {});
     }
     await C.unackRecord(d.id);
     emit();

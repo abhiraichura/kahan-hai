@@ -1,5 +1,5 @@
 // Care Hub data & logic (end-to-end encrypted in `records` with kind='care')
-import { S, putRecord, deleteRecord, homeName, activeMembers, memberById } from './state.js';
+import { S, emit, putRecord, deleteRecord, homeName, activeMembers, memberById } from './state.js';
 import { api } from './api.js';
 import { t, getLang } from './i18n.js';
 import { uid, clamp, te, td, b64u, rnd } from './util.js';
@@ -50,20 +50,27 @@ export const saveCare = (id, d, aud = 'home') => putRecord('care', id, d, { aud 
 export const delCare = (id) => deleteRecord(id);
 
 export const carePushId = (keyId) => 'crem_' + String(keyId).replace(/[^\w-]/g, '_').slice(0, 40);
-export async function ackCarePush(keyId) {
-  const rid = carePushId(keyId);
+export async function ackCarePushById(rid) {
+  if (!rid) return;
   const rec = S.rec.get(rid);
-  if (!rec) return;
   const nowTs = Date.now();
-  rec.ackedAt = nowTs;
-  rec.firedAt = null;
-  S.acks = [{ rec_id: rid, user_id: S.me?.id, at: nowTs }, ...(S.acks || [])];
-  if (S.hid) await api('POST', `/api/homes/${S.hid}/records/${rid}/ack`, {}).catch(() => {});
+  if (rec) {
+    rec.ackedAt = nowTs;
+    rec.ackedBy = S.me?.id || '';
+  }
+  S.acks = [{ rec_id: rid, user_id: S.me?.id, at: nowTs }, ...(S.acks || []).filter((a) => !(a.rec_id === rid && a.user_id === S.me?.id))];
+  emit();
+  if (S.hid && rec) await api('POST', `/api/homes/${S.hid}/records/${rid}/ack`, {}).catch(() => {});
+}
+export async function ackCarePush(keyId) {
+  await ackCarePushById(carePushId(keyId));
 }
 export async function unackRecord(rid) {
   const rec = S.rec.get(rid);
-  if (rec) rec.ackedAt = null;
-  S.acks = (S.acks || []).filter((a) => !(a.rec_id === rid && a.user_id === S.me?.id));
+  const isFam = rec?.aud === 'home' || rec?.d?.notify === 'family' || !!rec?.meta?.to_users;
+  if (rec) { rec.ackedAt = null; rec.ackedBy = null; }
+  S.acks = (S.acks || []).filter((a) => !(a.rec_id === rid && (isFam || a.user_id === S.me?.id)));
+  emit();
   if (S.hid) await api('POST', `/api/homes/${S.hid}/records/${rid}/snooze`, { unack: true }).catch(() => {});
 }
 export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, stopOnAck = false, every, until, extra = {}, notify = 'me', toUsers = null }) {
@@ -282,7 +289,7 @@ export async function saveMed(id, d) {
     note: String(d.note || '').trim().slice(0, 120),
     active: d.active !== false,
   };
-  await saveCare(recId, obj);
+  await saveCare(recId, obj, notifyScope === 'family' ? 'home' : 'me');
   const target = obj.who || S.me?.id;
   for (let i = 0; i < 4; i++) {
     const dose = obj.doses[i], key = `${recId}_d${i}`;
@@ -319,22 +326,37 @@ export function dosesOn(ds = todayStr()) {
     if (!medOnDay(m, ds)) continue;
     for (const d of m.doses) {
       const key = `${m.id}@${d.time}`, e = log[key], [hh, mm] = d.time.split(':').map(Number);
-      out.push({ key, med: m, time: d.time, qty: d.qty, meal: d.meal, who: m.who, state: e?.s || '', doneAt: e?.at || 0, at: new Date(`${ds}T${pad2(hh)}:${pad2(mm)}:00`).getTime() });
+      out.push({ key, med: m, time: d.time, qty: d.qty, meal: d.meal, who: m.who, state: e?.s || '', doneAt: e?.at || 0, doneBy: e?.by || '', at: new Date(`${ds}T${pad2(hh)}:${pad2(mm)}:00`).getTime() });
     }
   }
   return out.sort((a, b) => a.time.localeCompare(b.time) || a.med.name.localeCompare(b.med.name));
 }
-export async function doseMark(medId, time, ds, state) {
+export async function doseMark(medId, time, ds, state, opts = {}) {
   const m = medById(medId); if (!m) return;
-  const dose = m.doses.find((x) => x.time === time); if (!dose) return;
+  const doseIdx = m.doses.findIndex((x) => x.time === time);
+  const dose = doseIdx >= 0 ? m.doses[doseIdx] : null;
+  if (!dose) return;
   const ym = ymOf(ds), doc = structuredClone(doseLogMonth(ym));
   doc.log = doc.log || {}; const day = (doc.log[ds] = doc.log[ds] || {}), key = `${medId}@${time}`, prev = day[key];
   let newStock = m.stock;
   if (prev?.s === 'taken' && newStock != null) newStock = Math.round((newStock + (prev.q || 0)) * 100) / 100;
   if (!state) delete day[key];
-  else { let q = 0; if (state === 'taken' && newStock != null) { q = Math.min(dose.qty, newStock); newStock = Math.round((newStock - q) * 100) / 100; } day[key] = { s: state, at: Date.now(), q }; }
+  else { let q = 0; if (state === 'taken' && newStock != null) { q = Math.min(dose.qty, newStock); newStock = Math.round((newStock - q) * 100) / 100; } day[key] = { s: state, at: Date.now(), q, by: S.me?.id || '' }; }
   await saveCare('care_dlog_' + ym, doc);
-  if (newStock !== m.stock) await saveCare(medId, { ...m, stock: newStock });
+  const medAud = m.notify === 'family' ? 'home' : (careById(medId)?.aud || 'me');
+  if (newStock !== m.stock) await saveCare(medId, { ...m, stock: newStock }, medAud);
+  // Sync matching medicine push reminder immediately so Home screen & other family phones update without delay
+  if (ds === todayStr() && !opts.skipPushSync) {
+    const rids = new Set();
+    if (doseIdx >= 0) rids.add(carePushId(`${medId}_d${doseIdx}`));
+    for (const r of S.rec.values()) {
+      if (r.kind === 'reminder' && r.d?.medId === medId && r.d?.medTime === time) rids.add(r.id);
+    }
+    for (const rid of rids) {
+      if (state) await ackCarePushById(rid);
+      else await unackRecord(rid);
+    }
+  }
 }
 export const medDailyUse = (m) => { const per = m.doses.reduce((a, d) => a + d.qty, 0); return m.days === 'daily' ? per : per * m.days.length / 7; };
 export const medDaysLeft = (m) => { if (m.stock == null) return null; const u = medDailyUse(m); return u > 0 ? Math.floor(m.stock / u + 1e-9) : null; };
@@ -595,6 +617,7 @@ export async function completeTodo(id) {
   const r = careById(id); if (!r) return;
   const x = r.d;
   if (x.done) { await saveTodo(id, { ...x, done: false }); return; }
+  await ackCarePush(id);
   const step = x.repeat === 'daily' ? addDays(x.date, 1) : x.repeat === 'weekly' ? addDays(x.date, 7) : x.repeat === 'monthly' ? addMonths(x.date, 1, x.day) : x.repeat === 'yearly' ? addMonths(x.date, 12, x.day) : null;
   if (step) {
     const recId = id || uid('care_td_');

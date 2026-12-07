@@ -1,4 +1,4 @@
-import { S, emit, toast, undoToast } from '../state.js';
+import { S, emit, toast, undoToast, firstName } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeSheet, backBar, field, input, textarea, select, seg, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc, clock } from '../util.js';
@@ -24,7 +24,7 @@ views.meds = () => {
       const whoL = C.medWhoName(d.med);
       const famTag = (d.med.notify || 'me') === 'family' ? t('Family alert') : t('Only you');
       return `<div class="gl card s" style="${isDone ? 'opacity:.7' : ''}"><div class="row2"><div style="min-width:0;flex:1"><div class="t2">${esc(d.time)} · ${esc(d.med.name)}${d.med.strength ? ' ' + esc(d.med.strength) : ''}</div><div class="cp">${esc([whoL, C.medQty(d.qty, d.med.form), mealL, famTag].filter(Boolean).join(' · '))}</div></div>${late ? pill(t('Late'), 'bad') : pill(famTag, (d.med.notify || 'me') === 'family' ? 'ac' : '')}</div>
-        <div class="row" style="gap:8px;margin-top:10px">${d.state ? `${pill(d.state === 'taken' ? t('Taken {t}', { t: clock(d.doneAt) }) : t('Skipped'), d.state === 'taken' ? 'ok' : '')}<button class="btn s g" data-a="mdMark" data-id="${d.med.id}" data-tm="${d.time}" data-s="" type="button">${esc(t('Undo'))}</button>` : `<button class="btn s ac" data-a="mdMark" data-id="${d.med.id}" data-tm="${d.time}" data-s="taken" type="button" style="flex:1">${icon('check', 16, 2.3)}${esc(t('Taken'))}</button><button class="btn s g" data-a="mdMark" data-id="${d.med.id}" data-tm="${d.time}" data-s="skipped" type="button">${esc(t('Skip'))}</button>`}</div></div>`;
+        <div class="row" style="gap:8px;margin-top:10px">${d.state ? `${pill(d.state === 'taken' ? (d.doneBy && d.doneBy !== S.me?.id ? t('Taken by {n} · {t}', { n: firstName(d.doneBy), t: clock(d.doneAt) }) : t('Taken {t}', { t: clock(d.doneAt) })) : (d.doneBy && d.doneBy !== S.me?.id ? t('Skipped by {n}', { n: firstName(d.doneBy) }) : t('Skipped')), d.state === 'taken' ? 'ok' : '')}<button class="btn s g" data-a="mdMark" data-id="${d.med.id}" data-tm="${d.time}" data-s="" type="button">${esc(t('Undo'))}</button>` : `<button class="btn s ac" data-a="mdMark" data-id="${d.med.id}" data-tm="${d.time}" data-s="taken" type="button" style="flex:1">${icon('check', 16, 2.3)}${esc(t('Taken'))}</button><button class="btn s g" data-a="mdMark" data-id="${d.med.id}" data-tm="${d.time}" data-s="skipped" type="button">${esc(t('Skip'))}</button>`}</div></div>`;
     };
     let dRows = '';
     if (!doses.length) {

@@ -142,30 +142,63 @@ export function nudgeText(m) {
 }
 
 // ---------- what needs a person's attention (the dot on the bell)
+function localDayKey(ts) {
+  const d = new Date(ts || Date.now());
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function careDoneStateForReminder(r) {
+  // If a medicine dose was already marked Taken/Skipped in Care -> Medicines for that day, treat reminder as done for everyone
+  if (r.d?.medId && r.d?.medTime) {
+    const ds = localDayKey(r.firedAt || Date.now());
+    const dlog = S.rec.get('care_dlog_' + ds.slice(0, 7))?.d?.log?.[ds];
+    const entry = dlog?.[`${r.d.medId}@${r.d.medTime}`];
+    if (entry?.s) return { at: entry.at || r.firedAt || Date.now(), by: entry.by || '' };
+  }
+  // If a linked To-do is already marked done, treat reminder as done
+  if (r.d?.todoId) {
+    const td = S.rec.get(r.d.todoId);
+    if (td?.d?.done) return { at: td.updated || Date.now(), by: td.owner || '' };
+  }
+  return null;
+}
+function isFamilyRem(r) {
+  return r.d?.notify === 'family' || r.aud === 'home' || !!(r.meta?.to_users && r.meta.to_users.trim());
+}
+function isRemForMe(r) {
+  return r.to === S.me.id || isFamilyRem(r) || (r.meta?.to_users && r.meta.to_users.split(',').includes(S.me.id));
+}
 export function attention() {
   const out = [];
   if (S.members.some((m) => m.pending) && S.role !== 'child') for (const m of S.members.filter((x) => x.pending)) out.push({ k: 'join', m, text: t('{n} wants to join', { n: m.name }) });
   if (S.role !== 'child') for (const m of S.members.filter((x) => x.needs_key && x.status === 'active' && x.id !== S.me.id)) out.push({ k: 'key', m, text: t('{n} is on a new phone', { n: m.name }) });
   for (const m of needsMyYes()) out.push({ k: 'yes', mem: m, text: m.d.title });
   for (const m of didYouGo()) out.push({ k: 'went', mem: m, text: m.d.title });
-  const isForMe = (r) => r.to === S.me.id || r.d?.notify === 'family' || r.aud === 'home' || (r.meta?.to_users && r.meta.to_users.split(',').includes(S.me.id));
   for (const r of reminders()
-    .filter((x) => isForMe(x) && x.firedAt && !ackOf(x))
+    .filter((x) => isRemForMe(x) && x.firedAt && !ackOf(x) && !careDoneStateForReminder(x))
     .sort((a, b) => (b.firedAt || 0) - (a.firedAt || 0))) out.push({ k: 'done', r, text: r.d.text });
   for (const th of things().filter((x) => x.d.low)) out.push({ k: 'low', th, text: th.d.name });
   return out;
 }
 export function receivedHistory() {
-  const ackMap = new Map();
+  const myAckMap = new Map();
+  const anyAckMap = new Map();
   for (const a of S.acks || []) {
-    if (a.user_id === S.me.id && !ackMap.has(a.rec_id)) ackMap.set(a.rec_id, a.at);
+    if (!anyAckMap.has(a.rec_id)) anyAckMap.set(a.rec_id, { at: a.at, by: a.user_id });
+    if (a.user_id === S.me.id && !myAckMap.has(a.rec_id)) myAckMap.set(a.rec_id, { at: a.at, by: a.user_id });
   }
-  const isForMe = (r) => r.to === S.me.id || r.d?.notify === 'family' || r.aud === 'home' || (r.meta?.to_users && r.meta.to_users.split(',').includes(S.me.id));
   return reminders()
-    .filter((x) => isForMe(x) && (x.firedAt || ackMap.has(x.id)))
+    .filter((x) => isRemForMe(x) && (x.firedAt || (isFamilyRem(x) ? anyAckMap.has(x.id) : myAckMap.has(x.id))))
     .map((r) => {
-      const doneAt = ackOf(r) || ackMap.get(r.id) || null;
-      return { r, at: r.firedAt || doneAt || r.updated, doneAt };
+      const ackInfo = isFamilyRem(r) ? anyAckMap.get(r.id) : myAckMap.get(r.id);
+      const careDone = careDoneStateForReminder(r);
+      const recAck = ackOf(r);
+      let doneAt = recAck || careDone?.at || null;
+      let doneBy = (recAck ? (r.ackedBy || ackInfo?.by || '') : '') || careDone?.by || '';
+      if (!doneAt && ackInfo && (!r.firedAt || ackInfo.at >= r.firedAt)) {
+        doneAt = ackInfo.at;
+        doneBy = ackInfo.by || '';
+      }
+      return { r, at: r.firedAt || doneAt || r.updated, doneAt, doneBy };
     })
     .sort((a, b) => b.at - a.at)
     .slice(0, 30);

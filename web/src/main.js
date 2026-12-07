@@ -6,6 +6,8 @@ import { syncPrefs, ensurePushSynced } from './push.js';
 import './views/auth.js'; import './views/home.js'; import './views/rooms.js'; import './views/family.js'; import './views/chat.js'; import './views/memory.js'; import './views/plans.js'; import './views/invite.js'; import './views/settings.js';
 import './views/care.js'; import './views/care_finance.js'; import './views/care_staff.js'; import './views/care_meds.js'; import './views/care_errands.js'; import './views/care_bills.js'; import './views/care_more.js';
 
+const handledAids = new Set();
+
 views.join = (p) => {
   const code = p[0]; if (code && code.includes('.')) {
     sessionStorage.setItem('kh.invite', code);
@@ -14,26 +16,49 @@ views.join = (p) => {
   return views.home();
 };
 
-async function applyNotifAction(act, p) {
+async function applyNotifAction(act, p, aid) {
+  if (aid) {
+    if (handledAids.has(aid)) return;
+    handledAids.add(aid);
+  }
+  // 1. Optimistic immediate update so Home screen removes the reminder on the very first frame
+  const nowTs = Date.now();
+  if (p?.id) {
+    const rec = S.rec.get(p.id);
+    if (rec) { rec.ackedAt = nowTs; rec.ackedBy = S.me?.id || ''; }
+    S.acks = [{ rec_id: p.id, user_id: S.me?.id, at: nowTs }, ...(S.acks || []).filter((a) => !(a.rec_id === p.id && a.user_id === S.me?.id))];
+    emit();
+  }
   const C = await import('./care.js');
-  if ((act === 'med_taken' || act === 'med_skip') && p._medId && p._medTime) {
-    await C.doseMark(p._medId, p._medTime, C.todayStr(), act === 'med_taken' ? 'taken' : 'skipped').catch(() => {});
+  const rec = p?.id ? S.rec.get(p.id) : null;
+  const medId = p?._medId || rec?.d?.medId || '';
+  const medTime = p?._medTime || rec?.d?.medTime || '';
+  const finId = p?._finId || rec?.d?.finId || '';
+  const billId = p?._billId || rec?.d?.billId || '';
+  const todoId = p?._todoId || rec?.d?.todoId || '';
+  const locRemId = p?._locRemId || '';
+
+  if ((act === 'med_taken' || act === 'med_skip') && medId && medTime) {
+    await C.doseMark(medId, medTime, C.todayStr(), act === 'med_taken' ? 'taken' : 'skipped', { skipPushSync: true }).catch(() => {});
+    if (p?.id) await C.ackCarePushById(p.id).catch(() => {});
     toast(act === 'med_taken' ? t('Medicine marked taken') : t('Medicine skipped'));
-  } else if (act === 'bill_paid' && p._finId) {
-    await C.payFinance(p._finId).catch(() => {});
+  } else if (act === 'bill_paid' && finId) {
+    await C.payFinance(finId).catch(() => {});
     toast(t('Marked paid! Next month scheduled'));
-  } else if (act === 'bill_paid' && p._billId) {
-    await C.payBill(p._billId).catch(() => {});
+  } else if (act === 'bill_paid' && billId) {
+    await C.payBill(billId).catch(() => {});
     toast(t('Bill marked paid!'));
-  } else if (act === 'loc_done' && p._locRemId) {
-    await C.completeLocRem(p._locRemId, true).catch(() => {});
+  } else if (act === 'loc_done' && locRemId) {
+    await C.completeLocRem(locRemId, true).catch(() => {});
     toast(t('Place reminder completed!'));
-  } else if ((act === 'done' || act === 'bought') && p._todoId) {
-    await C.completeTodo(p._todoId).catch(() => {});
+  } else if ((act === 'done' || act === 'bought') && todoId) {
+    await C.completeTodo(todoId).catch(() => {});
     toast(t('Marked done'));
   } else if (act === 'done' || act === 'bought') {
+    if (p?.id) await C.ackCarePushById(p.id).catch(() => {});
     toast(act === 'bought' ? t('Marked bought') : t('Marked done'));
   }
+  emit();
 }
 
 async function flushQueuedNotifActions() {
@@ -41,7 +66,7 @@ async function flushQueuedNotifActions() {
   const q = await kv.get('pendingNotifActions').catch(() => null);
   if (!Array.isArray(q) || !q.length) return;
   await kv.del('pendingNotifActions').catch(() => {});
-  for (const item of q) await applyNotifAction(item.act, item.data || {}).catch(() => {});
+  for (const item of q) await applyNotifAction(item.act, item.data || {}, item.aid).catch(() => {});
 }
 
 async function start() {
@@ -61,15 +86,27 @@ async function start() {
   }
   emit();
 }
-const refreshAll = async () => {
+
+let lastRefreshAt = 0;
+const refreshAll = async (force = false) => {
   if (S.stage !== 'ready' || !S.hid) return;
+  const nowTs = Date.now();
+  if (!force && nowTs - lastRefreshAt < 1200) {
+    await flushQueuedNotifActions();
+    return;
+  }
+  lastRefreshAt = nowTs;
   if (!S.ws || S.ws.readyState > 1) connectWs();
+  await flushQueuedNotifActions();
   await Promise.all([syncRecords(), loadMessages(), loadAcks(), loadLive(), loadInfo()].map((p) => p.catch(() => {})));
   await flushQueuedNotifActions();
   ensurePushSynced();
+  emit();
 };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshAll(); });
-window.addEventListener('online', () => { S.offline = false; emit(); refreshAll(); });
+window.addEventListener('focus', () => refreshAll());
+window.addEventListener('pageshow', () => refreshAll());
+window.addEventListener('online', () => { S.offline = false; emit(); refreshAll(true); });
 window.addEventListener('offline', () => { S.offline = true; emit(); });
 window.addEventListener('kh:msg', (e) => {
   const m = e.detail; if (m.u === S.me?.id || document.visibilityState !== 'visible' || (location.hash || '').startsWith('#/chat')) return;
@@ -79,18 +116,27 @@ window.addEventListener('kh:msg', (e) => {
 window.addEventListener('kh:due', async (e) => {
   await syncRecords().catch(() => {});
   const rec = S.rec.get(e.detail?.id);
-  const txt = rec?.d?.text || rec?.d?.title || t('You have a reminder');
-  toast(`${t('Reminder')}: ${txt}`, 6000);
+  const txt = rec?.d?.text || rec?.d?.title || '';
+  if (txt) toast(`${t('Reminder')}: ${txt}`, 6000);
 });
 navigator.serviceWorker?.addEventListener('message', async (e) => {
   if (e.data?.notifAction) {
-    await refreshAll().catch(() => {});
-    await applyNotifAction(e.data.notifAction, e.data.data || {});
+    await applyNotifAction(e.data.notifAction, e.data.data || {}, e.data.aid);
+    // Remove handled aid from queue if present
+    if (e.data.aid) {
+      const q = await kv.get('pendingNotifActions').catch(() => null);
+      if (Array.isArray(q)) {
+        const rest = q.filter((x) => x.aid !== e.data.aid);
+        if (rest.length) await kv.set('pendingNotifActions', rest).catch(() => {});
+        else await kv.del('pendingNotifActions').catch(() => {});
+      }
+    }
+    refreshAll(true).catch(() => {});
     return;
   }
   if (!e.data?.go) return;
   const target = e.data.go;
-  await refreshAll().catch(() => {});
+  await refreshAll(true).catch(() => {});
   go(target);
   if (target.includes('notif=')) {
     const { openSheet } = await import('./ui.js');

@@ -130,46 +130,54 @@ async function readableRecord(env, hid, id, uid) {
   const r = await env.DB.prepare('SELECT * FROM records WHERE home_id = ? AND id = ? AND deleted = 0').bind(hid, id).first();
   if (!r) throw new HttpError(404, 'Not found'); return r;
 }
+function isFamilyReminder(r, meta) {
+  return r.aud === 'home' || (typeof meta.to_users === 'string' && meta.to_users.trim().length > 0);
+}
+function canActOnReminder(r, meta, uid) {
+  if (r.to_user === uid || r.aud === 'home') return true;
+  if (typeof meta.to_users === 'string' && meta.to_users.split(',').includes(uid)) return true;
+  return false;
+}
 export async function ack(c) {
   const { env, user } = c, hid = c.params.h; await getMember(env, hid, user.id);
   const r = await readableRecord(env, hid, c.params.id);
-  if (r.to_user !== user.id) throw new HttpError(403, 'This reminder is for someone else');
-  const t = now(), rev = await nextSeq(env, hid);
   let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
-  if (meta.repeat === 'interval' || meta.stopOnAck) {
-    await env.DB.batch([
-      env.DB.prepare('UPDATE records SET due = NULL, acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t, rev, t, hid, r.id),
-      env.DB.prepare('INSERT OR IGNORE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t),
-    ]);
-  } else {
-    await env.DB.batch([
-      env.DB.prepare('UPDATE records SET acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t, rev, t, hid, r.id),
-      env.DB.prepare('INSERT OR IGNORE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t),
-    ]);
-  }
-  await notifyHub(env, hid, { t: 'ack', id: r.id, u: user.id, at: t }, c.ctx);
-  return json({ ok: true, at: t });
+  if (!canActOnReminder(r, meta, user.id)) throw new HttpError(403, 'This reminder is for someone else');
+  const t = now(), rev = await nextSeq(env, hid);
+  const updateSql = (meta.repeat === 'interval' || meta.stopOnAck)
+    ? 'UPDATE records SET due = NULL, acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?'
+    : 'UPDATE records SET acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?';
+  await env.DB.batch([
+    env.DB.prepare(updateSql).bind(t, rev, t, hid, r.id),
+    env.DB.prepare('INSERT OR REPLACE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t),
+  ]);
+  await notifyHub(env, hid, { t: 'ack', id: r.id, u: user.id, at: t, rev }, c.ctx);
+  return json({ ok: true, at: t, by: user.id });
 }
 export async function snooze(c) {
   const { env, user } = c, hid = c.params.h, b = await readJson(c.req); await getMember(env, hid, user.id);
   const r = await readableRecord(env, hid, c.params.id);
-  if (r.to_user !== user.id) throw new HttpError(403, 'This reminder is for someone else');
+  let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
+  if (!canActOnReminder(r, meta, user.id)) throw new HttpError(403, 'This reminder is for someone else');
   const t = now(), rev = await nextSeq(env, hid);
   if (b.unack) {
+    const delAcks = isFamilyReminder(r, meta)
+      ? env.DB.prepare('DELETE FROM acks WHERE home_id = ? AND rec_id = ?').bind(hid, r.id)
+      : env.DB.prepare('DELETE FROM acks WHERE home_id = ? AND rec_id = ? AND user_id = ?').bind(hid, r.id, user.id);
     await env.DB.batch([
       env.DB.prepare('UPDATE records SET acked_at = NULL, nag_at = NULL, nag_left = 0, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(rev, t, hid, r.id),
-      env.DB.prepare('DELETE FROM acks WHERE home_id = ? AND rec_id = ? AND user_id = ?').bind(hid, r.id, user.id),
+      delAcks,
     ]);
-    await notifyHub(env, hid, { t: 'rev', rev, kind: r.kind, by: user.id }, c.ctx);
+    await notifyHub(env, hid, { t: 'unack', id: r.id, u: user.id, rev }, c.ctx);
     return json({ ok: true, unacked: true });
   }
   const min = Math.max(1, Math.min(1440, parseInt(b.minutes, 10) || 10));
-  let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
   if (meta.repeat === 'interval') {
     await env.DB.prepare('UPDATE records SET due = ?, nag_at = NULL, nag_left = 0, acked_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t + min * 60e3, rev, t, hid, r.id).run();
   } else {
     await env.DB.prepare('UPDATE records SET nag_at = ?, nag_left = 1, acked_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(t + min * 60e3, rev, t, hid, r.id).run();
   }
+  await notifyHub(env, hid, { t: 'rev', rev, kind: r.kind, by: user.id }, c.ctx);
   return json({ ok: true, due: t + min * 60e3 });
 }
 export async function listAcks(c) {

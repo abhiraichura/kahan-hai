@@ -324,11 +324,27 @@ async function onWs(m) {
     if (m.u !== S.me.id && !(location.hash || '').startsWith('#/chat')) S.unread++;
     window.dispatchEvent(new CustomEvent('kh:msg', { detail: x })); emit();
   } else if (m.t === 'del') { S.msgs = S.msgs.filter((x) => x.id !== m.id); emit(); }
-  else if (m.t === 'ack') { S.acks.unshift({ rec_id: m.id, user_id: m.u, at: m.at }); const r = S.rec.get(m.id); if (r) r.ackedAt = m.at; emit(); }
+  else if (m.t === 'ack') {
+    S.acks = [{ rec_id: m.id, user_id: m.u, at: m.at }, ...(S.acks || []).filter((a) => !(a.rec_id === m.id && a.user_id === m.u))];
+    const r = S.rec.get(m.id);
+    if (r) { r.ackedAt = m.at; r.ackedBy = m.u; }
+    const sr = S.sealed.get(m.id);
+    if (sr) sr.acked_at = m.at;
+    saveCache(); emit();
+  }
+  else if (m.t === 'unack') {
+    const r = S.rec.get(m.id);
+    const isFam = r?.aud === 'home' || r?.d?.notify === 'family' || !!r?.meta?.to_users;
+    if (r) { r.ackedAt = null; r.ackedBy = null; }
+    const sr = S.sealed.get(m.id);
+    if (sr) sr.acked_at = null;
+    S.acks = (S.acks || []).filter((a) => !(a.rec_id === m.id && (isFam || a.user_id === m.u)));
+    saveCache(); emit();
+  }
   else if (m.t === 'loc') { if (m.ct == null) S.live.delete(m.u); else { try { S.live.set(m.u, { ...(await S.kr.openHome(S.hid, m.ver, m.ct, 'live', m.u)), at: m.at }); } catch {} } emit(); }
   else if (m.t === 'members') { await refreshMe(); await loadInfo().catch(() => {}); }
 }
-let sT; const debouncedSync = () => { clearTimeout(sT); sT = setTimeout(() => { syncRecords().catch(() => {}); }, 350); };
+let sT; const debouncedSync = () => { clearTimeout(sT); sT = setTimeout(() => { syncRecords().catch(() => {}); }, 120); };
 export async function loadLive() {
   const r = await api('GET', `/api/homes/${S.hid}/live`);
   for (const it of r.items) { try { S.live.set(it.u, { ...(await S.kr.openHome(S.hid, it.ver, it.ct, 'live', it.u)), at: it.at }); } catch {} }

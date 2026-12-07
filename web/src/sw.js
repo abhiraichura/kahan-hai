@@ -263,9 +263,9 @@ async function openApp(url) {
   }
 }
 
-async function queueAction(act, data) {
+async function queueAction(act, data, aid) {
   const cur = (await kv.get('pendingNotifActions').catch(() => null)) || [];
-  cur.push({ act, data, at: Date.now() });
+  cur.push({ aid: aid || String(Date.now()), act, data, at: Date.now() });
   await kv.set('pendingNotifActions', cur.slice(-30)).catch(() => {});
 }
 
@@ -282,15 +282,13 @@ self.addEventListener('notificationclick', (e) => {
     }
 
     if (act === 'done' || act === 'bought' || act === 'bill_paid' || act === 'med_taken' || act === 'med_skip' || act === 'loc_done') {
+      const aid = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
       if (hdrs && p.h && p.id && !String(p.id).startsWith('locrem-')) {
         await fetch(`/api/homes/${p.h}/records/${p.id}/ack`, { method: 'POST', headers: hdrs, body: '{}' }).catch(() => {});
       }
+      await queueAction(act, p, aid);
       const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      if (wins.length) {
-        wins[0].postMessage?.({ notifAction: act, data: p });
-      } else {
-        await queueAction(act, p);
-      }
+      for (const w of wins) w.postMessage?.({ notifAction: act, data: p, aid });
       return;
     }
 
