@@ -84,7 +84,7 @@ views.meds = () => {
         ${field(t('Family doctor'), input('hl_doc', { def: h.doctor, ph: t('Dr Mehta') }))}
         ${field(t('Doctor phone'), input('hl_dph', { def: h.doctorPhone, type: 'tel', inputmode: 'tel' }))}
         ${field(t('Emergency contact'), input('hl_emg', { def: h.emergency, ph: t('Name & phone') }))}
-        <div style="margin-top:16px">${btn(t('Save health card'), 'hlSave', { cls: 'w ac', d: { who } })}</div>
+        <div style="margin-top:16px;display:flex;flex-direction:column;gap:8px">${btn(t('Save health card'), 'hlSave', { cls: 'w ac', d: { who } })}<button class="btn g w" data-a="goto" data-to="emergency" type="button" style="color:#BE123C">🚨 ${esc(t('Open Emergency / ER Packet'))}</button></div>
       </div>`;
   }
 

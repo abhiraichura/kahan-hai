@@ -6,6 +6,7 @@ import { esc, dayKey } from '../util.js';
 import { api } from '../api.js';
 import * as D from '../data.js';
 import * as L from '../loc.js';
+import * as B from '../brain.js';
 import { pushState, enablePush, disablePush, testPush, syncPrefs } from '../push.js';
 import { saveFile } from '../media.js';
 
@@ -27,6 +28,22 @@ views.settings = () => {
     ${card(t('Reminders'), `${rowT('bell', t('Reminders when the app is closed'), pushText, push === 'on' ? ptoggle('push', true) : push === 'off' ? ptoggle('push', false) : '')}${push === 'on' ? hr + rowT('send', t('Test notification'), t('Verify push works on this phone'), `<button class="btn s g" data-a="sendTestPush" type="button">${esc(t('Send test'))}</button>`) : ''}${hr}${rowT('moon', t('Evening summary at 9 pm'), t('What moved and what got done today'), ptoggle('wrap', S.prefs.wrap))}`)}
     ${card(t('Location'), `${rowT('pin', t('Share my location with family'), S.prefs.share ? t('On while the app is open') : t('Off'), `<button type="button" class="tgl ${S.prefs.share ? '' : 'off'}" role="switch" aria-checked="${!!S.prefs.share}" data-a="flipShare"></button>`)}${hr}${rowT('home', t('Home'), home ? t('Saved (200m zone)') : t('Not saved yet'), `<button class="btn s g" data-a="setHere" data-kind="home" type="button">${esc(home ? t('Update') : t('Set from here'))}</button>`)}${hr}${rowT('bag', t('Auto-start Heading Out (200m)'), home ? t('Automatically shows your going-out list when you leave 200m from Home') : t('Save Home above first'), ptoggle('autoOuting', S.prefs.autoOuting !== false))}${hr}${rowT('mark', t('Nudge me near places I saved'), t('A quiet note like “Order the fries” when you arrive'), ptoggle('nudges', S.prefs.nudges !== false))}`)}
     ${card(t('Voice'), rowT('mic', t('Voice search'), S.prefs.voice ? t('On. Your phone’s speech service turns your voice into words.') : t('Off. You can always type.'), ptoggle('voice', S.prefs.voice)))}
+    ${(() => {
+      const caps = B.aiCapabilities();
+      const tierDesc = caps.tier === 'cloud_scan'
+        ? t('Local Home Brain + explicit opt-in receipt parsing with automatic PII stripping (Zero Data Retention).')
+        : caps.tier === 'ondevice'
+          ? (caps.onDeviceReady ? t('On-device WebGPU / Native AI ready — zero data leaves your phone.') : t('This browser has no local GPU LLM; safely running 100% Local Home Brain.'))
+          : t('100% deterministic local algorithms on your phone. Zero AI downloads, zero cloud calls.');
+      return card(t('Intelligence & AI Privacy'), `
+        <div style="padding:12px 0">
+          ${seg('aiTier', [['local', t('Local only')], ['ondevice', t('On-device AI')], ['cloud_scan', t('+ Photo scan')]], caps.tier).replace(/data-a="pick" data-k="aiTier"/g, 'data-a="setAiTier" data-k="aiTier"')}
+          <div class="cp" style="margin-top:8px;line-height:1.4">${esc(tierDesc)}</div>
+        </div>
+        ${hr}
+        ${rowT('lock', t('Document Vault isolation'), t('Aadhaar, PAN & Vault records are strictly blocked from all AI & Home Brain features.'), pill(t('Always locked'), 'ok'))}
+      `);
+    })()}
     ${card(t('Your privacy'), `<div style="padding:12px 0"><div class="bd" style="color:var(--ink2)">${esc(t('Everything you add is sealed on your phone before it is sent. We keep only scrambled data and cannot read your things, chat, memories or locations. Your phone number is stored as a one-way code.'))}</div></div>${hr}${rowT('upl', t('Download my data'), t('A readable copy of everything you can see'), `<button class="btn s g" data-a="exportData" type="button">${esc(t('Download'))}</button>`)}`)}
     ${card(t('Account'), `${rowT('out', t('Sign out'), t('Your recovery code opens your things again on any phone.'), `<button class="btn s g" data-a="askSignOut" type="button">${esc(t('Sign out'))}</button>`)}${hr}${owner ? rowT('trash', t('Delete this home'), t('Removes it for everyone, for good'), `<button class="btn s warn" data-a="askDelHome" type="button">${esc(t('Delete'))}</button>`) + hr : ''}${rowT('trash', t('Delete my account'), t('Removes you and everything you own'), `<button class="btn s warn" data-a="askDelMe" type="button">${esc(t('Delete'))}</button>`)}`)}
     <div class="px cp" style="text-align:center;margin-top:20px">Kahan Hai · ${esc(t('Made for families'))}</div>`,
@@ -36,6 +53,7 @@ Object.assign(A, {
   saveName: async () => { const n = F('s_name', S.me.name || '').trim(); if (!n) return; await setMyProfile(n); toast(t('Saved')); },
   saveHome: async () => { const n = F('s_home', '').trim(); if (!n) return; await renameHome(n); toast(t('Saved')); },
   setLang: (d) => { setPref('lang', d.v); },
+  setAiTier: (d) => { setPref('aiTier', d.v); toast(t('Privacy tier updated')); },
   pref: async (d) => {
     const k = d.k;
     if (k === 'push') { try { if (push === 'on') { await disablePush(); push = 'off'; } else { await enablePush(); push = 'on'; toast(t('Reminders will reach this phone even when the app is closed.')); } } catch (e) { toast(e.message); } emit(); return; }

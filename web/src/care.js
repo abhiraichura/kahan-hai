@@ -414,7 +414,8 @@ export function outingList(today = todayStr()) {
   for (const th of D.things().filter((x) => x.d.low)) out.push({ key: 's:' + th.id, src: 'stock', id: th.id, title: th.d.name, kind: 'buy', urgency: 2, place: '', who: '', note: D.whereIs(th), due: '' });
   for (const x of shopExtras()) out.push({ key: 'x:' + x.id, src: 'extra', id: x.id, title: x.name, kind: 'buy', urgency: 2, place: '', who: '', note: '', due: '' });
   for (const r of medRefills(today)) out.push({ key: 'm:' + r.med.id, src: 'med', id: r.med.id, title: `${r.med.name} (${t('medicine')})`, kind: 'buy', urgency: r.days <= 2 ? 3 : 2, place: t('Pharmacy'), who: '', note: r.days <= 0 ? t('Finished') : t('{n} days left', { n: r.days }), due: '' });
-  for (const x of out) x.got = got.has(x.key);
+  const claims = (o && o.claims) || {};
+  for (const x of out) { x.got = got.has(x.key); x.claimedBy = claims[x.key] || ''; }
   return out.sort((a, b) => (a.got - b.got) || (b.urgency - a.urgency) || (a.due || '9999').localeCompare(b.due || '9999') || a.title.localeCompare(b.title));
 }
 export const outingLeft = () => outingList().filter((x) => !x.got);
@@ -494,6 +495,17 @@ export async function outingToggle(key) {
     await saveCare('care_outing', next);
     await syncOutingNudge(next);
   }
+}
+
+export async function outingClaim(key) {
+  const prev = outingState() || { mod: 'outing', active: false, got: [], claims: {} };
+  const o = structuredClone(prev);
+  o.claims = o.claims || {};
+  const mine = S.me?.id || '';
+  if (o.claims[key] === mine) delete o.claims[key];
+  else o.claims[key] = mine;
+  await saveCare('care_outing', o);
+  return o.claims[key] || '';
 }
 
 // 4. BILLS, OCCASIONS & PERSONAL REMINDERS
@@ -1733,7 +1745,7 @@ export function computeHomePulse(today = todayStr()) {
     const acksDay = (S.acks || []).filter((a) => a.at >= d0 && a.at < d1).length;
     const miscDay = miscList().filter((m) => m.done && m.doneAt >= d0 && m.doneAt < d1).length;
     const babyCnt = (babyLogDoc(ds).items || []).length;
-    if (medDone + petDone + acksDay + miscDay + babyCnt > 0) streak++;
+    if (medDone + petDone + acksDay + miscDay + babyCnt > 0 || isSickMode()) streak++;
     else if (i > 0) break;
   }
 
@@ -1810,4 +1822,181 @@ export function pulseWeeklyText() {
     top && top.wins > 0 ? `• Top Helper: ${top.name} (${top.wins} wins)` : '',
     `• Badges Unlocked: ${p.badges.filter((b) => b.unlocked).length}/${p.badges.length}`,
   ].filter(Boolean).join('\n');
+}
+
+// =========================================================================
+// 20. HOUSEHOLD SCENES (Away / Travel, Sick Day, Guest Coming)
+// =========================================================================
+export const scenesDoc = () => careById('care_scenes')?.d || {
+  mod: 'scenes',
+  away: null,   // { from, to, pausedDlvIds: [] }
+  sick: null,   // { who, since, note }
+  guest: null,  // { count, from, to, bumped: [{ id, oldQty }] }
+};
+export const isSickMode = () => !!scenesDoc().sick;
+export const isGuestMode = () => !!scenesDoc().guest;
+
+export async function activateAwayScene({ from = todayStr(), to = addDays(todayStr(), 3), pauseDeliveries = true } = {}) {
+  const pausedIds = [];
+  if (pauseDeliveries) {
+    for (const d of dlvList().filter((x) => x.mode === 'daily')) {
+      await dlvPauseRange(d, from, to);
+      pausedIds.push(d.id);
+    }
+  }
+  const lv = structuredClone(leaveDoc());
+  lv.away = { at: Date.now(), from, to };
+  await saveLeave(lv);
+  const sc = structuredClone(scenesDoc());
+  sc.away = { from, to, pausedDlvIds: pausedIds, at: Date.now() };
+  await saveCare('care_scenes', sc, 'home');
+  return pausedIds.length;
+}
+
+export async function deactivateAwayScene() {
+  const sc = structuredClone(scenesDoc());
+  const prev = sc.away;
+  if (prev?.pausedDlvIds?.length && prev.from && prev.to) {
+    for (const id of prev.pausedDlvIds) {
+      const d = dlvById(id);
+      if (!d) continue;
+      const doc = structuredClone(dlvLogDoc(d.id));
+      if (doc.ex) {
+        for (let ds = prev.from, g = 0; ds <= prev.to && g < 90; ds = addDays(ds, 1), g++) delete doc.ex[ds];
+        await saveCare('care_dlx_' + d.id, doc);
+      }
+    }
+  }
+  const lv = structuredClone(leaveDoc());
+  lv.away = null;
+  await saveLeave(lv);
+  sc.away = null;
+  await saveCare('care_scenes', sc, 'home');
+}
+
+export async function activateSickScene({ who = '', addHydration = true, note = '' } = {}) {
+  const sc = structuredClone(scenesDoc());
+  const label = String(who || S.me?.name || t('Family member')).trim().slice(0, 40);
+  let hydrationId = sc.sick?.hydrationId || '';
+  if (addHydration && !hydrationId) {
+    hydrationId = await saveMisc(null, {
+      title: t('Warm water & rest check ({w})', { w: label }),
+      emoji: '💧',
+      tone: 'sky',
+      date: todayStr(),
+      time: `${pad2(Math.min(22, new Date().getHours() + 2))}:00`,
+      repeat: 'h2',
+      notify: 'family',
+      pinned: true,
+      note: t('Added by Sick Day Mode'),
+    });
+  }
+  sc.sick = { who: label, since: todayStr(), note: String(note || '').trim().slice(0, 100), hydrationId, at: Date.now() };
+  await saveCare('care_scenes', sc, 'home');
+}
+
+export async function deactivateSickScene() {
+  const sc = structuredClone(scenesDoc());
+  if (sc.sick?.hydrationId) await deleteMisc(sc.sick.hydrationId).catch(() => {});
+  sc.sick = null;
+  await saveCare('care_scenes', sc, 'home');
+}
+
+export async function activateGuestScene({ count = 2, from = todayStr(), to = addDays(todayStr(), 2), bumpDeliveries = true, addPrep = true } = {}) {
+  const bumped = [];
+  if (bumpDeliveries) {
+    for (const d of dlvList().filter((x) => x.mode === 'daily')) {
+      const extra = d.kind === 'milk' || d.kind === 'tiffin' || d.kind === 'water' ? d.qty : 0;
+      if (extra > 0) {
+        for (let ds = from, g = 0; ds <= to && g < 14; ds = addDays(ds, 1), g++) {
+          await dlvSetDay(d, ds, d.qty + extra);
+        }
+        bumped.push({ id: d.id, name: d.name, from, to });
+      }
+    }
+  }
+  const prepIds = [];
+  if (addPrep) {
+    const existing = new Set(errandsList().filter((e) => !e.done).map((e) => e.title.toLowerCase()));
+    for (const item of [t('Guest snacks & cold drinks'), t('Fresh fruits & extra milk')]) {
+      if (!existing.has(item.toLowerCase())) {
+        const eid = await saveErrand(null, { title: item, kind: 'buy', urgency: 2, note: t('Guest Mode') });
+        prepIds.push(eid);
+      }
+    }
+  }
+  const sc = structuredClone(scenesDoc());
+  sc.guest = { count: Math.max(1, Math.round(+count || 2)), from, to, bumped, prepIds, at: Date.now() };
+  await saveCare('care_scenes', sc, 'home');
+  return bumped.length;
+}
+
+export async function deactivateGuestScene() {
+  const sc = structuredClone(scenesDoc());
+  const prev = sc.guest;
+  if (prev?.bumped?.length) {
+    for (const b of prev.bumped) {
+      const d = dlvById(b.id);
+      if (!d) continue;
+      for (let ds = b.from, g = 0; ds <= b.to && g < 14; ds = addDays(ds, 1), g++) {
+        await dlvSetDay(d, ds, d.qty);
+      }
+    }
+  }
+  sc.guest = null;
+  await saveCare('care_scenes', sc, 'home');
+}
+
+// =========================================================================
+// 21. SCOPED TRUSTED HELPER / CAREGIVER PASS (Local PIN lock, time-limited)
+// =========================================================================
+export const caregiverDoc = () => careById('care_cgpass')?.d || {
+  mod: 'cg_pass',
+  label: 'Guest Caregiver',
+  scopes: ['meds', 'pets', 'baby', 'handover', 'emergency'],
+  hours: 8,
+  expiresAt: 0,
+};
+
+export async function saveCaregiverPass({ label = 'Caregiver', pin = '', hours = 8, scopes = ['meds', 'pets', 'baby', 'handover', 'emergency'] }) {
+  const cleanPin = String(pin || '').replace(/\D/g, '').slice(0, 6);
+  if (cleanPin.length < 4) throw new Error(t('Enter a 4 to 6 digit exit PIN'));
+  const exp = Date.now() + clamp(Math.round(+hours || 8), 1, 168) * 3600e3;
+  const obj = {
+    mod: 'cg_pass',
+    label: String(label || 'Caregiver').trim().slice(0, 40),
+    scopes: Array.isArray(scopes) && scopes.length ? scopes : ['meds', 'handover', 'emergency'],
+    hours: clamp(Math.round(+hours || 8), 1, 168),
+    expiresAt: exp,
+  };
+  await saveCare('care_cgpass', obj, 'me');
+  try {
+    localStorage.setItem('kh.cg', JSON.stringify({ active: true, pin: cleanPin, exp, label: obj.label, scopes: obj.scopes }));
+  } catch {}
+  return obj;
+}
+
+export function caregiverSession() {
+  try {
+    const raw = localStorage.getItem('kh.cg');
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s?.active) return null;
+    if (s.exp && Date.now() > s.exp) {
+      localStorage.removeItem('kh.cg');
+      return null;
+    }
+    return s;
+  } catch {
+    return null;
+  }
+}
+export const isCaregiverActive = () => !!caregiverSession();
+
+export function exitCaregiverPass(pin) {
+  const s = caregiverSession();
+  if (!s) return true;
+  if (String(pin || '').trim() !== String(s.pin || '')) return false;
+  try { localStorage.removeItem('kh.cg'); } catch {}
+  return true;
 }

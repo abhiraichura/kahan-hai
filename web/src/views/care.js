@@ -6,6 +6,7 @@ import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
+import * as B from '../brain.js';
 
 views.care = () => {
   const flt = F('care_flt', 'all');
@@ -69,7 +70,8 @@ views.care = () => {
         { to: 'errands', ic: 'bag', tone: 'teal', title: t('Heading out'), sub: outOn ? t('Live · {n} left', { n: outLeft.length }) : outLeft.length ? t('{n} to get or do', { n: outLeft.length }) : t('Errands & auto-nudge'), badge: outLeft.filter((x) => x.urgency === 3).length },
         { to: 'groceries', ic: 'cart', tone: 'green', title: t('Groceries & deliveries'), sub: [gAna.curTotal ? C.money(gAna.curTotal) : '', soonFood ? t('{n} expiring', { n: soonFood }) : '', dlv.length ? t('{n} daily', { n: dlv.length }) : ''].filter(Boolean).join(' · ') || t('Deliveries, expiry & spend'), badge: soonFood },
         { to: 'meals', ic: 'food', tone: 'green', title: t('Meals'), sub: dishPick ? `${t('Today')}: ${C.dishById(dishPick)?.name || ''}` : t('Menu & recipes'), badge: 0 },
-        { to: 'pulse', ic: 'spark', tone: 'lav', title: t('Home Pulse'), sub: t('{h}% harmony · 🔥 {s}d streak', { h: pulse.harmony, s: pulse.streak }), badge: 0 },
+        { to: 'autopilot', ic: 'spark', tone: 'lav', title: t('Home Autopilot'), sub: B.computeNextSteps()[0]?.title || t('Next steps, meal rescue & cashflow'), badge: B.computeNextSteps().length },
+        { to: 'pulse', ic: 'star', tone: 'green', title: t('Home Pulse'), sub: t('{h}% harmony · 🔥 {s}d streak', { h: pulse.harmony, s: pulse.streak }), badge: 0 },
       ],
     },
     {
@@ -117,6 +119,12 @@ views.care = () => {
   const utilsCard = (flt === 'all' || flt === 'home')
     ? `<div class="sec"><div class="t2">${esc(t('House checks'))}</div></div>
       <div class="gl card" style="margin:0 22px;padding:4px 15px">
+        ${utilRow('spark', t('Household Scenes'), C.isSickMode() ? t('Sick Day Mode ON') : C.isGuestMode() ? t('Guest Mode ON') : lv.away ? t('Away Mode ON') : t('Away / Travel, Sick Day & Guest Modes'), 'scenes', (C.isSickMode() || C.isGuestMode() || lv.away) ? pill(t('Active'), 'ok') : '')}
+        ${hr}
+        ${utilRow('heart', t('Emergency / ER Packet'), t('Health card, today’s taken meds & live family alert'), 'emergency')}
+        ${hr}
+        ${utilRow('lock', t('Trusted Caregiver Pass'), t('Scoped PIN-locked view for babysitters & visitors'), 'caregiver')}
+        ${hr}
         ${utilRow('plane', t('Leave checklist & Away mode'), lv.away ? t('Away mode is ON') : t('{a} of {b} checks ready', { a: lvDone, b: lv.items.length }), 'leave', lv.away ? pill(t('Away'), 'ac') : '')}
         ${hr}
         ${utilRow('file', t('Handover card'), t('Helpers, medicines, bills & key places on one page'), 'handover')}

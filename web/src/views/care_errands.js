@@ -1,4 +1,4 @@
-import { S, emit, toast, undoToast } from '../state.js';
+import { S, emit, toast, undoToast, firstName } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, backBar, field, input, select, seg, chips, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc, clockShort, clock } from '../util.js';
@@ -38,12 +38,22 @@ views.errands = () => {
         tone: left.length ? 'teal' : 'green',
       }) : ''}<div class="px" style="margin-top:12px"><button class="btn ac w" data-a="erStartOpen" type="button">${icon('bag', 18, 2)}${esc(t('I’m heading out'))}${left.length ? ` (${left.length})` : ''}</button></div>`;
 
-  const row = (x) => `<div class="gl row-item" style="${x.got ? 'opacity:.55' : ''}">
-    <button type="button" class="tick ${x.got ? 'on' : ''}" data-a="erToggle" data-k="${esc(x.key)}" aria-label="${esc(t('Toggle'))}">${icon('check', 15, 2.8)}</button>
-    <button type="button" class="tt" style="text-align:left" ${x.src === 'errand' ? `data-a="erEdit" data-id="${x.id}"` : 'data-a="noop"'}>
-      <div class="t2" style="${x.got ? 'text-decoration:line-through' : ''}">${esc(x.title)}</div>
-      <div class="cp">${esc([kindLbl(x.kind), x.place, x.who, x.due ? C.relDate(x.due) : '', x.note].filter(Boolean).join(' · '))}</div>
-    </button>${urgPill(x.urgency)}</div>`;
+  const row = (x) => {
+    const claimedMe = x.claimedBy && x.claimedBy === S.me?.id;
+    const claimTxt = x.claimedBy ? (claimedMe ? t('You claimed') : t('{n} is grabbing', { n: firstName(x.claimedBy) })) : '';
+    return `<div class="gl row-item" style="${x.got ? 'opacity:.72' : ''}">
+      <button type="button" class="tick ${x.got ? 'on' : ''}" data-a="erToggle" data-k="${esc(x.key)}" aria-label="${esc(t('Toggle'))}">${icon('check', 15, 2.8)}</button>
+      <button type="button" class="tt" style="text-align:left" ${x.src === 'errand' ? `data-a="erEdit" data-id="${x.id}"` : 'data-a="noop"'}>
+        <div class="t2" style="${x.got ? 'text-decoration:line-through' : ''}">${esc(x.title)}</div>
+        <div class="cp">${esc([kindLbl(x.kind), x.place, claimTxt, x.who, x.due ? C.relDate(x.due) : '', x.note].filter(Boolean).join(' · '))}</div>
+      </button>
+      ${x.got && x.kind === 'buy'
+        ? `<button class="btn s g" data-a="erLogBuyOpen" data-title="${esc(x.title)}" data-place="${esc(x.place || '')}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">+ ₹ / Exp</button>`
+        : !x.got
+          ? `<div class="row" style="gap:5px">${urgPill(x.urgency)}<button class="btn s ${claimedMe ? 'ac' : 'g'}" data-a="erClaim" data-k="${esc(x.key)}" type="button" style="height:29px;padding:0 9px;font-size:11px">${esc(claimedMe ? t('Mine') : t('Claim'))}</button></div>`
+          : urgPill(x.urgency)}
+    </div>`;
+  };
 
   let body = '';
   if (!list.length) {
@@ -97,12 +107,49 @@ sheets.erSnooze = () => {
     <div style="margin-top:18px">${btn(t('Snooze for {m} min', { m: Math.max(1, parseInt(curMin, 10) || 15) }), 'erSnoozeGo', { cls: 'w ac' })}</div>`);
 };
 
+
+sheets.erLogBuy = () => sheetFrame(`<div class="row2"><div class="t1">${esc(t('Zero Double-Entry Log'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
+  <div class="cp" style="margin-top:2px">${esc(t('Log price into Monthly Spend and optional expiry into Food Expiry in one tap.'))}</div>
+  ${field(t('Item'), input('elb_name', { enter: 'erLogBuySave' }))}
+  <div class="grid2">${field(t('Price (₹)'), input('elb_price', { type: 'number', inputmode: 'decimal', ph: '110' }))}${field(t('Category'), select('elb_cat', C.GROCERY_CATS.map((c) => [c, t(c)]), 'Other'))}</div>
+  <div class="grid2">${field(t('Expiry date (optional)'), `<input class="inp" id="f_elb_exp" data-f="elb_exp" type="date" value="${esc(F('elb_exp', ''))}">`)}${field(t('Shop / store'), input('elb_store', { ph: 'DMart, Kirana…' }))}</div>
+  <div style="margin-top:16px">${btn(t('Save to Groceries & Food'), 'erLogBuySave', { cls: 'w ac' })}</div>`);
+
 Object.assign(A, {
   erAdd: () => { resetF({ ef_title: '', ef_kind: 'buy', ef_urg: '2', ef_place: '', ef_who: '', ef_due: '', ef_note: '' }); openSheet('erForm'); },
   erEdit: (d) => { const e = C.careById(d.id)?.d; if (!e) return; resetF({ ef_title: e.title, ef_kind: e.kind, ef_urg: String(e.urgency), ef_place: e.place, ef_who: e.who, ef_due: e.due, ef_note: e.note }); openSheet('erForm', { id: d.id }); },
   erSave: async () => { const title = F('ef_title', '').trim(); if (!title) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveErrand(id, { title, kind: F('ef_kind', 'buy'), urgency: +F('ef_urg', 2), place: F('ef_place', ''), who: F('ef_who', ''), due: F('ef_due', ''), note: F('ef_note', '') }); toast(t('Saved')); },
   erDel: async (d) => { closeSheet(); await C.delCare(d.id); toast(t('Deleted')); },
-  erToggle: async (d) => { const wasGot = C.outingList().find((x) => x.key === d.k)?.got; await C.outingToggle(d.k); if (!wasGot) undoToast(t('Marked bought / done'), () => C.outingToggle(d.k)); },
+  erToggle: async (d) => {
+    const item = C.outingList().find((x) => x.key === d.k);
+    const wasGot = item?.got;
+    await C.outingToggle(d.k);
+    if (!wasGot) undoToast(t('Marked bought · tap + ₹ / Exp to log spend'), () => C.outingToggle(d.k));
+  },
+  erClaim: async (d) => {
+    const who = await C.outingClaim(d.k);
+    toast(who ? t('Claimed — family can see you’re grabbing it') : t('Unclaimed'));
+  },
+  erLogBuyOpen: (d) => {
+    resetF({ elb_name: d.title || '', elb_price: '', elb_cat: 'Other', elb_store: d.place || '', elb_exp: '' });
+    openSheet('erLogBuy');
+  },
+  erLogBuySave: async () => {
+    const name = F('elb_name', '').trim();
+    if (!name) return;
+    const price = +F('elb_price', 0);
+    const expiry = F('elb_exp', '').trim();
+    const cat = F('elb_cat', 'Other');
+    const store = F('elb_store', '').trim();
+    closeSheet();
+    let gid = null, fid = null;
+    if (price > 0) gid = await C.saveGrocery(null, { name, price, cat, store, date: C.todayStr() });
+    if (expiry) fid = await C.saveFood(null, { name, price: price || '', expiry, cat: C.FOOD_CATS.includes(cat) ? cat : 'Other', storage: 'Fridge' });
+    undoToast(t('Logged to Spend & Food Expiry!'), async () => {
+      if (gid) await C.delCare(gid);
+      if (fid) await C.delCare(fid);
+    });
+  },
   erStartOpen: () => { setF('es_place', ''); setF('es_hrs', '1'); setF('es_int', '5'); openSheet('erStart'); },
   erStartGo: async () => { const mins = +F('es_int', 5), hrs = +F('es_hrs', 1); closeSheet(); await C.outingStart({ hours: hrs, interval: mins, place: F('es_place', '') }); toast(t('Nudging every {m} min for {h} hr', { m: mins, h: hrs })); },
   erSnoozeOpen: () => { setF('sn_min', '15'); openSheet('erSnooze'); },
