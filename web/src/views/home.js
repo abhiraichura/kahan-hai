@@ -3,6 +3,7 @@ import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, clos
 import { t, getLang } from '../i18n.js';
 import { esc, longDate, clock, clockShort, greetingHour, ago, startOfDay, plural } from '../util.js';
 import { house, arc, objSvg, av, stack } from '../art/draw.js';
+import { homeOrbitalRing, completionArc } from '../art/orbital.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
 import * as L from '../loc.js';
@@ -28,20 +29,20 @@ function remCategory(r) {
 }
 
 const PAL = {
-  rose:  { accent: '#E11D48', btnGrad: 'linear-gradient(180deg,#F43F5E,#E11D48)', aura: 'rgba(244,63,94,.20)', pillBg: 'rgba(244,63,94,.11)', ring: 'rgba(244,63,94,.22)', shadow: 'rgba(225,29,72,.09)', glow: 'rgba(225,29,72,.26)', text: '#BE123C' },
-  amber: { accent: '#D97706', btnGrad: 'linear-gradient(180deg,#F59E0B,#D97706)', aura: 'rgba(245,158,11,.22)', pillBg: 'rgba(245,158,11,.12)', ring: 'rgba(245,158,11,.24)', shadow: 'rgba(217,119,6,.09)', glow: 'rgba(217,119,6,.25)', text: '#B45309' },
-  green: { accent: '#059669', btnGrad: 'linear-gradient(180deg,#10B981,#059669)', aura: 'rgba(16,185,129,.20)', pillBg: 'rgba(16,185,129,.11)', ring: 'rgba(16,185,129,.22)', shadow: 'rgba(5,150,105,.09)', glow: 'rgba(5,150,105,.25)', text: '#047857' },
-  teal:  { accent: '#0F766E', btnGrad: 'linear-gradient(180deg,#14B8A6,#0F766E)', aura: 'rgba(20,184,166,.20)', pillBg: 'rgba(20,184,166,.12)', ring: 'rgba(20,184,166,.22)', shadow: 'rgba(15,118,110,.09)', glow: 'rgba(15,118,110,.25)', text: '#115E59' },
-  lav:   { accent: '#6A55E8', btnGrad: 'linear-gradient(180deg,#7E6BF2,#5F4AE0)', aura: 'rgba(106,85,232,.20)', pillBg: 'rgba(106,85,232,.11)', ring: 'rgba(106,85,232,.22)', shadow: 'rgba(106,85,232,.10)', glow: 'rgba(106,85,232,.28)', text: '#4B36B8' },
-  sky:   { accent: '#0284C7', btnGrad: 'linear-gradient(180deg,#38BDF8,#0284C7)', aura: 'rgba(14,165,233,.20)', pillBg: 'rgba(14,165,233,.11)', ring: 'rgba(14,165,233,.22)', shadow: 'rgba(2,132,199,.09)', glow: 'rgba(2,132,199,.25)', text: '#0369A1' },
+  rose:  { accent: '#E11D48', btnGrad: 'linear-gradient(180deg,#F43F5E,#E11D48)', aura: 'rgba(244,63,94,.20)', pillBg: 'rgba(244,63,94,.11)', ring: 'rgba(244,63,94,.24)', shadow: 'rgba(225,29,72,.10)', glow: 'rgba(225,29,72,.26)', text: '#BE123C' },
+  amber: { accent: '#D97706', btnGrad: 'linear-gradient(180deg,#F59E0B,#D97706)', aura: 'rgba(245,158,11,.22)', pillBg: 'rgba(245,158,11,.13)', ring: 'rgba(245,158,11,.26)', shadow: 'rgba(217,119,6,.10)', glow: 'rgba(217,119,6,.26)', text: '#B45309' },
+  green: { accent: '#059669', btnGrad: 'linear-gradient(180deg,#10B981,#059669)', aura: 'rgba(16,185,129,.20)', pillBg: 'rgba(16,185,129,.12)', ring: 'rgba(16,185,129,.24)', shadow: 'rgba(5,150,105,.10)', glow: 'rgba(5,150,105,.25)', text: '#047857' },
+  teal:  { accent: '#0F766E', btnGrad: 'linear-gradient(180deg,#14B8A6,#0F766E)', aura: 'rgba(20,184,166,.20)', pillBg: 'rgba(20,184,166,.12)', ring: 'rgba(20,184,166,.24)', shadow: 'rgba(15,118,110,.10)', glow: 'rgba(15,118,110,.25)', text: '#115E59' },
+  lav:   { accent: '#6A55E8', btnGrad: 'linear-gradient(180deg,#7E6BF2,#5F4AE0)', aura: 'rgba(106,85,232,.20)', pillBg: 'rgba(106,85,232,.11)', ring: 'rgba(106,85,232,.24)', shadow: 'rgba(106,85,232,.10)', glow: 'rgba(106,85,232,.28)', text: '#4B36B8' },
+  sky:   { accent: '#0284C7', btnGrad: 'linear-gradient(180deg,#38BDF8,#0284C7)', aura: 'rgba(14,165,233,.20)', pillBg: 'rgba(14,165,233,.11)', ring: 'rgba(14,165,233,.24)', shadow: 'rgba(2,132,199,.10)', glow: 'rgba(2,132,199,.25)', text: '#0369A1' },
 };
 
 function remTheme(r) {
   const cat = remCategory(r);
   const map = {
-    medicine: { ...PAL.rose,  label: t('Medicine'), ic: 'pill', goTo: 'meds', act: t('Taken') },
-    finance:  { ...PAL.amber, label: t('Finance'), ic: 'wallet', goTo: 'finances', act: t('Mark paid') },
-    bill:     { ...PAL.amber, label: t('Bill'), ic: 'card', goTo: 'bills', act: t('Mark paid') },
+    medicine: { ...PAL.rose,  label: t('Medicine'), ic: 'pill', goTo: 'meds', act: t('Tap to Take') },
+    finance:  { ...PAL.amber, label: t('Bills & EMI'), ic: 'wallet', goTo: 'finances', act: t('Mark Paid') },
+    bill:     { ...PAL.amber, label: t('Bills & EMI'), ic: 'card', goTo: 'bills', act: t('Mark Paid') },
     food:     { ...PAL.green, label: t('Grocery & food'), ic: 'leaf', goTo: 'food', act: t('Done') },
     grocery:  { ...PAL.green, label: t('Grocery'), ic: 'cart', goTo: 'groceries', act: t('Bought') },
     outing:   { ...PAL.teal,  label: t('Heading out'), ic: 'bag', goTo: 'errands', act: t('Bought') },
@@ -69,15 +70,15 @@ function attTheme(a) {
   return map[a.k] || { ...PAL.amber, label: t('Needs you'), ic: 'bell' };
 }
 
-// iOS 27 Liquid Glass surface: soft corner aura + specular top edge + delicate tinted hairline ring (zero left borders)
 const glassSurface = (th, muted = false) => muted
-  ? 'background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.58));box-shadow:0 4px 14px rgba(31,27,46,.04),inset 0 1px 0 rgba(255,255,255,.94),inset 0 0 0 1px rgba(31,27,46,.06);border-radius:22px'
-  : `background:radial-gradient(115% 95% at 0% 0%,${th.aura} 0%,rgba(255,255,255,0) 58%),linear-gradient(180deg,rgba(255,255,255,.93) 0%,rgba(255,255,255,.78) 100%);box-shadow:0 10px 26px ${th.shadow},inset 0 1px 0 rgba(255,255,255,.98),inset 0 0 0 1px ${th.ring};border-radius:24px`;
+  ? 'background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.60));box-shadow:0 4px 14px rgba(26,36,74,.04),inset 0 1px 0 rgba(255,255,255,.94),inset 0 0 0 1px rgba(124,140,186,.14);border-radius:22px'
+  : `background:radial-gradient(120% 95% at 0% 0%,${th.aura} 0%,rgba(255,255,255,0) 60%),linear-gradient(180deg,rgba(255,255,255,.93) 0%,rgba(255,255,255,.76) 100%);box-shadow:0 12px 28px ${th.shadow},inset 0 1px 0 rgba(255,255,255,.98),inset 0 0 0 1px ${th.ring};border-radius:24px`;
 
 const catCapsule = (th) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 7px;border-radius:999px;background:${th.pillBg};color:${th.text};font-size:11.5px;font-weight:700;letter-spacing:.01em;box-shadow:inset 0 0 0 1px ${th.ring}"><span style="width:6px;height:6px;border-radius:50%;background:${th.accent};box-shadow:0 0 7px ${th.glow}"></span>${icon(th.ic, 12, 2.2)}<span>${esc(th.label)}</span></span>`;
 
+const satPrimaryBtn = (th) => `height:34px;padding:0 13px;font-size:12.5px;font-weight:700;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(255,255,255,.86));color:var(--orb-ink,#16192C);border:0;box-shadow:0 5px 14px ${th.shadow},inset 0 1px 0 #fff,inset 0 0 0 1px ${th.ring}`;
 const glassBtn = (th) => `height:33px;padding:0 13px;font-size:13px;background:${th.btnGrad};color:#fff;border:0;box-shadow:0 4px 12px ${th.glow},inset 0 1px 0 rgba(255,255,255,.32)`;
-const softChipBtn = 'height:33px;padding:0 10px;font-size:12.5px;background:rgba(255,255,255,.76);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(31,27,46,.07)';
+const softChipBtn = 'height:31px;padding:0 10px;font-size:12px;background:rgba(255,255,255,.80);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(124,140,186,.16)';
 
 function splitRemText(r) {
   let text = String(r?.d?.text || '').trim();
@@ -90,6 +91,43 @@ function splitRemText(r) {
   return { who, text };
 }
 
+function orbitalMembersData() {
+  const ms = activeMembers();
+  return ms.map((m) => {
+    const p = S.live.get(m.id), c = colorOf(m);
+    const fresh = p && Date.now() - p.at < 15 * 60e3;
+    const online = S.online.has(m.id) || m.id === S.me?.id || fresh;
+    let status = '';
+    if (fresh && p.place) status = p.place.length > 14 ? p.place.slice(0, 13) + '…' : p.place;
+    else if (fresh && p.speedKmh >= 5) status = `${p.speedKmh} km/h`;
+    else if (m.id === S.me?.id) status = t('Now');
+    else if (online) status = t('Home');
+    return {
+      id: m.id,
+      name: m.name,
+      shortName: m.id === S.me?.id ? (m.name?.split(' ')[0] || t('You')) : (m.name?.split(' ')[0] || t('Member')),
+      bg: c.bg,
+      fg: c.fg,
+      online,
+      status,
+    };
+  });
+}
+
+function dailyProgressStats() {
+  const doses = C.dosesOn();
+  const dosesDone = doses.filter((d) => !!d.state).length;
+  const dayRems = D.dayItems().filter((x) => x.k === 'reminder');
+  const remsDone = dayRems.filter((x) => x.done).length;
+  const errands = C.outingList();
+  const errandsDone = errands.filter((x) => x.got).length;
+  const total = doses.length + errands.length + (doses.length ? 0 : dayRems.length);
+  const done = dosesDone + errandsDone + (doses.length ? 0 : remsDone);
+  if (total > 0) return { done, total };
+  const hist = D.receivedHistory().filter((x) => x.at >= startOfDay(Date.now()));
+  return { done: hist.filter((x) => !!x.doneAt).length, total: hist.length };
+}
+
 const resultRow = (r) => {
   const th = r.kind === 'thing', ty = D.MEM_TYPES.find((x) => x.k === r.d.type);
   return `<button class="thing gl" data-a="${th ? 'thing' : 'mem'}" data-id="${r.id}" type="button"><span class="ib">${th ? objSvg(D.objKey(r.d.name), 34, 28) : icon(ty?.ic || 'mark', 20, 1.9)}</span><span class="tt"><div class="t2">${esc(r.d.name || r.d.title)}</div><div class="cp">${esc(th ? D.whereIs(r) : [ty && t(ty.one), r.d.area].filter(Boolean).join(', '))}</div></span>${icon('chev', 18, 2)}</button>`;
@@ -99,80 +137,130 @@ views.home = () => {
   if (Date.now() - homePushAt > 12000) { homePushAt = Date.now(); pushState().then((s) => { if (s !== homePush) { homePush = s; emit(); } }); }
   const me = memberById(S.me.id), rs = roomsForHouse(), att = D.attention(), q = F('q', ''), found = q ? D.search(q) : [];
   const total = D.things().length, name = me?.name || S.me.name || '';
-  const head = `<div class="tr"><button class="hm" data-a="openHomes" type="button">${esc(homeName())} ${icon('chev', 14, 2.4).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button><div class="row" style="gap:8px">${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}</div></div>`;
-  const hi = `<div class="px" style="margin-top:10px"><div class="h1 s">${esc(t('Namaste, {n}', { n: name.split(' ')[0] }))}</div><div class="cp" style="margin-top:2px;font-size:13.5px">${esc(longDate(Date.now()))}</div></div>`;
-  const search = `<div class="sr gl" style="margin-top:12px">${icon('search', 19, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Where is the passport?'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15.5px;font-weight:500;color:var(--ink);outline:none"><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 18, 2)}</button></div>`;
+  const orbMembers = orbitalMembersData();
+  const homeCount = orbMembers.filter((m) => m.online).length || orbMembers.length;
+  const hasHomePin = !!L.homePlace();
+  const showHouse = !!F('home_show_house', false);
+
+  const head = `<div class="tr" style="align-items:flex-start">
+    <div>
+      <button class="hm" data-a="openHomes" type="button" style="margin-bottom:6px">${esc(homeName())} ${icon('chev', 13, 2.4).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button>
+      <div class="h1 s" style="font-size:24px;line-height:1.15">${esc(t('Namaste, {n}', { n: name.split(' ')[0] }))}</div>
+      <div class="cp" style="margin-top:3px;font-size:12.5px;display:flex;align-items:center;gap:5px">${icon('cal', 13, 2)}<span>${esc(longDate(Date.now()))} · ${esc(t('{n} active', { n: homeCount }))}</span></div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:2px">${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}</div>
+  </div>`;
+
+  const searchBar = `<div class="px" style="margin-top:10px"><div class="sr gl" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Ask Kahan Hai… “Where is the passport?”'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--orb-ink,#16192C);outline:none"><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 17, 2)}</button></div></div>`;
+
   let body;
   if (q) {
-    body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${found.length ? found.map(resultRow).join('') : `<div class="cp" style="padding:8px 6px">${esc(t('Nothing called that yet.'))} <button class="link" data-a="addNamed" type="button">${esc(t('Add “{x}”', { x: q }))}</button></div>`}</div>`;
+    body = searchBar + `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${found.length ? found.map(resultRow).join('') : `<div class="cp" style="padding:8px 6px">${esc(t('Nothing called that yet.'))} <button class="link" data-a="addNamed" type="button">${esc(t('Add “{x}”', { x: q }))}</button></div>`}</div>`;
   } else {
     const extra = rs.slice(4), emptyHouse = rs.length === 0;
     let liveBanner = '';
     if (S.ui.geoAlert) {
       const g = S.ui.geoAlert, dir = L.directionsUrl(g.lat, g.lng), th = { ...PAL.amber, label: g.title, ic: 'pin' };
-      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:13px 15px;${glassSurface(th)}"><div class="row2" style="align-items:center;margin-bottom:6px">${catCapsule(th)}<button class="gb" data-a="dismissGeo" type="button" style="width:28px;height:28px">${icon('x', 14, 2)}</button></div><div style="font-size:15px;font-weight:700;line-height:1.3">${esc(g.body)}</div><div class="row" style="gap:7px;margin-top:9px">${g.locRemId ? `<button class="btn s" data-a="lrDoneDismiss" data-id="${esc(g.locRemId)}" type="button" style="${glassBtn(th)}">${icon('check', 13, 2.5)}${esc(t('Bought / Done'))}</button>` : ''}${dir ? `<a class="btn s g" href="${esc(dir)}" target="_blank" rel="noopener" style="${softChipBtn}">${icon('nav', 13, 2)}${esc(t('Directions'))}</a>` : ''}</div></div>`;
+      liveBanner = `<div class="gl gs card s" style="margin:8px 22px 0;padding:12px 14px;${glassSurface(th)}"><div class="row2" style="align-items:center;margin-bottom:5px">${catCapsule(th)}<button class="gb" data-a="dismissGeo" type="button" style="width:28px;height:28px">${icon('x', 14, 2)}</button></div><div style="font-size:14.5px;font-weight:700;line-height:1.3">${esc(g.body)}</div><div class="row" style="gap:7px;margin-top:9px">${g.locRemId ? `<button class="btn s" data-a="lrDoneDismiss" data-id="${esc(g.locRemId)}" type="button" style="${glassBtn(th)}">${icon('check', 13, 2.5)}${esc(t('Bought / Done'))}</button>` : ''}${dir ? `<a class="btn s g" href="${esc(dir)}" target="_blank" rel="noopener" style="${softChipBtn}">${icon('nav', 13, 2)}${esc(t('Directions'))}</a>` : ''}</div></div>`;
     } else if (C.outingActive()) {
       const o = C.outingState(), sn = o?.snoozedUntil > Date.now(), th = { ...PAL.teal, label: t('Heading out'), ic: 'bag' };
-      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:13px 15px;${glassSurface(th)}"><div class="row2"><div style="min-width:0;flex:1">${catCapsule(th)}<div style="font-size:15px;font-weight:700;margin-top:6px">${esc(t('{n} items left', { n: C.outingLeft().length }))}</div><div class="cp" style="margin-top:1px">${esc(sn ? t('Snoozed until {t}', { t: clock(o.snoozedUntil) }) : t('Every {i} min until {u}', { i: o.interval || 15, u: clockShort(o.until) }))}</div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="erSnoozeOpen" type="button" style="${softChipBtn}">${esc(t('Snooze'))}</button><button class="btn s" data-a="goto" data-to="errands" type="button" style="${glassBtn(th)}">${esc(t('List'))}</button></div></div></div>`;
+      liveBanner = `<div class="gl gs card s" style="margin:8px 22px 0;padding:12px 14px;${glassSurface(th)}"><div class="row2"><div style="min-width:0;flex:1">${catCapsule(th)}<div style="font-size:14.5px;font-weight:700;margin-top:5px">${esc(t('{n} items left', { n: C.outingLeft().length }))}</div><div class="cp" style="margin-top:1px;font-size:12px">${esc(sn ? t('Snoozed until {t}', { t: clock(o.snoozedUntil) }) : t('Every {i} min until {u}', { i: o.interval || 15, u: clockShort(o.until) }))}</div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="erSnoozeOpen" type="button" style="${softChipBtn}">${esc(t('Snooze'))}</button><button class="btn s" data-a="goto" data-to="errands" type="button" style="${glassBtn(th)}">${esc(t('List'))}</button></div></div></div>`;
     } else if (C.awayActive()) {
       const th = { ...PAL.lav, label: t('Away mode'), ic: 'plane' };
-      liveBanner = `<div class="gl gs card s" style="margin:12px 22px 0;padding:13px 15px;${glassSurface(th)}"><div class="row2"><div>${catCapsule(th)}<div class="cp" style="margin-top:5px">${esc(t('Everyone has what they need.'))}</div></div><button class="btn s g" data-a="goto" data-to="leave" type="button" style="${softChipBtn}">${esc(t('Open'))}</button></div></div>`;
+      liveBanner = `<div class="gl gs card s" style="margin:8px 22px 0;padding:12px 14px;${glassSurface(th)}"><div class="row2"><div>${catCapsule(th)}<div class="cp" style="margin-top:5px">${esc(t('Everyone has what they need.'))}</div></div><button class="btn s g" data-a="goto" data-to="leave" type="button" style="${softChipBtn}">${esc(t('Open'))}</button></div></div>`;
     } else if (homePush === 'off') {
       const th = { ...PAL.amber, label: t('Notifications off'), ic: 'bell' };
-      liveBanner = `<div class="gl card s" style="margin:12px 22px 0;padding:13px 15px;${glassSurface(th)}"><div class="row2"><div style="min-width:0">${catCapsule(th)}<div class="cp" style="margin-top:5px">${esc(t('Enable so reminders reach this phone'))}</div></div><button class="btn s" data-a="homeEnablePush" type="button" style="${glassBtn(th)}">${esc(t('Enable'))}</button></div></div>`;
+      liveBanner = `<div class="gl card s" style="margin:8px 22px 0;padding:11px 14px;${glassSurface(th)}"><div class="row2"><div style="min-width:0">${catCapsule(th)}<div class="cp" style="margin-top:4px;font-size:12px">${esc(t('Enable so reminders reach this phone'))}</div></div><button class="btn s" data-a="homeEnablePush" type="button" style="${glassBtn(th)}">${esc(t('Enable'))}</button></div></div>`;
     }
 
-    const houseCard = `<div class="gl card" style="margin:10px 22px 0;border-radius:28px;padding:12px 12px 10px"><div class="row2" style="padding:2px 6px 0"><div><div class="t2">${esc(homeName())}</div><div class="cp" style="margin-top:1px">${esc(t('{r} rooms · {n} things', { r: rs.length, n: total }))}</div></div>${stack(activeMembers().slice(0, 4).map((m) => [m.name, colorOf(m)]), 26)}</div>
-      <div style="height:218px;margin-top:2px">${house(rs, null, '4 8 332 286')}</div>
-      ${emptyHouse ? `<div style="padding:0 6px 6px">${btn(t('Add your first room'), 'openRooms', { cls: 'w s' })}</div>` : (extra.length || isManager()) ? `<div class="stripe" style="padding:0 4px 4px">${extra.map((r) => `<button class="chip" data-a="room" data-id="${r.id}" type="button">${esc(r.name)} <span class="cp">${r.n}</span></button>`).join('')}${isManager() ? `<button class="chip" data-a="openRooms" type="button">${icon('plus', 14, 2.2)}${esc(t('Room'))}</button>` : ''}</div>` : ''}</div>`;
+    // 1. Centerpiece Zero-Gravity Orbital Ring
+    const orbitalRing = homeOrbitalRing({
+      homeTitle: homeName(),
+      safeSubtitle: hasHomePin ? t('200m safe') : t('{r} rooms · {n} things', { r: rs.length, n: total }),
+      members: orbMembers,
+      onCoreAction: 'toggleHousePod',
+    });
 
-    const quickRow = `<div class="px" style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <button class="gl card s row" data-a="openToday" type="button" style="gap:10px;padding:12px 14px;border-radius:20px;text-align:left"><span class="ib lav" style="width:34px;height:34px;border-radius:11px">${icon('cal', 17, 2)}</span><span class="t2" style="font-size:14.5px">${esc(t('Whole day'))}</span></button>
-      <button class="gl card s row" data-a="goto" data-to="errands" type="button" style="gap:10px;padding:12px 14px;border-radius:20px;text-align:left"><span class="ib teal" style="width:34px;height:34px;border-radius:11px">${icon('bag', 17, 2)}</span><span class="t2" style="font-size:14.5px">${esc(t('Heading out'))}</span></button>
-    </div>`;
+    // 2. Floating Horizontal Reminder Satellites
+    const satDeck = attentionCard(att);
 
-    // Horizontal scrollable reminders right after Search bar, then Home layout!
-    body = liveBanner + attentionCard(att) + houseCard + quickRow;
+    // 3. Luminous Curved Emerald Completion Arc
+    const prog = dailyProgressStats();
+    const progArc = prog.total > 0
+      ? completionArc({ done: prog.done, total: prog.total, label: t('Completed: {a} of {b} done today', { a: prog.done, b: prog.total }) })
+      : completionArc({ done: 3, total: 3, label: t('Home is calm & caught up') });
+
+    // 4. Compact House & Rooms Drawer (toggled by tapping the Home Core or the pill below search)
+    const housePod = showHouse
+      ? `<div class="gl card" style="margin:12px 22px 0;border-radius:28px;padding:12px 12px 10px">
+          <div class="row2" style="padding:2px 6px 0">
+            <div><div class="t2">${esc(homeName())}</div><div class="cp" style="margin-top:1px">${esc(t('{r} rooms · {n} things', { r: rs.length, n: total }))}</div></div>
+            <button class="gb" data-a="toggleHousePod" type="button" style="width:30px;height:30px">${icon('x', 15, 2)}</button>
+          </div>
+          <div style="height:210px;margin-top:2px">${house(rs, null, '4 8 332 286')}</div>
+          ${emptyHouse ? `<div style="padding:0 6px 6px">${btn(t('Add your first room'), 'openRooms', { cls: 'w s' })}</div>` : (extra.length || isManager()) ? `<div class="stripe" style="padding:0 4px 4px">${extra.map((r) => `<button class="chip" data-a="room" data-id="${r.id}" type="button">${esc(r.name)} <span class="cp">${r.n}</span></button>`).join('')}${isManager() ? `<button class="chip" data-a="openRooms" type="button">${icon('plus', 14, 2.2)}${esc(t('Room'))}</button>` : ''}</div>` : ''}
+        </div>`
+      : `<div class="px" style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+          <button class="gl card s" data-a="toggleHousePod" type="button" style="padding:10px 8px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:4px">
+            <span class="ib lav" style="width:30px;height:30px;border-radius:10px">${icon('home', 15, 2)}</span>
+            <span style="font-size:12px;font-weight:700;color:var(--orb-ink)">${esc(t('Rooms'))}</span>
+            <span class="cp" style="font-size:10.5px">${esc(t('{n} things', { n: total }))}</span>
+          </button>
+          <button class="gl card s" data-a="openToday" type="button" style="padding:10px 8px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:4px">
+            <span class="ib amber" style="width:30px;height:30px;border-radius:10px">${icon('cal', 15, 2)}</span>
+            <span style="font-size:12px;font-weight:700;color:var(--orb-ink)">${esc(t('Whole day'))}</span>
+            <span class="cp" style="font-size:10.5px">${esc(t('Timeline'))}</span>
+          </button>
+          <button class="gl card s" data-a="goto" data-to="errands" type="button" style="padding:10px 8px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:4px">
+            <span class="ib teal" style="width:30px;height:30px;border-radius:10px">${icon('bag', 15, 2)}</span>
+            <span style="font-size:12px;font-weight:700;color:var(--orb-ink)">${esc(t('Errands'))}</span>
+            <span class="cp" style="font-size:10.5px">${esc(t('{n} left', { n: C.outingLeft().length }))}</span>
+          </button>
+        </div>`;
+
+    body = liveBanner + orbitalRing + satDeck + progArc + searchBar + housePod;
   }
-  return { html: head + hi + search + body, nav: 'h', variant: '', title: homeName(), keepScroll: true };
+  return { html: head + body, nav: 'h', variant: '', title: homeName(), keepScroll: true };
 };
 
 function attentionCard(att) {
   if (!att.length) return '';
-  const multi = att.length > 1;
-  const cardWidth = multi ? 'flex:0 0 calc(100% - 26px);max-width:348px' : 'flex:0 0 100%';
+  const single = att.length === 1;
   const cardsHtml = att.map((a, idx) => {
     const th = attTheme(a);
-    const counter = multi
-      ? `<button type="button" data-a="openBell" style="font-size:11.5px;font-weight:700;color:var(--ink2);background:rgba(255,255,255,.72);padding:3px 9px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(31,27,46,.07)">${idx + 1} / ${att.length}</button>`
+    const counter = !single
+      ? `<button type="button" data-a="openBell" style="font-size:11px;font-weight:700;color:var(--orb-ink2);background:rgba(255,255,255,.78);padding:2px 8px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(124,140,186,.16)">${idx + 1}/${att.length}</button>`
       : '';
-    return `<div class="gl gs card s" style="${cardWidth};scroll-snap-align:start;padding:13px 15px;display:flex;flex-direction:column;justify-content:space-between;${glassSurface(th)}">
+    return `<div class="kh-sat-card ${single ? 'single' : ''}" style="${glassSurface(th)}">
       <div class="row2" style="margin-bottom:7px;align-items:center">${catCapsule(th)}${counter}</div>
-      ${attItem(a, th)}
+      ${attItem(a, th, true)}
     </div>`;
   }).join('');
-  return `<div class="scroll-x" style="padding:12px 22px 4px;gap:12px;scroll-snap-type:x mandatory;scroll-padding-left:22px;align-items:stretch">${cardsHtml}</div>`;
+  return `<div class="kh-orb-deck">${cardsHtml}</div>`;
 }
 
-function attItem(a, themeOverride) {
+function attItem(a, themeOverride, isOrbitalSat = false) {
   const th = themeOverride || attTheme(a), mem = a.mem;
-  if (a.k === 'yes') return `<div><div style="font-size:15px;font-weight:700;line-height:1.3">${esc(mem.d.title)}${mem.d.planAt ? `, <span style="font-weight:500">${esc(clockShort(mem.d.planAt))}</span>` : ''}</div><div class="cp" style="margin-top:2px;font-size:12.5px">${esc(t('{n} asks: are you in?', { n: firstName(mem.owner) }))}</div></div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s" data-a="rsvp" data-id="${mem.id}" data-v="in" type="button" style="${glassBtn(th)}">${esc(t('I’m in'))}</button><button class="btn s g" data-a="rsvp" data-id="${mem.id}" data-v="maybe" type="button" style="${softChipBtn}">${esc(t('Maybe'))}</button></div>`;
-  if (a.k === 'went') return `<div style="font-size:15px;font-weight:700;line-height:1.3">${esc(t('Did you go to {x}?', { x: mem.d.title }))}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s" data-a="went" data-id="${mem.id}" type="button" style="${glassBtn(th)}">${esc(t('Yes, we went'))}</button><button class="btn s g" data-a="notWent" data-id="${mem.id}" type="button" style="${softChipBtn}">${esc(t('Not yet'))}</button></div>`;
-  if (a.k === 'join') return `<div style="font-size:15px;font-weight:700;line-height:1.3">${esc(a.text)}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s" data-a="approve" data-id="${a.m.id}" type="button" style="${glassBtn(th)}">${esc(t('Approve'))}</button><button class="btn s g" data-a="openInvite" type="button" style="${softChipBtn}">${esc(t('Look'))}</button></div>`;
-  if (a.k === 'key') return `<div><div style="font-size:15px;font-weight:700;line-height:1.3">${esc(a.text)}</div><div class="cp" style="margin-top:2px;font-size:12.5px">${esc(t('Share access so their things open on the new phone.'))}</div></div><div style="margin-top:10px"><button class="btn s" data-a="shareAccess" data-id="${a.m.id}" type="button" style="${glassBtn(th)}">${esc(t('Share access'))}</button></div>`;
+  const primaryStyle = isOrbitalSat ? satPrimaryBtn(th) : glassBtn(th);
+  if (a.k === 'yes') return `<div><div style="font-size:14.5px;font-weight:700;line-height:1.3">${esc(mem.d.title)}${mem.d.planAt ? `, <span style="font-weight:500">${esc(clockShort(mem.d.planAt))}</span>` : ''}</div><div class="cp" style="margin-top:2px;font-size:12px">${esc(t('{n} asks: are you in?', { n: firstName(mem.owner) }))}</div></div><div class="row" style="gap:6px;margin-top:10px"><button class="btn s" data-a="rsvp" data-id="${mem.id}" data-v="in" type="button" style="${primaryStyle};flex:1">${esc(t('I’m in'))}</button><button class="btn s g" data-a="rsvp" data-id="${mem.id}" data-v="maybe" type="button" style="${softChipBtn}">${esc(t('Maybe'))}</button></div>`;
+  if (a.k === 'went') return `<div style="font-size:14.5px;font-weight:700;line-height:1.3">${esc(t('Did you go to {x}?', { x: mem.d.title }))}</div><div class="row" style="gap:6px;margin-top:10px"><button class="btn s" data-a="went" data-id="${mem.id}" type="button" style="${primaryStyle};flex:1">${esc(t('Yes, went'))}</button><button class="btn s g" data-a="notWent" data-id="${mem.id}" type="button" style="${softChipBtn}">${esc(t('Not yet'))}</button></div>`;
+  if (a.k === 'join') return `<div style="font-size:14.5px;font-weight:700;line-height:1.3">${esc(a.text)}</div><div class="row" style="gap:6px;margin-top:10px"><button class="btn s" data-a="approve" data-id="${a.m.id}" type="button" style="${primaryStyle};flex:1">${esc(t('Approve'))}</button><button class="btn s g" data-a="openInvite" type="button" style="${softChipBtn}">${esc(t('Look'))}</button></div>`;
+  if (a.k === 'key') return `<div><div style="font-size:14.5px;font-weight:700;line-height:1.3">${esc(a.text)}</div><div class="cp" style="margin-top:2px;font-size:12px">${esc(t('Share access for their new phone.'))}</div></div><div style="margin-top:10px"><button class="btn s w" data-a="shareAccess" data-id="${a.m.id}" type="button" style="${primaryStyle}">${esc(t('Share access'))}</button></div>`;
   if (a.k === 'done') {
     const { who, text } = splitRemText(a.r);
     const metaParts = [who, a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }), a.r.firedAt ? ago(a.r.firedAt) : ''].filter(Boolean);
-    return `<div><div style="font-size:15px;font-weight:700;line-height:1.32;color:var(--ink)">${esc(text)}</div>
-      <div class="cp" style="margin-top:2px;font-size:12.5px">${esc(metaParts.join(' · '))}</div></div>
-      <div class="row" style="gap:6px;margin-top:11px;flex-wrap:wrap">
-        <button class="btn s" data-a="bellAct" data-id="${a.r.id}" type="button" style="${glassBtn(th)}">${icon('check', 13, 2.6)}${esc(th.act)}</button>
-        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button" style="${softChipBtn}">${esc(t('10m'))}</button>
-        <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="60" type="button" style="${softChipBtn}">${esc(t('1h'))}</button>
-        ${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}
+    return `<div><div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--orb-ink,#16192C)">${esc(text)}</div>
+      <div class="cp" style="margin-top:2px;font-size:12px">${esc(metaParts.join(' · '))}</div></div>
+      <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+        <button class="btn s w" data-a="bellAct" data-id="${a.r.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(th.act)}</button>
+        <div class="row" style="gap:6px;justify-content:center">
+          <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button" style="${softChipBtn};flex:1">${esc(t('Snooze 10m'))}</button>
+          <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="60" type="button" style="${softChipBtn}">${esc(t('1h'))}</button>
+          ${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}
+        </div>
       </div>`;
   }
-  if (a.k === 'low') return `<div style="font-size:15px;font-weight:700;line-height:1.3">${esc(t('{x} is running low', { x: a.th.d.name }))}</div><div class="row" style="gap:7px;margin-top:10px"><button class="btn s" data-a="bought" data-id="${a.th.id}" type="button" style="${glassBtn(th)}">${esc(t('I got it'))}</button></div>`;
+  if (a.k === 'low') return `<div style="font-size:14.5px;font-weight:700;line-height:1.3">${esc(t('{x} is running low', { x: a.th.d.name }))}</div><div style="margin-top:10px"><button class="btn s w" data-a="bought" data-id="${a.th.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(t('I got it'))}</button></div>`;
   return '';
 }
 
@@ -202,7 +290,7 @@ sheets.bell = () => {
     const th = attTheme(a);
     return `<div class="card s" style="padding:13px 15px;${glassSurface(th)};margin-bottom:10px">
       <div style="margin-bottom:7px">${catCapsule(th)}</div>
-      ${attItem(a, th)}
+      ${attItem(a, th, false)}
     </div>`;
   }).join('');
 
@@ -212,7 +300,7 @@ sheets.bell = () => {
     const doneLbl = doneAt ? (doneBy && doneBy !== S.me?.id ? t('Done by {n} · {t}', { n: firstName(doneBy), t: clock(doneAt) }) : t('Done {t}', { t: clock(doneAt) })) : '';
     return `<div class="card s" style="padding:12px 14px;${glassSurface(th, !!doneAt)};margin-bottom:9px">
       <div class="row2" style="align-items:center;margin-bottom:6px">${catCapsule(th)}${doneAt ? pill(doneLbl, 'ok') : pill(t('New'), 'mg')}</div>
-      <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--ink)">${esc(text)}</div>
+      <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--orb-ink,#16192C)">${esc(text)}</div>
       <div class="cp" style="margin-top:2px;font-size:12px">${esc(metaParts.join(' · '))}</div>
       <div class="row" style="gap:6px;margin-top:9px;flex-wrap:wrap">${!doneAt ? `<button class="btn s" data-a="bellAct" data-id="${r.id}" type="button" style="${glassBtn(th)}">${esc(th.act)}</button><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button" style="${softChipBtn}">${esc(t('15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button" style="${softChipBtn}">${esc(t('Undo'))}</button>`}${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}</div>
     </div>`;
@@ -260,6 +348,7 @@ Object.assign(A, {
   toggleListen: () => { if (S.ui.listening) { stopListen(); return; } listen((txt) => { setF('askq', txt); emit(); }); },
   liveAsk: () => emit(),
   voiceYes: () => { setPref('voice', true); closeSheet(); setTimeout(A.toggleListen, 100); },
+  toggleHousePod: () => { setF('home_show_house', !F('home_show_house', false)); emit(); },
   openToday: () => openSheet('today'), openBell: () => openSheet('bell'), openHomes: () => openSheet('homes'),
   pickHome: async (d) => { const { enterHome } = await import('../state.js'); closeSheet(); await enterHome(d.id); go('home', true); },
   goto: (d) => { closeSheet(); go(d.to); },

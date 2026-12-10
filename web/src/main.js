@@ -1,3 +1,4 @@
+import './orbital.js';
 import { S, boot, emit, toast, refreshMe, syncRecords, loadMessages, loadAcks, loadLive, loadInfo, connectWs, firstName, joinWithLink } from './state.js';
 import { A, views, render, wire, go } from './ui.js';
 import { t } from './i18n.js';

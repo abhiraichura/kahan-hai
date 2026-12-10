@@ -5,6 +5,7 @@ import { A, views, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeShe
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import * as C from '../care.js';
+import { miniOrbitalCard } from '../art/orbital.js';
 
 const statusBadge = (f) => {
   const st = C.finState(f);
@@ -25,20 +26,20 @@ views.finances = () => {
     return true;
   });
 
-  const summaryCard = sum.all.length ? `<div class="gl card" style="margin:14px 22px 0">
-    <div class="row2">
-      <div>
-        <div class="lbl">${esc(t('Monthly commitments'))}</div>
-        <div class="h1 s" style="margin-top:4px">${C.money(sum.monthlyTotal)}</div>
-      </div>
-      <span class="ib amber">${icon('wallet', 22, 1.9)}</span>
-    </div>
-    <div class="stat3" style="margin-top:12px">
-      <div class="stat" style="background:rgba(210,237,229,.55)"><b>${C.money(sum.paidThisMonth)}</b><span>${esc(t('Paid this mo'))}</span></div>
-      <div class="stat" style="background:rgba(251,217,225,.55)"><b>${C.money(sum.dueThisMonth)}</b><span>${esc(t('Left to pay'))}</span></div>
-      <div class="stat" style="background:rgba(231,225,255,.55)"><b>${C.money(sum.emiTotal)}</b><span>${esc(t('Loan EMIs'))}</span></div>
-    </div>
-  </div>` : '';
+  const totalCycle = Math.max(1, sum.paidThisMonth + sum.dueThisMonth);
+  const summaryCard = sum.all.length ? (miniOrbitalCard({
+    value: sum.paidThisMonth,
+    max: totalCycle,
+    centerText: `${Math.round((sum.paidThisMonth / totalCycle) * 100)}%`,
+    eyebrow: t('Monthly commitments'),
+    title: C.money(sum.monthlyTotal),
+    subtitle: t('Paid {p} · Left {d}', { p: C.money(sum.paidThisMonth), d: C.money(sum.dueThisMonth) }),
+    tone: sum.dueThisMonth === 0 ? 'green' : 'amber',
+  }) + `<div class="px stat3" style="margin-top:10px">
+      <div class="gl stat"><b>${C.money(sum.paidThisMonth)}</b><span>${esc(t('Paid'))}</span></div>
+      <div class="gl stat"><b>${C.money(sum.dueThisMonth)}</b><span>${esc(t('Left'))}</span></div>
+      <div class="gl stat"><b>${C.money(sum.emiTotal)}</b><span>${esc(t('EMIs'))}</span></div>
+    </div>`) : '';
 
   const cards = list.map((f) => {
     const info = C.finTypeInfo(f.kind);

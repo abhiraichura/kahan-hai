@@ -5,6 +5,7 @@ import { t } from '../i18n.js';
 import { esc, ago, clock, clockShort, dayKey, startOfDay, fmtDist, dist, relDay, toLocalInput, fromLocalInput, longDate } from '../util.js';
 import { lanes, laneAxis } from '../art/draw.js';
 import { mountLiveMap, setMapCenter } from '../art/map.js';
+import { homeOrbitalRing } from '../art/orbital.js';
 import * as D from '../data.js';
 import * as L from '../loc.js';
 import * as C from '../care.js';
@@ -88,7 +89,17 @@ views.family = () => {
         </div>
       </div>`;
     }).join('');
-    tabBody = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:11px">${cards}</div>`;
+    const orbData = ms.map((m) => {
+      const p = S.live.get(m.id), c = colorOf(m), st = statusOf(m);
+      return { id: m.id, name: m.name, shortName: m.id === S.me.id ? t('You') : m.name.split(' ')[0], bg: c.bg, fg: c.fg, online: st.dot, status: st.text.length > 14 ? st.text.slice(0, 13) + '…' : st.text };
+    });
+    const famOrbit = homeOrbitalRing({
+      homeTitle: S.homes.find((h) => h.id === S.hid)?.name || t('Home'),
+      safeSubtitle: home ? t('200m safe') : t('{n} members', { n: ms.length }),
+      members: orbData,
+      onCoreAction: 'famGoMap',
+    });
+    tabBody = famOrbit + `<div class="px" style="margin-top:6px;display:flex;flex-direction:column;gap:11px">${cards}</div>`;
   } else if (ftab === 'map') {
     headerRight = `<button class="btn s ac" data-a="lrAddOpen" type="button">${icon('plus', 15, 2.3)}${esc(t('Place alert'))}</button>`;
     const mapCard = `<div class="gl card" style="margin:14px 22px 0;padding:0;overflow:hidden;border-radius:28px">
@@ -238,6 +249,7 @@ sheets.lrAdd = () => {
 };
 
 Object.assign(A, {
+  famGoMap: () => { setF('fam_tab', 'map'); emit(); },
   famCardView: (d) => { openSheet('famCard', { id: d.id, mode: 'view' }); },
   famCardAdd: (d) => {
     resetF({ fn_topic: 'fav_food', fn_title: '', fn_detail: '', fn_vis: 'home' });

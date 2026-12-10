@@ -3,6 +3,7 @@ import { A, views, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeShe
 import { t } from '../i18n.js';
 import { esc, clock } from '../util.js';
 import * as C from '../care.js';
+import { miniOrbitalCard } from '../art/orbital.js';
 
 views.meds = () => {
   const tab = F('md_tab', 'today'), scopeFilter = F('md_scope', 'all'), ds = C.todayStr();
@@ -38,7 +39,16 @@ views.meds = () => {
         : '';
       dRows = upHtml + doneHtml;
     }
-    body = `${scopeBar}${lowBanner}${dRows}${wk.total ? `<div class="px stat3" style="margin-top:14px"><div class="gl stat"><b>${wk.taken}</b><span>${esc(t('Taken (7d)'))}</span></div><div class="gl stat"><b>${wk.skipped}</b><span>${esc(t('Skipped'))}</span></div><div class="gl stat"><b>${wk.missed}</b><span>${esc(t('Missed'))}</span></div></div>` : ''}`;
+    const medOrbital = doses.length ? miniOrbitalCard({
+      value: doneDoses.length,
+      max: doses.length,
+      centerText: `${doneDoses.length}/${doses.length}`,
+      eyebrow: t('Today’s doses'),
+      title: pendingDoses.length ? t('Next: {tm} · {n}', { tm: pendingDoses[0].time, n: pendingDoses[0].med.name }) : t('All doses completed!'),
+      subtitle: pendingDoses.length ? t('{n} remaining today · tap Taken when done', { n: pendingDoses.length }) : t('Great consistency today'),
+      tone: pendingDoses.length ? 'rose' : 'green',
+    }) : '';
+    body = `${medOrbital}${scopeBar}${lowBanner}${dRows}${wk.total ? `<div class="px stat3" style="margin-top:14px"><div class="gl stat"><b>${wk.taken}</b><span>${esc(t('Taken (7d)'))}</span></div><div class="gl stat"><b>${wk.skipped}</b><span>${esc(t('Skipped'))}</span></div><div class="gl stat"><b>${wk.missed}</b><span>${esc(t('Missed'))}</span></div></div>` : ''}`;
   } else if (tab === 'list') {
     const nextPendingByMed = new Map();
     for (const d of allDoses) {

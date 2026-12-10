@@ -5,6 +5,7 @@ import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
+import { miniOrbitalCard } from '../art/orbital.js';
 
 views.care = () => {
   const flt = F('care_flt', 'all');
@@ -85,9 +86,23 @@ views.care = () => {
 
   const filterBar = `<div class="px scroll-x" style="margin-top:12px">${[['all', t('All')], ['daily', t('Daily')], ['money', t('Money')], ['home', t('Home')]].map(([k, l]) => `<button type="button" class="chip ${flt === k ? 'on' : ''}" data-a="pick" data-k="care_flt" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
 
+  const doneMeds = doses.filter((x) => !!x.state).length;
+  const totalPulse = doses.length + outLeft.length + (finOver > 0 ? finOver : 0);
+  const donePulse = doneMeds + (C.outingList().filter((x) => x.got).length);
+  const pulseMax = Math.max(1, donePulse + outLeft.length + (doses.length - doneMeds) + finOver);
+  const careOrbitalHero = flt === 'all' ? miniOrbitalCard({
+    value: donePulse || (totalPulse === 0 ? 1 : 0),
+    max: totalPulse === 0 ? 1 : pulseMax,
+    centerText: totalPulse === 0 ? '100%' : `${donePulse}/${pulseMax}`,
+    eyebrow: t('Home Equilibrium'),
+    title: totalPulse === 0 ? t('Everything is in balance') : t('{n} items active today', { n: (doses.length - doneMeds) + outLeft.length + finOver }),
+    subtitle: [doses.length ? t('{a}/{b} doses', { a: doneMeds, b: doses.length }) : '', finSum.dueThisMonth ? t('{x} due', { x: C.money(finSum.dueThisMonth) }) : '', soonFood ? t('{n} food expiring', { n: soonFood }) : ''].filter(Boolean).join(' · ') || t('Medicines, bills, groceries & home upkeep'),
+    tone: finOver > 0 ? 'amber' : (doses.length - doneMeds) > 0 ? 'rose' : 'green',
+  }) : '';
+
   return {
     variant: 'care', nav: 'k', title: t('Care'), keepScroll: true,
-    html: `<div class="tr"><div><div class="h1 s">${esc(t('Care'))}</div><div class="cp" style="margin-top:2px">${esc(t('Everything that keeps the house running.'))}</div></div><button class="gb gl" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 20, 1.9)}</button></div>`
-      + filterBar + soonCard + gridHtml + utilsCard,
+    html: `<div class="tr"><div><div class="h1 s">${esc(t('Care'))}</div><div class="cp" style="margin-top:2px">${esc(t('Zero-gravity home hub'))}</div></div><button class="gb gl" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 20, 1.9)}</button></div>`
+      + careOrbitalHero + filterBar + soonCard + gridHtml + utilsCard,
   };
 };
