@@ -7,6 +7,7 @@ import { esc } from '../util.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
 import * as B from '../brain.js';
+import { renderDynamicIslandPill } from '../live_activity.js';
 
 views.care = () => {
   const flt = F('care_flt', 'all');
@@ -137,7 +138,7 @@ views.care = () => {
 
   return {
     variant: 'care', nav: 'k', title: t('Care'), keepScroll: true,
-    html: `<div class="tr"><div><div class="h1 s">${esc(t('Care'))}</div><div class="cp" style="margin-top:2px">${esc(t('Everything that keeps the house running.'))}</div></div><div class="row" style="gap:8px"><button class="gb gl" data-a="msAdd" aria-label="${esc(t('Quick reminder'))}" type="button">${icon('plus', 19, 2.2)}</button><button class="gb gl" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 19, 1.9)}</button></div></div>`
-      + pulseBanner + glanceStrip + filterBar + soonCard + gridHtml + utilsCard,
+    html: `<div class="tr"><div><div class="h1 s">${esc(t('Care'))}</div><div class="cp" style="margin-top:2px">${esc(t('Everything that keeps the house running.'))}</div></div><div class="row" style="gap:8px"><button class="gb gl" data-a="smartAddOpen" aria-label="${esc(t('Smart Add'))}" type="button">${icon('plus', 19, 2.2)}</button><button class="gb gl" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 19, 1.9)}</button></div></div>`
+      + renderDynamicIslandPill() + pulseBanner + glanceStrip + filterBar + soonCard + gridHtml + utilsCard,
   };
 };

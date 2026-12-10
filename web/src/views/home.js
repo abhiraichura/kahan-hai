@@ -8,6 +8,7 @@ import * as D from '../data.js';
 import * as C from '../care.js';
 import * as L from '../loc.js';
 import * as B from '../brain.js';
+import { renderSwiggyLiveDeck, renderDynamicIslandPill, syncNativeLiveActivity, getActiveLiveCards } from '../live_activity.js';
 import { pushState, enablePush } from '../push.js';
 let homePush = ''; let homePushAt = 0;
 
@@ -160,7 +161,7 @@ views.home = () => {
       <div style="font-size:15px;font-weight:600;color:var(--kh-ink);margin-top:3px">${esc(t('Namaste, {n}', { n: name.split(' ')[0] }))}</div>
       <div class="cp" style="margin-top:3px;font-size:12.5px;display:flex;align-items:center;gap:5px">${icon('cal', 13, 2)}<span>${esc(longDate(Date.now()))} · ${esc(t('{n} active', { n: homeCount }))}</span></div>
     </div>
-    <div class="row" style="gap:8px;margin-top:2px">${gb('plus', 'msAdd', { label: t('Quick reminder') })}${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}</div>
+    <div class="row" style="gap:8px;margin-top:2px">${gb('plus', 'smartAddOpen', { label: t('Smart Add') })}${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}</div>
   </div>`;
 
   const searchBar = `<div class="px" style="margin-top:10px"><div class="sr gl" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Ask Kahan Hai… “Where is the passport?”'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--orb-ink,#16192C);outline:none"><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 17, 2)}</button></div></div>`;
@@ -243,7 +244,9 @@ views.home = () => {
         })()
       : '';
 
-    body = liveBanner + orbitalRing + satDeck + progArc + searchBar + stepStrip + housePod;
+    syncNativeLiveActivity();
+    const swiggyDeck = renderSwiggyLiveDeck();
+    body = liveBanner + swiggyDeck + orbitalRing + satDeck + progArc + searchBar + stepStrip + housePod;
   }
   return { html: head + body, nav: 'h', variant: '', title: homeName(), keepScroll: true };
 };
@@ -341,8 +344,11 @@ sheets.bell = () => {
     </div>`;
   }).join('')}` : '';
 
-  return sheetFrame(`<div class="row2" style="margin-bottom:12px"><div class="t1">${esc(t('Notifications'))}</div><button class="gb gl" data-a="closeSheet" type="button" aria-label="${esc(t('Close'))}">${icon('x', 20, 2)}</button></div>
-    ${att.length ? activeHtml : (!hist.length ? empty('check', t('All quiet'), t('Nothing needs you right now.')) : `<div class="cp" style="padding:4px 4px 8px">${esc(t('All caught up. Past reminders stay below.'))}</div>`)}
+  const liveCards = getActiveLiveCards();
+  const liveDeckBell = liveCards.length ? `<div style="margin:0 -18px 10px">${renderSwiggyLiveDeck(liveCards)}</div>` : '';
+  return sheetFrame(`<div class="row2" style="margin-bottom:10px"><div class="t1">${esc(t('Live Notifications'))}</div><button class="gb gl" data-a="closeSheet" type="button" aria-label="${esc(t('Close'))}">${icon('x', 20, 2)}</button></div>
+    ${liveDeckBell}
+    ${att.length ? activeHtml : (!hist.length && !liveCards.length ? empty('check', t('All quiet'), t('Nothing needs you right now.')) : `<div class="cp" style="padding:4px 4px 8px">${esc(t('All caught up. Past reminders stay below.'))}</div>`)}
     ${histHtml}`);
 };
 sheets.homes = () => `${sheetFrame(`<div class="t1" style="margin-bottom:12px">${esc(t('Your homes'))}</div>${S.homes.filter((h) => h.status === 'active').map((h) => `<button class="thing gl" data-a="pickHome" data-id="${h.id}" type="button" style="margin-bottom:10px"><span class="ib">${icon('home', 21, 1.9)}</span><span class="tt"><div class="t2">${esc(h.name || t('Home'))}</div><div class="cp">${esc(t(h.role === 'owner' ? 'Owner' : h.role === 'adult' ? 'Adult' : h.role === 'elder' ? 'Elder' : 'Child'))} · ${esc(h.plan === 'plus' ? 'Plus' : 'Free')}</div></span>${h.id === S.hid ? icon('check', 20, 2.4) : ''}</button>`).join('')}

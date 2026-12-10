@@ -6,7 +6,7 @@ import { kv } from './db.js';
 import { syncPrefs, ensurePushSynced } from './push.js';
 import './views/auth.js'; import './views/home.js'; import './views/rooms.js'; import './views/family.js'; import './views/chat.js'; import './views/memory.js'; import './views/plans.js'; import './views/invite.js'; import './views/settings.js';
 import './views/care.js'; import './views/care_finance.js'; import './views/care_staff.js'; import './views/care_meds.js'; import './views/care_errands.js'; import './views/care_bills.js'; import './views/care_more.js';
-import './views/care_misc.js'; import './views/care_pets.js'; import './views/care_baby.js'; import './views/care_pulse.js'; import './views/care_autopilot.js';
+import './views/care_misc.js'; import './views/care_pets.js'; import './views/care_baby.js'; import './views/care_pulse.js'; import './views/care_autopilot.js'; import './views/smart_add.js';
 
 const handledAids = new Set();
 

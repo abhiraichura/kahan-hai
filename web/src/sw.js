@@ -93,7 +93,17 @@ function actionsFor(p, d) {
   return [{ action: 'done', title: 'Done' }, { action: 'snooze_10', title: 'Snooze 10m' }];
 }
 
-function formatReminder(cat, d, p, sender) {
+function bannerForCat(cat) {
+  if (cat === 'medicine') return '/notif/med.png';
+  if (cat === 'finance' || cat === 'bill') return '/notif/bill.png';
+  if (cat === 'outing' || cat === 'buy') return '/notif/errand.png';
+  if (cat === 'food' || cat === 'grocery') return '/notif/grocery.png';
+  if (cat === 'pet') return '/notif/pet.png';
+  if (cat === 'baby') return '/notif/baby.png';
+  return '/notif/misc.png';
+}
+
+function formatReminder(cat, d, p, sender, names = {}) {
   let text = String(d?.text || d?.title || '').trim();
   let who = d?.forWho || '';
   const mBracket = text.match(/^\[([^\]]+)\]\s*(.+)$/);
@@ -101,6 +111,7 @@ function formatReminder(cat, d, p, sender) {
     if (!who) who = mBracket[1];
     text = mBracket[2];
   }
+  const asgName = d?.assignedTo && names[d.assignedTo] ? names[d.assignedTo].split(' ')[0] : '';
   const titleByCat = {
     medicine: who ? `Medicine · ${who}` : 'Medicine reminder',
     finance: 'Finance / EMI due',
@@ -134,9 +145,10 @@ function formatReminder(cat, d, p, sender) {
     pet: 'Open Pet care to mark completed.',
     baby: 'Open Maternity & baby care to view details.',
   };
-  const title = titleByCat[cat] || (sender && p.o !== p._me ? `Reminder from ${sender}` : 'Home reminder');
-  const body = text || fallbackBodyByCat[cat] || (sender ? `From ${sender} — tap to view.` : 'Tap to view details.');
-  return { title, body };
+  const title = titleByCat[cat] || (sender && p.o !== p._me ? `Reminder from ${sender}` : 'Kahan Hai · Live');
+  const baseBody = text || fallbackBodyByCat[cat] || (sender ? `From ${sender} — tap to view.` : 'Tap to view details.');
+  const body = asgName && !baseBody.includes(asgName) ? `${baseBody} · Assigned to ${asgName} (Family backup)` : baseBody;
+  return { title, body, image: bannerForCat(cat) };
 }
 
 async function openPayloadRecord(k, p) {
@@ -219,7 +231,7 @@ async function describe(p) {
     };
 
     if (p.t === 'rem_set') {
-      const f = formatReminder(cat, d, pWithMe, sender);
+      const f = formatReminder(cat, d, pWithMe, sender, k.names);
       return {
         title: sender ? `New ${cat === 'medicine' ? 'medicine' : 'reminder'} from ${sender}` : `New ${f.title}`,
         body: f.body,
@@ -237,12 +249,12 @@ async function describe(p) {
     }
 
     if (p.k === 'care') {
-      const f = formatReminder(cat, d, pWithMe, sender);
+      const f = formatReminder(cat, d, pWithMe, sender, k.names);
       return { title: d?.title || d?.name || f.title, body: d?.note || f.body, tag, route, actions, meta };
     }
 
-    const f = formatReminder(cat, d, pWithMe, sender);
-    return { title: f.title, body: f.body, tag, route, actions, meta };
+    const f = formatReminder(cat, d, pWithMe, sender, k.names);
+    return { title: f.title, body: f.body, image: f.image, tag, route, actions, meta };
   }
 
   const f = formatReminder(catFallback, null, pWithMe, sender);
@@ -255,11 +267,11 @@ self.addEventListener('push', (e) => {
     try {
       const m = await describe(p);
       const data = { ...p, ...(m.meta || {}), _route: m.route };
-      const opts = { body: m.body, tag: m.tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data };
+      const opts = { body: m.body, tag: m.tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', ...(m.image ? { image: m.image } : {}), data };
       if (p.nag || p.int) opts.renotify = true;
       if (m.actions?.length) opts.actions = m.actions;
       try { await self.registration.showNotification(m.title, opts); }
-      catch { delete opts.actions; delete opts.renotify; await self.registration.showNotification(m.title, opts); }
+      catch { delete opts.actions; delete opts.renotify; delete opts.image; await self.registration.showNotification(m.title, opts); }
     } catch {
       const fallback = formatReminder(inferCategory(p, null), null, p, '');
       await self.registration.showNotification(fallback.title, { body: fallback.body, icon: '/icons/icon-192.png', data: p });

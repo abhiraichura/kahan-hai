@@ -404,7 +404,7 @@ export const errandUrgency = (e, today = todayStr()) => {
 };
 export async function saveErrand(id, d) {
   const recId = id || uid('care_er_');
-  await saveCare(recId, { mod: 'errand', title: String(d.title || '').trim(), kind: d.kind || 'buy', urgency: [1, 2, 3].includes(+d.urgency) ? +d.urgency : 2, place: String(d.place || '').trim(), who: String(d.who || '').trim(), note: String(d.note || '').trim(), due: DATE_OK.test(d.due || '') ? d.due : '', done: !!d.done, doneAt: d.doneAt || 0 });
+  await saveCare(recId, { mod: 'errand', title: String(d.title || '').trim(), kind: d.kind || 'buy', urgency: [1, 2, 3].includes(+d.urgency) ? +d.urgency : 2, place: String(d.place || '').trim(), who: String(d.who || '').trim(), assignedTo: String(d.assignedTo || '').trim(), note: String(d.note || '').trim(), due: DATE_OK.test(d.due || '') ? d.due : '', done: !!d.done, doneAt: d.doneAt || 0, doneBy: d.doneBy || '' });
   if (outingActive()) await syncOutingNudge(outingState());
   return recId;
 }
@@ -543,22 +543,27 @@ export const billState = (b, today = todayStr()) => (b.done ? 'paid' : b.due < t
 export function billNextDue(b) { if (b.every === 'once') return null; if (b.every === 'week') return addDays(b.due, 7); return addMonths(b.due, BILL_STEP[b.every] || 1, b.day); }
 export async function saveBill(id, d) {
   const recId = id || uid('care_bl_'), due = DATE_OK.test(d.due || '') ? d.due : todayStr();
-  const obj = { mod: 'bill', name: String(d.name || '').trim(), amount: d.amount === '' || d.amount == null ? null : +d.amount, every: d.every || 'month', due, day: +due.slice(8), lead: d.lead == null ? 2 : +d.lead, note: String(d.note || '').trim(), paid: d.paid || [], done: !!d.done };
-  await saveCare(recId, obj);
+  const notify = d.notify === 'me' ? 'me' : 'family';
+  const assignedTo = String(d.assignedTo || '').trim();
+  const obj = { mod: 'bill', name: String(d.name || '').trim(), amount: d.amount === '' || d.amount == null ? null : +d.amount, every: d.every || 'month', due, day: +due.slice(8), lead: d.lead == null ? 2 : +d.lead, assignedTo, notify, note: String(d.note || '').trim(), paid: d.paid || [], done: !!d.done };
+  await saveCare(recId, obj, notify === 'family' ? 'home' : 'me');
   if (obj.done) {
     await syncCarePush(recId, { at: null });
   } else {
     const nowTs = Date.now(), leadAt = new Date(addDays(due, -(obj.lead || 0)) + 'T09:00:00').getTime();
     const today9 = new Date(`${todayStr()}T09:00:00`).getTime(), tom9 = new Date(`${addDays(todayStr(), 1)}T09:00:00`).getTime();
     const at = leadAt > nowTs ? leadAt : (today9 > nowTs ? today9 : (due <= todayStr() ? nowTs + 2 * 60e3 : tom9));
-    await syncCarePush(recId, { text: `${obj.name}${obj.amount ? ' (' + money(obj.amount) + ')' : ''} — ${t('due')} ${fmtDate(due)}`, at, repeat: 'daily', tpl: 'bill', ask: true, stopOnAck: true, extra: { billId: recId } });
+    const activeIds = activeMembers().map((m) => m.id);
+    const asgName = assignedTo ? (memberById(assignedTo)?.name?.split(' ')[0] || '') : '';
+    const asgTag = asgName ? ` · ${t('Assigned to {n}', { n: asgName })}` : '';
+    await syncCarePush(recId, { text: `${obj.name}${obj.amount ? ' (' + money(obj.amount) + ')' : ''} — ${t('due')} ${fmtDate(due)}${asgTag}`, at, repeat: 'daily', tpl: 'bill', ask: true, stopOnAck: true, notify, toUsers: notify === 'family' ? activeIds : null, extra: { billId: recId, assignedTo } });
   }
   return recId;
 }
 export async function payBill(id, amount) {
   const r = careById(id); if (!r) return;
   const b = r.d, nd = billNextDue(b);
-  const paid = (b.paid || []).concat({ at: todayStr(), due: b.due, amount: amount == null || amount === '' ? b.amount : +amount }).slice(-24);
+  const paid = (b.paid || []).concat({ at: todayStr(), due: b.due, amount: amount == null || amount === '' ? b.amount : +amount, by: S.me?.id || '' }).slice(-24);
   await ackCarePush(id);
   await saveBill(id, { ...b, paid, due: nd || b.due, done: nd === null });
 }
@@ -1130,6 +1135,7 @@ export async function saveFinance(id, d) {
     lead: clamp(Math.round(d.lead ?? 3), 0, 15),
     autoPay: !!d.autoPay,
     notify: d.notify === 'family' ? 'family' : 'me',
+    assignedTo: String(d.assignedTo || '').trim(),
     note: String(d.note || '').trim().slice(0, 120),
     paid: Array.isArray(d.paid) ? d.paid : [],
     lastPaidAt: d.lastPaidAt || '',
@@ -1170,7 +1176,7 @@ export async function saveFinance(id, d) {
       stopOnAck: true,
       notify: obj.notify,
       toUsers: obj.notify === 'family' ? activeIds : null,
-      extra: { finId: recId },
+      extra: { finId: recId, assignedTo: obj.assignedTo || '' },
     });
   }
   return recId;
@@ -1180,7 +1186,7 @@ export async function payFinance(id, customAmount) {
   const r = careById(id); if (!r) return null;
   const f = r.d;
   const paidAmt = customAmount != null && customAmount !== '' ? Math.max(0, +customAmount) : (+f.amount || 0);
-  const paid = (f.paid || []).concat({ at: todayStr(), due: f.due, amount: paidAmt }).slice(-36);
+  const paid = (f.paid || []).concat({ at: todayStr(), due: f.due, amount: paidAmt, by: S.me?.id || '' }).slice(-36);
   const nextEmisPaid = f.emisTotal > 0 ? Math.min(f.emisTotal, (f.emisPaid || 0) + 1) : (f.emisPaid || 0);
   const finishedTenure = f.emisTotal > 0 && nextEmisPaid >= f.emisTotal;
   const nd = finishedTenure ? null : finNextDue(f);
@@ -1324,6 +1330,7 @@ export async function saveMisc(id, d) {
     repeat: rep,
     every: every || undefined,
     notify,
+    assignedTo: String(d.assignedTo || '').trim(),
     pinned: !!d.pinned,
     note: String(d.note || '').trim().slice(0, 140),
     done: !!d.done,
@@ -1354,7 +1361,7 @@ export async function saveMisc(id, d) {
       ask: !every,
       notify,
       toUsers: notify === 'family' ? activeIds : null,
-      extra: { miscId: recId, miscTone: obj.tone },
+      extra: { miscId: recId, miscTone: obj.tone, assignedTo: obj.assignedTo || '' },
     });
   }
   return recId;

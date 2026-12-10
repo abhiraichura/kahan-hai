@@ -383,6 +383,168 @@ body {
   box-shadow: 0 4px 12px rgba(22,32,68,.08), inset 0 0 0 1px rgba(126,142,186,.18); cursor: pointer;
 }
 .kh-orb-arc-wrap { margin: 2px 22px 0; padding: 2px 0 4px; text-align: center; }
+
+/* ===== Swiggy-Style Rich Dark Obsidian Live Activity Cards & Dynamic Island Pill ===== */
+.kh-live-deck {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 6px 22px 10px;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 22px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.kh-live-deck::-webkit-scrollbar { display: none; }
+.kh-live-card {
+  position: relative;
+  flex: 0 0 86%;
+  max-width: 336px;
+  scroll-snap-align: start;
+  border-radius: 26px;
+  padding: 15px 16px 14px;
+  color: #FFFFFF;
+  background:
+    radial-gradient(85% 95% at 96% 24%, color-mix(in srgb, var(--la-ac, #FF6B2C) 28%, transparent) 0%, transparent 65%),
+    linear-gradient(155deg, #161822 0%, #0B0D14 100%);
+  box-shadow: 0 16px 36px rgba(10, 12, 24, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.kh-live-card.single {
+  flex: 0 0 100%;
+  max-width: 100%;
+}
+.kh-live-badge {
+  position: absolute;
+  right: 14px;
+  top: 13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--la-ac2, #FFB067), var(--la-ac, #FF6B2C));
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--la-ac, #FF6B2C) 48%, transparent);
+}
+.kh-live-ey {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--la-ac2, #FFB067);
+  letter-spacing: 0.01em;
+  padding-right: 30px;
+}
+.kh-live-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.22;
+  margin-top: 3px;
+  letter-spacing: -0.02em;
+}
+.kh-live-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(226, 232, 248, 0.74);
+  margin-top: 3px;
+  line-height: 1.3;
+}
+.kh-live-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  margin-top: 12px;
+  overflow: visible;
+  position: relative;
+}
+.kh-live-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--la-ac, #FF6B2C), var(--la-ac2, #FFB067));
+  position: relative;
+  transition: width 0.35s ease;
+}
+.kh-live-knob {
+  position: absolute;
+  right: -4px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2.5px solid var(--la-ac, #FF6B2C);
+  box-shadow: 0 0 10px var(--la-ac, #FF6B2C);
+}
+.kh-live-btn-pri {
+  flex: 1;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--la-ac, #FF6B2C), var(--la-ac2, #FF9E5E));
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--la-ac, #FF6B2C) 38%, transparent);
+}
+.kh-live-btn-sec {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kh-island-pill {
+  margin: 8px 22px 0;
+  width: calc(100% - 44px);
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #0D0F18;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-shadow: 0 10px 26px rgba(10, 12, 24, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+.kh-island-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px currentColor;
+}
+.kh-island-txt {
+  flex: 1;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kh-island-tag {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6EE7B7;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
 `;
 
 export function mountOrbitalTheme() {

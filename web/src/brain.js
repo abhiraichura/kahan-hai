@@ -653,3 +653,473 @@ export function parseReceiptLines(rawText) {
   }
   return out.slice(0, 25);
 }
+
+// =========================================================================
+// 8. UNIFIED ZERO-TYPING SMART ADD ENGINE (Auto-Route + Auto-Pet + Historical Assignee + Batch Split)
+// =========================================================================
+const GROCERY_SHELF_DAYS = {
+  milk: 2, doodh: 2, paneer: 4, curd: 3, dahi: 3, bread: 4, pav: 3,
+  butter: 21, cheese: 14, cream: 5, buttermilk: 2, chaas: 2, lassi: 3,
+  tomato: 4, tomatoes: 4, coriander: 3, dhaniya: 3, spinach: 3, palak: 3,
+  bhindi: 4, potato: 12, onion: 14, banana: 4, apple: 10, grapes: 5,
+  mango: 5, veggies: 4, vegetables: 4, sabzi: 4, fruits: 5, eggs: 12,
+  batter: 3, idli: 3, dosa: 3, tofu: 5, mushroom: 3,
+};
+
+const GROCERY_WORDS = new Set([
+  ...Object.keys(GROCERY_SHELF_DAYS),
+  'tea', 'chai', 'coffee', 'sugar', 'salt', 'atta', 'flour', 'besan', 'maida', 'sooji', 'poha',
+  'rice', 'basmati', 'dal', 'toor', 'moong', 'chana', 'rajma', 'chole', 'oil', 'ghee', 'groundnut',
+  'mustard', 'jeera', 'cumin', 'haldi', 'turmeric', 'chilli', 'masala', 'spices', 'pickle',
+  'jam', 'honey', 'oats', 'muesli', 'noodles', 'maggi', 'pasta', 'ketchup', 'sauce',
+  'biscuit', 'biscuits', 'snacks', 'namkeen', 'chips', 'dry fruits', 'almonds', 'cashew',
+  'soap', 'shampoo', 'toothpaste', 'detergent', 'surf', 'vim', 'harpic', 'phenyl', 'tissue',
+  'napkin', 'foil', 'water', 'bisleri', 'curd', 'grocery', 'groceries', 'kirana', 'dmart',
+]);
+
+const PET_WORDS = [
+  'dog', 'puppy', 'cat', 'kitten', 'pet', 'paw', 'pedigree', 'whiskas', 'royal canin', 'drools',
+  'kibble', 'chew', 'treats', 'litter', 'leash', 'collar', 'rabies', 'deworm', 'deworming',
+  'tick', 'flea', 'vet', 'grooming', 'pet bath', 'bird seed', 'fish food', 'dog food', 'cat food',
+  'dog biscuit', 'dog biscuits', 'cat treat', 'cat treats',
+];
+
+const FINANCE_WORDS = ['emi', 'loan', 'credit card', 'hdfc', 'icici', 'sbi', 'axis', 'kotak', 'sip', 'mutual fund', 'insurance', 'lic', 'car loan', 'home loan', 'installment'];
+const BILL_WORDS = ['electricity', 'light bill', 'power bill', 'wifi', 'broadband', 'internet', 'rent', 'maintenance', 'society', 'water bill', 'gas bill', 'recharge', 'postpaid', 'dth', 'tata play', 'jio', 'airtel', 'school fee', 'tuition', 'bill'];
+const MED_WORDS = ['tablet', 'tablets', 'syrup', 'capsule', 'capsules', 'drops', 'medicine', 'medicines', 'meds', 'dolo', 'paracetamol', 'vitamin', 'calcium', 'iron', 'bp', 'sugar', 'insulin', 'inhaler', 'ascoril', 'metformin', 'crocin', 'ointment', 'bandage', 'pharmacy', 'medical', 'strip'];
+const BABY_WORDS = ['diaper', 'diapers', 'pampers', 'huggies', 'formula', 'cerelac', 'baby', 'wipes', 'feeding bottle', 'pediatrician', 'ultrasound', 'anomaly scan', 'maternity', 'folic', 'lactogen', 'nan pro', 'baby oil', 'baby lotion'];
+const UPKEEP_WORDS = ['ac service', 'ro filter', 'water tank', 'pest control', 'chimney', 'car service', 'bike service', 'puc', 'geyser', 'inverter', 'battery water', 'sofa wash', 'curtain wash'];
+
+function wordMatch(hay, words) {
+  for (const w of words) {
+    if (w.includes(' ')) {
+      if (hay.includes(w)) return w;
+    } else {
+      const re = new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+      if (re.test(hay)) return w;
+    }
+  }
+  return null;
+}
+
+function parseSmartDateRepeat(text) {
+  const low = text.toLowerCase();
+  let date = '';
+  let repeat = 'once';
+  let every = 0;
+
+  if (/\btomorrow\b/.test(low)) date = C.addDays(C.todayStr(), 1);
+  else if (/\btoday\b/.test(low)) date = C.todayStr();
+  else {
+    const mDays = low.match(/\bin\s+(\d{1,2})\s+days?\b/);
+    if (mDays) date = C.addDays(C.todayStr(), parseInt(mDays[1], 10));
+    const mOnDay = low.match(/\bon\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b/);
+    if (mOnDay) {
+      const dom = Math.max(1, Math.min(28, parseInt(mOnDay[1], 10)));
+      const nowD = new Date();
+      let y = nowD.getFullYear(), m = nowD.getMonth();
+      if (dom < nowD.getDate()) m += 1;
+      const d = new Date(y, m, dom, 12);
+      date = C.todayStr(d);
+    }
+    const wds = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    for (let i = 0; i < wds.length; i++) {
+      if (new RegExp(`\\b${wds[i]}\\b`).test(low)) {
+        const cur = new Date().getDay();
+        const diff = (i - cur + 7) % 7 || 7;
+        date = C.addDays(C.todayStr(), diff);
+        if (/\bevery\b/.test(low)) repeat = 'weekly';
+        break;
+      }
+    }
+  }
+
+  if (/\bevery\s+day\b|\bdaily\b/.test(low)) repeat = 'daily';
+  else if (/\bevery\s+week\b|\bweekly\b/.test(low)) repeat = 'weekly';
+  else if (/\bevery\s+month\b|\bmonthly\b/.test(low)) repeat = 'monthly';
+  else if (/\bevery\s+year\b|\byearly\b|\bannual\b/.test(low)) repeat = 'yearly';
+  else {
+    const mEvH = low.match(/\bevery\s+(\d{1,2})\s*(?:hr|hrs|hour|hours)\b/);
+    const mEvM = low.match(/\bevery\s+(\d{1,3})\s*(?:min|mins|minute|minutes)\b/);
+    if (mEvH) {
+      const h = parseInt(mEvH[1], 10);
+      const mapH = { 1: 'h1', 2: 'h2', 4: 'h4', 6: 'h6', 8: 'h8', 12: 'h12' };
+      repeat = mapH[h] || 'interval';
+      every = h * 60;
+    } else if (mEvM) {
+      const mn = parseInt(mEvM[1], 10);
+      const mapM = { 5: 'm5', 10: 'm10', 15: 'm15', 30: 'm30' };
+      repeat = mapM[mn] || 'interval';
+      every = mn;
+    }
+  }
+
+  const time = parseTimeToken(text);
+  return { date, time, repeat, every };
+}
+
+function cleanSmartTitle(text) {
+  return String(text || '')
+    .replace(/^(?:remind\s+(?:the\s+)?(?:family|everyone|me|us)\s*(?:to|about)?|add|buy|get|pay|order|need|pick\s*up)\s+/i, '')
+    .replace(/(?:₹|rs\.?\s*|inr\s*)\d+(?:\.\d{1,2})?/ig, '')
+    .replace(/\b\d+(?:\.\d{1,2})?\s*(?:rs|rupees)\b/ig, '')
+    .replace(/\b(?:at\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/ig, '')
+    .replace(/\bin\s+\d{1,3}\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours|days?)\b/ig, '')
+    .replace(/\bevery\s+(?:day|week|month|year|sunday|monday|tuesday|wednesday|thursday|friday|saturday|\d+\s*(?:min|mins|hr|hrs|hour|hours))\b/ig, '')
+    .replace(/\b(?:today|tomorrow|daily|weekly|monthly|yearly)\b/ig, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[-–—:,\s]+|[-–—:,\s]+$/g, '')
+    .trim();
+}
+
+/**
+ * Learns from household history WHO usually performs/pays a task of this title or category.
+ * Always recommends Family Backup ON so if the assignee forgets, another family member can step in!
+ */
+export function suggestAssignee(rawTitle, dest = 'misc') {
+  const ms = activeMembers();
+  if (!ms.length) return null;
+  const low = String(rawTitle || '').toLowerCase();
+  const tokens = low.split(/\s+/).filter((w) => w.length >= 3);
+  const scores = new Map(); // uid -> { exact: 0, cat: 0, lastLabel: '' }
+  const bump = (uidVal, exactPts, catPts, label) => {
+    if (!uidVal || !ms.some((m) => m.id === uidVal)) return;
+    const cur = scores.get(uidVal) || { exact: 0, cat: 0, exactHits: 0, catHits: 0, label: '' };
+    cur.exact += exactPts;
+    cur.cat += catPts;
+    if (exactPts > 0) { cur.exactHits++; if (!cur.label) cur.label = label; }
+    else if (catPts > 0) { cur.catHits++; if (!cur.label) cur.label = label; }
+    scores.set(uidVal, cur);
+  };
+  const titleSim = (a) => {
+    const al = String(a || '').toLowerCase();
+    if (!al || !low) return false;
+    return al.includes(low) || low.includes(al) || tokens.some((tk) => al.includes(tk));
+  };
+
+  // 1. Check Bills & Finances payment history (`paid[].by` + `assignedTo`)
+  if (dest === 'bill' || dest === 'finance') {
+    for (const b of C.billsList()) {
+      const exact = titleSim(b.name);
+      if (b.assignedTo) bump(b.assignedTo, exact ? 4 : 0, 1, b.name);
+      for (const p of b.paid || []) {
+        if (p.by) bump(p.by, exact ? 5 : 0, 1.5, b.name);
+      }
+    }
+    for (const f of C.finList()) {
+      const exact = titleSim(f.name) || titleSim(f.bank);
+      if (f.assignedTo) bump(f.assignedTo, exact ? 4 : 0, 1, f.name);
+      for (const p of f.paid || []) {
+        if (p.by) bump(p.by, exact ? 5 : 0, 1.5, f.name);
+      }
+    }
+  }
+
+  // 2. Check Pet routine logs (`by`)
+  if (dest === 'pet' || dest === 'pet_buy') {
+    for (let i = 0; i < 14; i++) {
+      const ds = C.addDays(C.todayStr(), -i);
+      for (const tk of C.petTasksOn(ds)) {
+        if (tk.done && tk.by) bump(tk.by, titleSim(tk.pet.name) ? 3 : 0, 1, tk.pet.name);
+      }
+    }
+  }
+
+  // 3. Check Medicine dose logs (`doneBy`)
+  if (dest === 'medicine') {
+    for (let i = 0; i < 14; i++) {
+      const ds = C.addDays(C.todayStr(), -i);
+      for (const d of C.dosesOn(ds)) {
+        if (d.state === 'taken' && d.doneBy) bump(d.doneBy, titleSim(d.med.name) || titleSim(C.medWhoName(d.med)) ? 4 : 0, 1, d.med.name);
+      }
+    }
+  }
+
+  // 4. Check Quick/Misc & Errands history
+  for (const m of C.miscList()) {
+    if (m.done && m.doneBy) bump(m.doneBy, titleSim(m.title) ? 4 : 0, dest === 'misc' ? 0.8 : 0, m.title);
+    if (m.assignedTo && titleSim(m.title)) bump(m.assignedTo, 3, 0, m.title);
+  }
+  for (const e of C.errandsList()) {
+    if (e.done && e.doneBy) bump(e.doneBy, titleSim(e.title) ? 4 : 0, dest === 'grocery' ? 0.8 : 0, e.title);
+  }
+
+  // 5. Check Reminder Acks (`S.acks`)
+  for (const a of (S.acks || []).slice(0, 60)) {
+    const rec = S.rec.get(a.rec_id);
+    if (!rec) continue;
+    const rtxt = rec.d?.text || '';
+    const rcat = rec.d?.tpl || rec.meta?.cat || '';
+    if (titleSim(rtxt)) bump(a.user_id, 4, 0, rtxt.slice(0, 28));
+    else if (rcat === dest || (dest === 'grocery' && (rcat === 'outing' || rcat === 'buy'))) bump(a.user_id, 0, 0.8, rcat);
+  }
+
+  // Pick top scorer
+  let bestUid = '', bestScore = 0, bestInfo = null;
+  for (const [uidVal, info] of scores.entries()) {
+    const total = info.exact * 2 + info.cat;
+    if (total > bestScore) {
+      bestScore = total;
+      bestUid = uidVal;
+      bestInfo = info;
+    }
+  }
+
+  if (bestUid) {
+    const m = ms.find((x) => x.id === bestUid);
+    const shortName = bestUid === S.me?.id ? t('You') : (m?.name?.split(' ')[0] || t('Member'));
+    const verb = (dest === 'bill' || dest === 'finance') ? t('paid') : (dest === 'grocery' || dest === 'pet_buy') ? t('bought') : t('handled');
+    const reason = bestInfo.exactHits > 0
+      ? t('{n} {v} this {c}× before', { n: shortName, v: verb, c: bestInfo.exactHits })
+      : t('{n} usually handles {d}', { n: shortName, d: dest });
+    return { userId: bestUid, name: shortName, reason, confidence: bestInfo.exactHits > 0 ? 'high' : 'medium', familyBackup: ms.length > 1 };
+  }
+
+  // Fallback: assign to current user with family backup if multi-member home
+  return {
+    userId: S.me?.id || ms[0].id,
+    name: t('You'),
+    reason: ms.length > 1 ? t('Assigned to you · family backup on') : t('Assigned to you'),
+    confidence: 'default',
+    familyBackup: ms.length > 1,
+  };
+}
+
+export function findDuplicate(title, dest) {
+  const low = String(title || '').toLowerCase().trim();
+  if (low.length < 2) return null;
+  if (dest === 'grocery' || dest === 'pet_buy') {
+    const hit = C.outingLeft().find((x) => x.title.toLowerCase().includes(low) || low.includes(x.title.toLowerCase()));
+    if (hit) return { label: t('Already on Heading Out: {x}', { x: hit.title }), to: 'errands' };
+  }
+  if (dest === 'bill') {
+    const hit = C.billsList().find((b) => !b.done && (b.name.toLowerCase().includes(low) || low.includes(b.name.toLowerCase())));
+    if (hit) return { label: t('Bill already tracked: {x} (due {d})', { x: hit.name, d: C.fmtDate(hit.due) }), to: 'bills' };
+  }
+  if (dest === 'finance') {
+    const hit = C.finList().find((f) => !f.done && (f.name.toLowerCase().includes(low) || low.includes(f.name.toLowerCase())));
+    if (hit) return { label: t('Already in Finances: {x}', { x: hit.name }), to: 'finances' };
+  }
+  if (dest === 'misc') {
+    const hit = C.miscList().find((m) => !m.done && (m.title.toLowerCase().includes(low) || low.includes(m.title.toLowerCase())));
+    if (hit) return { label: t('Already in Quick Reminders: {x}', { x: hit.title }), to: 'misc' };
+  }
+  return null;
+}
+
+export function classifySmartInput(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return null;
+  const low = text.toLowerCase();
+  const price = parsePriceToken(text);
+  const dt = parseSmartDateRepeat(text);
+  const title = cleanSmartTitle(text) || text;
+  const titleLow = title.toLowerCase();
+
+  let dest = 'misc';
+  let destLabel = t('Quick Reminder');
+  let tone = 'lav';
+  let emoji = '🔔';
+  let petMatch = null;
+  let forWho = '';
+  let shelfDays = 0;
+  let lastPrice = price;
+  let lastStore = '';
+  let reason = t('General home reminder');
+
+  const pets = C.petList();
+  // 1. Check Pet match first (so "dog biscuits" goes to Pet, not Grocery!)
+  const matchedPetByName = pets.find((p) => p.name && new RegExp(`\\b${p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(low));
+  const petWord = wordMatch(low, PET_WORDS);
+  if (matchedPetByName || petWord) {
+    petMatch = matchedPetByName
+      || (/\b(dog|puppy|pedigree|drools)\b/i.test(low) ? pets.find((p) => p.species === 'dog') : null)
+      || (/\b(cat|kitten|whiskas|litter)\b/i.test(low) ? pets.find((p) => p.species === 'cat') : null)
+      || (/\bbird\b/i.test(low) ? pets.find((p) => p.species === 'bird') : null)
+      || (pets.length === 1 ? pets[0] : pets[0] || null);
+    const isSupply = /\b(biscuit|biscuits|food|treat|treats|kibble|pedigree|whiskas|drools|litter|shampoo|leash|collar|toy|bowl)\b/i.test(low);
+    dest = isSupply ? 'pet_buy' : 'pet';
+    destLabel = petMatch
+      ? (isSupply ? t('Pet Supply · {p}', { p: petMatch.name }) : t('Pet Care · {p}', { p: petMatch.name }))
+      : (isSupply ? t('Pet Supply') : t('Pet Care'));
+    tone = 'teal';
+    emoji = petMatch ? C.petSpeciesInfo(petMatch.species)[2] : '🐾';
+    reason = petMatch
+      ? t('Matched your pet {p}', { p: petMatch.name })
+      : t('Detected pet item');
+  }
+  // 2. Check Finance / EMI
+  else if (wordMatch(low, FINANCE_WORDS) || C.finList().some((f) => titleLow.includes(f.name.toLowerCase()) || (f.bank && titleLow.includes(f.bank.toLowerCase())))) {
+    dest = 'finance';
+    destLabel = t('Finances & EMIs');
+    tone = 'amber';
+    emoji = '💳';
+    const ex = C.finList().find((f) => titleLow.includes(f.name.toLowerCase()) || f.name.toLowerCase().includes(titleLow));
+    if (ex && lastPrice == null && ex.amount) lastPrice = ex.amount;
+    reason = t('Recurring EMI / card payment');
+  }
+  // 3. Check Utility / Household Bill
+  else if (wordMatch(low, BILL_WORDS) || C.billsList().some((b) => titleLow.includes(b.name.toLowerCase()) || b.name.toLowerCase().includes(titleLow))) {
+    dest = 'bill';
+    destLabel = t('Bills');
+    tone = 'amber';
+    emoji = '⚡';
+    const ex = C.billsList().find((b) => titleLow.includes(b.name.toLowerCase()) || b.name.toLowerCase().includes(titleLow));
+    if (ex && lastPrice == null && ex.amount) lastPrice = ex.amount;
+    if (dt.repeat === 'once') dt.repeat = 'monthly';
+    reason = t('Household bill with daily reminders until paid');
+  }
+  // 4. Check Maternity & Baby
+  else if (wordMatch(low, BABY_WORDS)) {
+    dest = 'baby';
+    destLabel = t('Maternity & Baby');
+    tone = 'rose';
+    emoji = '🍼';
+    reason = t('Detected baby / maternity care');
+  }
+  // 5. Check Medicine
+  else if (wordMatch(low, MED_WORDS) || C.medsList().some((m) => titleLow.includes(m.name.toLowerCase()))) {
+    dest = 'medicine';
+    destLabel = t('Medicines');
+    tone = 'rose';
+    emoji = '💊';
+    for (const role of ['dadi', 'grandmother', 'dada', 'grandfather', 'papa', 'father', 'mom', 'mother', 'nani', 'nana']) {
+      if (new RegExp(`\\b${role}\\b`, 'i').test(low)) { forWho = role[0].toUpperCase() + role.slice(1); break; }
+    }
+    if (!forWho) {
+      const mHit = activeMembers().find((m) => m.name && new RegExp(`\\b${m.name.split(' ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(low));
+      if (mHit) forWho = mHit.name.split(' ')[0];
+    }
+    reason = forWho ? t('Medicine for {n}', { n: forWho }) : t('Detected medicine / dose');
+  }
+  // 6. Check Home Upkeep
+  else if (wordMatch(low, UPKEEP_WORDS)) {
+    dest = 'upkeep';
+    destLabel = t('Home Upkeep');
+    tone = 'amber';
+    emoji = '🛠️';
+    reason = t('Home maintenance schedule');
+  }
+  // 7. Check Groceries / Kitchen / Past Grocery History
+  else {
+    const grocWord = wordMatch(low, [...GROCERY_WORDS]);
+    const pastGroc = C.groceryList().find((g) => g.name && (titleLow.includes(g.name.toLowerCase()) || g.name.toLowerCase().includes(titleLow)));
+    const pastFood = C.foodList().find((f) => f.name && (titleLow.includes(f.name.toLowerCase()) || f.name.toLowerCase().includes(titleLow)));
+    if (grocWord || pastGroc || pastFood) {
+      dest = price != null ? 'grocery_spend' : 'grocery';
+      destLabel = price != null ? t('Monthly Spend + Food') : t('Groceries / Heading Out');
+      tone = 'green';
+      emoji = '🛒';
+      for (const [k, days] of Object.entries(GROCERY_SHELF_DAYS)) {
+        if (new RegExp(`\\b${k}\\b`, 'i').test(low)) { shelfDays = days; break; }
+      }
+      if (pastGroc) {
+        if (lastPrice == null && pastGroc.price) lastPrice = pastGroc.price;
+        if (pastGroc.store) lastStore = pastGroc.store;
+      }
+      reason = shelfDays
+        ? t('Perishable grocery · auto-tracks ~{d}d shelf life', { d: shelfDays })
+        : pastGroc ? t('Matches your grocery history ({p})', { p: C.money(pastGroc.price) }) : t('Kitchen & grocery item');
+    } else {
+      // Smart emoji for Misc reminders
+      if (/\b(call|phone|ring)\b/i.test(low)) { emoji = '📞'; tone = 'sky'; }
+      else if (/\b(plant|water|garden)\b/i.test(low)) { emoji = '🌱'; tone = 'green'; }
+      else if (/\b(car|bike|fuel|petrol|wash)\b/i.test(low)) { emoji = '🚗'; tone = 'teal'; }
+      else if (/\b(flight|train|ticket|pack|travel)\b/i.test(low)) { emoji = '✈️'; tone = 'sky'; }
+      else if (/\b(parcel|amazon|flipkart|courier|return)\b/i.test(low)) { emoji = '📦'; tone = 'amber'; }
+    }
+  }
+
+  const assignee = suggestAssignee(title, dest);
+  const dup = findDuplicate(title, dest);
+  const smartExpiry = parseExpiryDays(text) || (shelfDays > 0 ? C.addDays(C.todayStr(), shelfDays) : '');
+
+  return {
+    raw: text,
+    title,
+    dest,
+    destLabel,
+    tone,
+    emoji,
+    reason,
+    price: lastPrice,
+    store: lastStore,
+    date: dt.date || C.todayStr(),
+    time: dt.time,
+    repeat: dt.repeat,
+    every: dt.every,
+    petMatch,
+    forWho,
+    shelfDays,
+    expiry: smartExpiry,
+    assignee,
+    familyBackup: assignee?.familyBackup ?? (activeMembers().length > 1),
+    dup,
+  };
+}
+
+export function splitMultiInput(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return [];
+  // Split on commas, newlines, or " and " when there are multiple distinct clauses
+  const parts = s.split(/(?:\r?\n|,\s*|\s+\band\b\s+)/i).map((x) => x.trim()).filter((x) => x.length >= 2);
+  if (parts.length <= 1) {
+    const one = classifySmartInput(s);
+    return one ? [one] : [];
+  }
+  return parts.slice(0, 8).map(classifySmartInput).filter(Boolean);
+}
+
+// Zero-typing personal frequency chips ("Usuals") learned from home's real history
+export function frequentUsuals() {
+  const counts = new Map();
+  const bump = (label, rawText, emoji) => {
+    const k = label.toLowerCase().trim();
+    if (k.length < 2) return;
+    const cur = counts.get(k) || { label, rawText, emoji, n: 0 };
+    cur.n++;
+    counts.set(k, cur);
+  };
+  for (const g of C.groceryList()) bump(g.name, g.name, '🛒');
+  for (const f of C.foodList()) bump(f.name, f.name, '🥗');
+  for (const b of C.billsList()) bump(b.name, `${b.name}${b.amount ? ' ' + b.amount : ''}`, '⚡');
+  for (const p of C.petList()) bump(`${p.name} food`, `${p.name} food`, C.petSpeciesInfo(p.species)[2]);
+
+  const learned = [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 6);
+  if (learned.length >= 4) return learned;
+  const defaults = [
+    { label: 'Milk', rawText: 'Milk', emoji: '🥛' },
+    { label: 'Tea', rawText: 'Tea', emoji: '🍵' },
+    { label: 'Paneer', rawText: 'Paneer', emoji: '🧀' },
+    { label: 'Electricity bill', rawText: 'Electricity bill', emoji: '⚡' },
+    { label: 'Dog biscuits', rawText: 'Dog biscuits', emoji: '🐾' },
+    { label: 'Call plumber', rawText: 'Call plumber tomorrow 10am', emoji: '📞' },
+  ];
+  const seen = new Set(learned.map((x) => x.label.toLowerCase()));
+  for (const d of defaults) {
+    if (!seen.has(d.label.toLowerCase()) && learned.length < 6) learned.push(d);
+  }
+  return learned;
+}
+
+export function smartAutocomplete(q) {
+  const low = String(q || '').toLowerCase().trim();
+  if (low.length < 2) return [];
+  const pool = new Map();
+  const add = (title, meta, fill) => {
+    const k = title.toLowerCase();
+    if (!pool.has(k) && k.includes(low) && k !== low) pool.set(k, { title, meta, fill });
+  };
+  for (const g of C.groceryList()) add(g.name, g.price ? `${t('Grocery')} · ${C.money(g.price)}` : t('Grocery'), g.name);
+  for (const b of C.billsList()) add(b.name, b.amount ? `${t('Bill')} · ${C.money(b.amount)}` : t('Bill'), `${b.name}${b.amount ? ' ' + b.amount : ''}`);
+  for (const f of C.finList()) add(f.name, f.amount ? `${t('Finance')} · ${C.money(f.amount)}` : t('Finance'), `${f.name}${f.amount ? ' ' + f.amount : ''}`);
+  for (const m of C.medsList()) add(m.name, t('Medicine'), m.name);
+  for (const p of C.petList()) {
+    add(`${p.name} food`, t('Pet supply'), `${p.name} food`);
+    add(`${p.name} bath`, t('Pet care'), `${p.name} bath`);
+  }
+  for (const w of ['Tea', 'Milk', 'Paneer', 'Bread', 'Curd', 'Dog biscuits', 'Cat litter', 'Electricity bill', 'WiFi bill', 'Baby diapers', 'Gas cylinder', 'AC service', 'Water plants']) {
+    add(w, t('Quick fill'), w);
+  }
+  return [...pool.values()].slice(0, 5);
+}
