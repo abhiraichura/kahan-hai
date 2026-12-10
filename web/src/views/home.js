@@ -25,6 +25,9 @@ function remCategory(r) {
   if (id.startsWith('crem_care_oc_')) return 'occasion';
   if (id.startsWith('crem_care_up_')) return 'upkeep';
   if (id.startsWith('crem_care_ve_')) return 'vault';
+  if (id.startsWith('crem_care_ms_')) return 'misc';
+  if (id.startsWith('crem_care_pc_')) return 'pet';
+  if (id.startsWith('crem_care_bm_') || id.startsWith('crem_care_bv_')) return 'baby';
   return 'own';
 }
 
@@ -54,12 +57,16 @@ function remTheme(r) {
     eat:      { ...PAL.green, label: t('Food spot'), ic: 'food', goTo: 'memory', act: t('Done') },
     water:    { ...PAL.sky,   label: t('Water'), ic: 'drop', goTo: '', act: t('Done') },
     call:     { ...PAL.sky,   label: t('Call'), ic: 'chat', goTo: '', act: t('Done') },
+    misc:     { ...(PAL[r?.d?.miscTone] || PAL.lav), label: t('Quick reminder'), ic: 'bell', goTo: 'misc', act: t('Done') },
+    pet:      { ...PAL.teal,  label: t('Pet care'), ic: 'heart', goTo: 'pets', act: t('Done') },
+    baby:     { ...PAL.rose,  label: t('Maternity & baby'), ic: 'star', goTo: 'baby', act: t('Done') },
   };
   return map[cat] || { ...PAL.lav, label: t('Reminder'), ic: 'bell', goTo: '', act: t('Done') };
 }
 
 function attTheme(a) {
   if (a.k === 'done') return remTheme(a.r);
+  if (a.k === 'misc') return { ...(PAL[a.m?.tone] || PAL.lav), label: t('Quick reminder'), ic: 'bell', goTo: 'misc', act: t('Done') };
   const map = {
     yes:  { ...PAL.lav,   label: t('Needs your yes'), ic: 'cal' },
     went: { ...PAL.teal,  label: t('Did you go?'), ic: 'pin' },
@@ -151,7 +158,7 @@ views.home = () => {
       <div style="font-size:15px;font-weight:600;color:var(--kh-ink);margin-top:3px">${esc(t('Namaste, {n}', { n: name.split(' ')[0] }))}</div>
       <div class="cp" style="margin-top:3px;font-size:12.5px;display:flex;align-items:center;gap:5px">${icon('cal', 13, 2)}<span>${esc(longDate(Date.now()))} · ${esc(t('{n} active', { n: homeCount }))}</span></div>
     </div>
-    <div class="row" style="gap:8px;margin-top:2px">${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}</div>
+    <div class="row" style="gap:8px;margin-top:2px">${gb('plus', 'msAdd', { label: t('Quick reminder') })}${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}</div>
   </div>`;
 
   const searchBar = `<div class="px" style="margin-top:10px"><div class="sr gl" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Ask Kahan Hai… “Where is the passport?”'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--orb-ink,#16192C);outline:none"><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 17, 2)}</button></div></div>`;
@@ -187,11 +194,14 @@ views.home = () => {
     // 2. Floating Horizontal Reminder Satellites
     const satDeck = attentionCard(att);
 
-    // 3. Luminous Curved Emerald Completion Arc
-    const prog = dailyProgressStats();
-    const progArc = prog.total > 0
-      ? completionArc({ done: prog.done, total: prog.total, label: t('Completed: {a} of {b} done today', { a: prog.done, b: prog.total }) })
-      : completionArc({ done: 3, total: 3, label: t('Home is calm & caught up') });
+    // 3. Luminous Curved Emerald Completion Arc (taps into Home Pulse analytics!)
+    const prog = dailyProgressStats(), pulse = C.computeHomePulse();
+    const streakSuffix = pulse.streak > 0 ? ` · 🔥 ${pulse.streak}d` : '';
+    const progArc = `<button type="button" data-a="goto" data-to="pulse" style="display:block;width:100%;background:none;border:0;padding:0;cursor:pointer">${
+      prog.total > 0
+        ? completionArc({ done: prog.done, total: prog.total, label: t('Completed: {a} of {b} done today', { a: prog.done, b: prog.total }) + streakSuffix })
+        : completionArc({ done: 3, total: 3, label: t('Home harmony: {h}%', { h: pulse.harmony }) + streakSuffix })
+    }</button>`;
 
     // 4. Compact House & Rooms Drawer (toggled by tapping the Home Core or the pill below search)
     const housePod = showHouse
@@ -203,21 +213,22 @@ views.home = () => {
           <div style="height:210px;margin-top:2px">${house(rs, null, '4 8 332 286')}</div>
           ${emptyHouse ? `<div style="padding:0 6px 6px">${btn(t('Add your first room'), 'openRooms', { cls: 'w s' })}</div>` : (extra.length || isManager()) ? `<div class="stripe" style="padding:0 4px 4px">${extra.map((r) => `<button class="chip" data-a="room" data-id="${r.id}" type="button">${esc(r.name)} <span class="cp">${r.n}</span></button>`).join('')}${isManager() ? `<button class="chip" data-a="openRooms" type="button">${icon('plus', 14, 2.2)}${esc(t('Room'))}</button>` : ''}</div>` : ''}
         </div>`
-      : `<div class="px" style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-          <button class="gl card s" data-a="toggleHousePod" type="button" style="padding:10px 8px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:4px">
+      : `<div class="px" style="margin-top:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+          <button class="gl card s" data-a="toggleHousePod" type="button" style="padding:10px 6px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:4px">
             <span class="ib lav" style="width:30px;height:30px;border-radius:10px">${icon('home', 15, 2)}</span>
-            <span style="font-size:12px;font-weight:700;color:var(--orb-ink)">${esc(t('Rooms'))}</span>
-            <span class="cp" style="font-size:10.5px">${esc(t('{n} things', { n: total }))}</span>
+            <span style="font-size:11.5px;font-weight:700;color:var(--kh-ink)">${esc(t('Rooms'))}</span>
           </button>
-          <button class="gl card s" data-a="openToday" type="button" style="padding:10px 8px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:4px">
-            <span class="ib amber" style="width:30px;height:30px;border-radius:10px">${icon('cal', 15, 2)}</span>
-            <span style="font-size:12px;font-weight:700;color:var(--orb-ink)">${esc(t('Whole day'))}</span>
-            <span class="cp" style="font-size:10.5px">${esc(t('Timeline'))}</span>
+          <button class="gl card s" data-a="goto" data-to="pulse" type="button" style="padding:10px 6px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:4px">
+            <span class="ib green" style="width:30px;height:30px;border-radius:10px">${icon('spark', 15, 2)}</span>
+            <span style="font-size:11.5px;font-weight:700;color:var(--kh-ink)">${esc(t('Pulse'))}</span>
           </button>
-          <button class="gl card s" data-a="goto" data-to="errands" type="button" style="padding:10px 8px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:4px">
+          <button class="gl card s" data-a="goto" data-to="misc" type="button" style="padding:10px 6px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:4px">
+            <span class="ib amber" style="width:30px;height:30px;border-radius:10px">${icon('bell', 15, 2)}</span>
+            <span style="font-size:11.5px;font-weight:700;color:var(--kh-ink)">${esc(t('Quick'))}</span>
+          </button>
+          <button class="gl card s" data-a="goto" data-to="errands" type="button" style="padding:10px 6px;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:4px">
             <span class="ib teal" style="width:30px;height:30px;border-radius:10px">${icon('bag', 15, 2)}</span>
-            <span style="font-size:12px;font-weight:700;color:var(--orb-ink)">${esc(t('Errands'))}</span>
-            <span class="cp" style="font-size:10.5px">${esc(t('{n} left', { n: C.outingLeft().length }))}</span>
+            <span style="font-size:11.5px;font-weight:700;color:var(--kh-ink)">${esc(t('Errands'))}</span>
           </button>
         </div>`;
 
@@ -268,6 +279,10 @@ function attItem(a, themeOverride, isOrbitalSat = false) {
             <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="60" type="button" style="${softChipBtn}">${esc(t('1h'))}</button>
             ${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}
           </div>`}`;
+  }
+  if (a.k === 'misc') {
+    const m = a.m, sub = [m.date ? C.relDate(m.date) : '', m.time || '', m.notify === 'family' ? t('Family') : t('Pinned')].filter(Boolean).join(' · ');
+    return `<div><div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--kh-ink)">${esc(m.emoji || '🔔')} ${esc(m.title)}</div>${sub ? `<div class="cp" style="margin-top:2px;font-size:12px">${esc(sub)}</div>` : ''}</div><div style="margin-top:10px"><button class="btn s w" data-a="msToggle" data-id="${m.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(t('Done'))}</button></div>`;
   }
   if (a.k === 'low') return `<div style="font-size:14.5px;font-weight:700;line-height:1.3">${esc(t('{x} is running low', { x: a.th.d.name }))}</div><div style="margin-top:10px"><button class="btn s w" data-a="bought" data-id="${a.th.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(t('I got it'))}</button></div>`;
   return '';
@@ -398,6 +413,16 @@ Object.assign(A, {
       await C.payBill(r.d.billId).catch(() => {});
       return;
     }
+    if (r?.d?.miscId) {
+      undoToast(t('Marked done'), () => A.bellUndo(d));
+      await C.completeMisc(r.d.miscId).catch(() => {});
+      return;
+    }
+    if (r?.d?.petCareId) {
+      undoToast(t('Pet care marked done'), () => A.bellUndo(d));
+      await C.completePetCareItem(r.d.petCareId).catch(() => {});
+      return;
+    }
     if (r?.d?.todoId) {
       undoToast(t('Marked done'), () => A.bellUndo(d));
       await C.completeTodo(r.d.todoId).catch(() => {});
@@ -413,6 +438,10 @@ Object.assign(A, {
       await C.undoPayFinance(r.d.finId).catch(() => {});
     } else if (r?.d?.billId) {
       await C.undoPayBill(r.d.billId).catch(() => {});
+    } else if (r?.d?.miscId) {
+      await C.undoMisc(r.d.miscId).catch(() => {});
+    } else if (r?.d?.petCareId) {
+      await C.undoPetCareItem(r.d.petCareId).catch(() => {});
     } else if (r?.d?.todoId) {
       await C.undoCompleteTodo(r.d.todoId).catch(() => {});
     }

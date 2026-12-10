@@ -154,10 +154,18 @@ function careDoneStateForReminder(r) {
     const entry = dlog?.[`${r.d.medId}@${r.d.medTime}`];
     if (entry?.s) return { at: entry.at || r.firedAt || Date.now(), by: entry.by || '' };
   }
-  // If a linked To-do is already marked done, treat reminder as done
+  // If a linked To-do, Misc reminder, or Pet care item is already marked done, treat reminder as done
   if (r.d?.todoId) {
     const td = S.rec.get(r.d.todoId);
     if (td?.d?.done) return { at: td.updated || Date.now(), by: td.owner || '' };
+  }
+  if (r.d?.miscId) {
+    const ms = S.rec.get(r.d.miscId);
+    if (ms?.d?.done) return { at: ms.d.doneAt || ms.updated || Date.now(), by: ms.d.doneBy || ms.owner || '' };
+  }
+  if (r.d?.petCareId) {
+    const pc = S.rec.get(r.d.petCareId);
+    if (pc?.d?.done) return { at: pc.updated || Date.now(), by: pc.owner || '' };
   }
   return null;
 }
@@ -176,6 +184,10 @@ export function attention() {
   for (const r of reminders()
     .filter((x) => isRemForMe(x) && x.firedAt && !ackOf(x) && !careDoneStateForReminder(x))
     .sort((a, b) => (b.firedAt || 0) - (a.firedAt || 0))) out.push({ k: 'done', r, text: r.d.text });
+  const firedMiscIds = new Set(out.filter((x) => x.k === 'done' && x.r?.d?.miscId).map((x) => x.r.d.miscId));
+  for (const r of [...S.rec.values()].filter((x) => x.kind === 'care' && x.d?.mod === 'misc' && x.d.pinned && !x.d.done && !firedMiscIds.has(x.id))) {
+    out.push({ k: 'misc', m: { ...r.d, id: r.id, owner: r.owner }, text: r.d.title });
+  }
   for (const th of things().filter((x) => x.d.low)) out.push({ k: 'low', th, text: th.d.name });
   return out;
 }

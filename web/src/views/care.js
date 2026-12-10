@@ -1,4 +1,5 @@
 // Care Hub: Editorial Daylight Bento-Glass Dashboard (non-orbital).
+// Houses Home Pulse analytics, Quick (Misc) Reminders, Pet Care, Maternity & Baby Care, and all core house modules.
 import { emit } from '../state.js';
 import { A, views, F, setF, icon, pill } from '../ui.js';
 import { t } from '../i18n.js';
@@ -8,6 +9,7 @@ import * as C from '../care.js';
 
 views.care = () => {
   const flt = F('care_flt', 'all');
+  const pulse = C.computeHomePulse();
   const soon = C.careUpcoming(14);
   const stUn = C.unmarkedToday().length, stTot = C.staffTotals();
   const medLow = C.medRefills().length, doses = C.dosesOn(), medNext = doses.find((x) => !x.state);
@@ -26,12 +28,34 @@ views.care = () => {
   const lv = C.leaveDoc(), lvDone = lv.items.filter((x) => x.done).length;
   const stale = C.stillThereList(90).length;
 
-  // Non-orbital horizontal "Today at a Glance" frosted stat strip
+  // New modules status
+  const miscOpen = C.miscList().filter((x) => !x.done);
+  const pets = C.petList(), petLeft = C.petTasksOn().filter((x) => !x.done).length;
+  const bProf = C.babyProfileDoc(), bProg = C.pregnancyProgress(bProf.edd);
+  const babySub = bProf.mode === 'baby' && (bProf.babyName || bProf.babyDob)
+    ? [bProf.babyName, C.babyAgeLabel(bProf.babyDob)].filter(Boolean).join(' · ')
+    : bProg
+      ? t('Week {w} · {n}d left', { w: bProg.week, n: Math.max(0, bProg.daysLeft) })
+      : t('Pregnancy, kicks, feeds & vaccines');
+
+  // Motivational Home Pulse hero banner at top of Care
+  const pulseBanner = `<button type="button" data-a="goto" data-to="pulse" class="kh-hero ${pulse.harmony >= 75 ? 'kh-hero-green' : 'kh-hero-lav'}" style="width:calc(100% - 44px);text-align:left;border:0;display:block;cursor:pointer">
+    <div class="row2" style="align-items:center">
+      <div style="min-width:0;flex:1">
+        <div style="font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:${pulse.harmony >= 75 ? '#047857' : '#4B36B8'}">🔥 ${esc(t('{n}-day home streak', { n: pulse.streak }))} · ${esc(t('{w} wins this week', { w: pulse.weekWins }))}</div>
+        <div class="t2" style="font-size:17px;margin-top:2px">${pulse.harmony}% ${esc(t('Home Harmony'))}</div>
+      </div>
+      <span class="pill" style="background:rgba(255,255,255,.88) !important;color:var(--kh-ink)">${esc(t('Pulse'))} ${icon('chev', 13, 2.3)}</span>
+    </div>
+    <div class="kh-bar" style="height:6px;margin-top:9px"><div class="kh-bar-fill" style="width:${pulse.harmony}%;background:${pulse.harmony >= 75 ? 'linear-gradient(90deg,#34D399,#059669)' : 'linear-gradient(90deg,#818CF8,#5B6CF6)'}"></div></div>
+  </button>`;
+
   const livePills = [
     { to: 'meds', ic: 'pill', col: '#D92652', label: dosesLeft ? t('{n} doses left', { n: dosesLeft }) : t('Meds done') },
+    { to: 'misc', ic: 'bell', col: '#5B6CF6', label: miscOpen.length ? t('{n} quick', { n: miscOpen.length }) : t('Add quick') },
     { to: 'finances', ic: 'wallet', col: '#C26B08', label: finSum.dueThisMonth ? `${C.money(finSum.dueThisMonth)} ${t('due')}` : t('EMIs clear') },
     { to: 'errands', ic: 'bag', col: '#0F766E', label: outLeft.length ? t('{n} errands', { n: outLeft.length }) : t('No errands') },
-    { to: 'food', ic: 'leaf', col: '#058057', label: soonFood ? t('{n} expiring', { n: soonFood }) : t('Kitchen fresh') },
+    { to: 'pets', ic: 'heart', col: '#058057', label: pets.length ? (petLeft ? t('{n} pet tasks', { n: petLeft }) : t('Pets fed')) : t('Pet care') },
   ];
   const glanceStrip = `<div class="kh-pill-strip">${livePills.map((p) => `<button type="button" class="kh-pill-stat" data-a="goto" data-to="${p.to}"><span style="color:${p.col};display:inline-flex">${icon(p.ic, 15, 2.2)}</span><span>${esc(p.label)}</span></button>`).join('')}</div>`;
 
@@ -41,9 +65,21 @@ views.care = () => {
       title: t('Daily life'),
       cards: [
         { to: 'meds', ic: 'pill', tone: 'rose', title: t('Medicines'), sub: medLow ? t('{n} running low', { n: medLow }) : medNext ? `${medNext.med.name} · ${medNext.time}` : doses.length ? t('All taken today') : t('Doses & health card'), badge: medLow + doses.filter((x) => !x.state && x.at < Date.now() - 30 * 60e3).length },
+        { to: 'misc', ic: 'bell', tone: 'lav', title: t('Quick reminders'), sub: miscOpen.length ? `${miscOpen[0].emoji || '🔔'} ${miscOpen[0].title}` : t('Anything else · misc & pinned'), badge: miscOpen.length },
         { to: 'errands', ic: 'bag', tone: 'teal', title: t('Heading out'), sub: outOn ? t('Live · {n} left', { n: outLeft.length }) : outLeft.length ? t('{n} to get or do', { n: outLeft.length }) : t('Errands & auto-nudge'), badge: outLeft.filter((x) => x.urgency === 3).length },
         { to: 'groceries', ic: 'cart', tone: 'green', title: t('Groceries & deliveries'), sub: [gAna.curTotal ? C.money(gAna.curTotal) : '', soonFood ? t('{n} expiring', { n: soonFood }) : '', dlv.length ? t('{n} daily', { n: dlv.length }) : ''].filter(Boolean).join(' · ') || t('Deliveries, expiry & spend'), badge: soonFood },
         { to: 'meals', ic: 'food', tone: 'green', title: t('Meals'), sub: dishPick ? `${t('Today')}: ${C.dishById(dishPick)?.name || ''}` : t('Menu & recipes'), badge: 0 },
+        { to: 'pulse', ic: 'spark', tone: 'lav', title: t('Home Pulse'), sub: t('{h}% harmony · 🔥 {s}d streak', { h: pulse.harmony, s: pulse.streak }), badge: 0 },
+      ],
+    },
+    {
+      k: 'life',
+      title: t('Family & life care'),
+      cards: [
+        { to: 'pets', ic: 'heart', tone: 'teal', title: t('Pet care'), sub: pets.length ? `${pets.map((p) => p.name).join(', ')} · ${petLeft ? t('{n} left', { n: petLeft }) : t('All set')}` : t('Meals, walks, vaccines & vet'), badge: petLeft },
+        { to: 'baby', ic: 'star', tone: 'rose', title: t('Maternity & baby'), sub: babySub, badge: 0 },
+        { to: 'memory', ic: 'mark', tone: 'lav', title: t('Memory Bank'), sub: memCount ? t('{n} saved', { n: memCount }) : t('Places, dishes & lent'), badge: D.needsMyYes().length + D.didYouGo().length },
+        { to: 'festivals', ic: 'lamp', tone: 'amber', title: t('Festivals'), sub: nextFest ? `${nextFest.f.n} · ${C.relDate(nextFest.ds)}` : t('Indian calendar'), badge: 0 },
       ],
     },
     {
@@ -58,11 +94,9 @@ views.care = () => {
     },
     {
       k: 'home',
-      title: t('Home & memory'),
+      title: t('Home upkeep'),
       cards: [
-        { to: 'memory', ic: 'mark', tone: 'lav', title: t('Memory Bank'), sub: memCount ? t('{n} saved', { n: memCount }) : t('Places, dishes & lent'), badge: D.needsMyYes().length + D.didYouGo().length },
         { to: 'upkeep', ic: 'wrench', tone: 'amber', title: t('Home upkeep'), sub: upG.overdue.length ? t('{n} overdue', { n: upG.overdue.length }) : upG.month[0] ? `${upG.month[0].name} · ${C.relDate(upG.month[0].next)}` : t('AC, RO, car & service'), badge: upG.overdue.length },
-        { to: 'festivals', ic: 'lamp', tone: 'amber', title: t('Festivals'), sub: nextFest ? `${nextFest.f.n} · ${C.relDate(nextFest.ds)}` : t('Indian calendar'), badge: 0 },
         { to: 'shopping', ic: 'cart', tone: 'teal', title: t('Shopping list'), sub: shopN ? t('{n} items to buy', { n: shopN }) : t('Low stock & quick add'), badge: shopN > 0 ? shopN : 0 },
       ],
     },
@@ -91,11 +125,11 @@ views.care = () => {
       </div>`
     : '';
 
-  const filterBar = `<div class="px scroll-x" style="margin-top:12px">${[['all', t('All')], ['daily', t('Daily')], ['money', t('Money')], ['home', t('Home')]].map(([k, l]) => `<button type="button" class="chip ${flt === k ? 'on' : ''}" data-a="pick" data-k="care_flt" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
+  const filterBar = `<div class="px scroll-x" style="margin-top:12px">${[['all', t('All')], ['daily', t('Daily')], ['life', t('Pets & Baby')], ['money', t('Money')], ['home', t('Home')]].map(([k, l]) => `<button type="button" class="chip ${flt === k ? 'on' : ''}" data-a="pick" data-k="care_flt" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
 
   return {
     variant: 'care', nav: 'k', title: t('Care'), keepScroll: true,
-    html: `<div class="tr"><div><div class="h1 s">${esc(t('Care'))}</div><div class="cp" style="margin-top:2px">${esc(t('Everything that keeps the house running.'))}</div></div><button class="gb gl" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 20, 1.9)}</button></div>`
-      + glanceStrip + filterBar + soonCard + gridHtml + utilsCard,
+    html: `<div class="tr"><div><div class="h1 s">${esc(t('Care'))}</div><div class="cp" style="margin-top:2px">${esc(t('Everything that keeps the house running.'))}</div></div><div class="row" style="gap:8px"><button class="gb gl" data-a="msAdd" aria-label="${esc(t('Quick reminder'))}" type="button">${icon('plus', 19, 2.2)}</button><button class="gb gl" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 19, 1.9)}</button></div></div>`
+      + pulseBanner + glanceStrip + filterBar + soonCard + gridHtml + utilsCard,
   };
 };

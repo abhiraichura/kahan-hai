@@ -6,6 +6,7 @@ import { kv } from './db.js';
 import { syncPrefs, ensurePushSynced } from './push.js';
 import './views/auth.js'; import './views/home.js'; import './views/rooms.js'; import './views/family.js'; import './views/chat.js'; import './views/memory.js'; import './views/plans.js'; import './views/invite.js'; import './views/settings.js';
 import './views/care.js'; import './views/care_finance.js'; import './views/care_staff.js'; import './views/care_meds.js'; import './views/care_errands.js'; import './views/care_bills.js'; import './views/care_more.js';
+import './views/care_misc.js'; import './views/care_pets.js'; import './views/care_baby.js'; import './views/care_pulse.js';
 
 const handledAids = new Set();
 
@@ -38,6 +39,8 @@ async function applyNotifAction(act, p, aid) {
   const billId = p?._billId || rec?.d?.billId || '';
   const todoId = p?._todoId || rec?.d?.todoId || '';
   const locRemId = p?._locRemId || '';
+  const miscId = p?._miscId || rec?.d?.miscId || '';
+  const petCareId = p?._petCareId || rec?.d?.petCareId || '';
 
   if ((act === 'med_taken' || act === 'med_skip') && medId && medTime) {
     await C.doseMark(medId, medTime, C.todayStr(), act === 'med_taken' ? 'taken' : 'skipped', { skipPushSync: true }).catch(() => {});
@@ -52,6 +55,12 @@ async function applyNotifAction(act, p, aid) {
   } else if (act === 'loc_done' && locRemId) {
     await C.completeLocRem(locRemId, true).catch(() => {});
     toast(t('Place reminder completed!'));
+  } else if ((act === 'done' || act === 'bought') && miscId) {
+    await C.completeMisc(miscId).catch(() => {});
+    toast(t('Marked done'));
+  } else if ((act === 'done' || act === 'bought') && petCareId) {
+    await C.completePetCareItem(petCareId).catch(() => {});
+    toast(t('Pet care marked done'));
   } else if ((act === 'done' || act === 'bought') && todoId) {
     await C.completeTodo(todoId).catch(() => {});
     toast(t('Marked done'));

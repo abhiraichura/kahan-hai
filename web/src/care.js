@@ -961,6 +961,9 @@ export function careUpcoming(daysAhead = 14) {
   for (const td of todosList().filter((x) => !x.done)) { const d = daysUntil(td.date, today); if (d != null && d <= daysAhead) out.push({ icon: 'bell', title: td.title, sub: `${relDate(td.date)}${td.time ? ' · ' + td.time : ''}`, late: d < 0, to: 'bills', d }); }
   for (const v of vaultEntries()) { const d = daysUntil(v.expiry, today); if (d != null && d <= 30) out.push({ icon: 'lock', title: v.label, sub: d < 0 ? t('Expired') : t('Expires {x}', { x: relDate(v.expiry) }), late: d < 0, to: 'vault', d }); }
   const fcfg = festCfg(); for (const x of festUpcoming(daysAhead, today)) if (fcfg.follow?.[x.f.id]) out.push({ icon: 'lamp', title: x.f.n, sub: relDate(x.ds), late: false, to: 'festivals', d: x.days });
+  for (const m of miscList().filter((x) => !x.done && x.date)) { const d = daysUntil(m.date, today); if (d != null && d <= daysAhead) out.push({ icon: 'bell', title: `${m.emoji || '🔔'} ${m.title}`, sub: `${relDate(m.date)}${m.time ? ' · ' + m.time : ''}`, late: d < 0, to: 'misc', d }); }
+  for (const pc of petCareList().filter((x) => !x.done && x.due)) { const d = daysUntil(pc.due, today); if (d != null && d <= daysAhead) { const pet = petById(pc.petId); out.push({ icon: 'heart', title: `${pet ? pet.name + ': ' : ''}${pc.title}`, sub: relDate(pc.due), late: d < 0, to: 'pets', d }); } }
+  for (const v of babyVaccines().filter((x) => !x.done && x.due)) { const d = daysUntil(v.due, today); if (d != null && d <= daysAhead) out.push({ icon: 'heart', title: `${t('Vaccine')}: ${v.name}`, sub: relDate(v.due), late: d < 0, to: 'baby', d }); }
   return out.sort((a, b) => a.d - b.d).slice(0, 8);
 }
 
@@ -1271,4 +1274,540 @@ export async function undoLocRem(id) {
   const r = careById(id); if (!r) return false;
   await saveCare(id, { ...r.d, done: false, lastFiredAt: 0 }, r.aud);
   return true;
+}
+
+// =========================================================================
+// 16. MISCELLANEOUS REMINDERS (Standalone quick reminders outside any fixed module)
+// =========================================================================
+export const MISC_EMOJIS = ['🔔', '📌', '📞', '🌱', '🚗', '✈️', '📦', '💡', '🎓', '🎯', '🧼', '🛠️'];
+export const MISC_TONES = [
+  ['lav', 'Iris'],
+  ['sky', 'Sky'],
+  ['rose', 'Rose'],
+  ['amber', 'Amber'],
+  ['green', 'Mint'],
+  ['teal', 'Teal'],
+];
+export const miscList = () => careRecs('misc')
+  .map((r) => ({ ...r.d, id: r.id, owner: r.owner, aud: r.aud }))
+  .sort((a, b) => (a.done - b.done) || ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || (a.date || '9999').localeCompare(b.date || '9999') || (a.time || '99:99').localeCompare(b.time || '99:99'));
+export const miscById = (id) => { const r = careById(id); return r?.d?.mod === 'misc' ? { ...r.d, id: r.id, owner: r.owner, aud: r.aud } : null; };
+
+export async function saveMisc(id, d) {
+  const recId = id || uid('care_ms_');
+  const notify = d.notify === 'family' ? 'family' : 'me';
+  const date = DATE_OK.test(d.date || '') ? d.date : '';
+  const time = TIME_OK.test(d.time || '') ? d.time : '';
+  const rep = d.repeat || 'once';
+  const presetMins = REMIND_MINS[rep] || 0;
+  const customMins = rep === 'interval' ? Math.max(1, Math.min(1440, Math.round(+d.every || 30))) : 0;
+  const every = presetMins || customMins || 0;
+  const obj = {
+    mod: 'misc',
+    title: String(d.title || '').trim().slice(0, 90),
+    emoji: String(d.emoji || '🔔').slice(0, 4),
+    tone: MISC_TONES.some((x) => x[0] === d.tone) ? d.tone : 'lav',
+    date,
+    time,
+    repeat: rep,
+    every: every || undefined,
+    notify,
+    pinned: !!d.pinned,
+    note: String(d.note || '').trim().slice(0, 140),
+    done: !!d.done,
+    doneAt: d.done ? (d.doneAt || Date.now()) : 0,
+    doneBy: d.done ? (d.doneBy || S.me?.id || '') : '',
+    prevDate: d.prevDate || '',
+    createdAt: d.createdAt || Date.now(),
+  };
+  await saveCare(recId, obj, notify === 'family' ? 'home' : 'me');
+
+  if (obj.done || (!date && !time)) {
+    await syncCarePush(recId, { at: null });
+  } else {
+    const useDate = date || todayStr();
+    const useTime = time || '09:00';
+    let at = new Date(`${useDate}T${useTime}:00`).getTime();
+    if (every && at <= Date.now()) {
+      const stepMs = every * 60e3;
+      at = at + (Math.floor((Date.now() - at) / stepMs) + 1) * stepMs;
+    }
+    const activeIds = activeMembers().map((m) => m.id);
+    await syncCarePush(recId, {
+      text: `${obj.emoji} ${obj.title}`,
+      at,
+      repeat: every ? 'interval' : rep,
+      every: every || undefined,
+      tpl: 'misc',
+      ask: !every,
+      notify,
+      toUsers: notify === 'family' ? activeIds : null,
+      extra: { miscId: recId, miscTone: obj.tone },
+    });
+  }
+  return recId;
+}
+
+export async function completeMisc(id) {
+  const m = miscById(id); if (!m) return;
+  if (m.done) { await saveMisc(id, { ...m, done: false, doneAt: 0, doneBy: '' }); return; }
+  await ackCarePush(id);
+  const step = m.date
+    ? (m.repeat === 'daily' ? addDays(m.date, 1) : m.repeat === 'weekly' ? addDays(m.date, 7) : m.repeat === 'monthly' ? addMonths(m.date, 1, +m.date.slice(8)) : m.repeat === 'yearly' ? addMonths(m.date, 12, +m.date.slice(8)) : null)
+    : null;
+  if (step) {
+    await saveMisc(id, { ...m, prevDate: m.date, date: step, done: false, doneAt: 0, doneBy: '' });
+  } else {
+    await saveMisc(id, { ...m, done: true, doneAt: Date.now(), doneBy: S.me?.id || '' });
+  }
+}
+
+export async function undoMisc(id) {
+  const m = miscById(id); if (!m) return false;
+  if (m.done) {
+    await saveMisc(id, { ...m, done: false, doneAt: 0, doneBy: '' });
+    return true;
+  }
+  if (m.prevDate) {
+    await saveMisc(id, { ...m, date: m.prevDate, prevDate: '', done: false });
+    return true;
+  }
+  return false;
+}
+
+export async function deleteMisc(id) {
+  await syncCarePush(id, { at: null }).catch(() => {});
+  await delCare(id);
+}
+
+// =========================================================================
+// 17. PET & PET CARE (Profiles, Daily Feeding/Walks, Vaccines/Vet/Grooming)
+// =========================================================================
+export const PET_SPECIES = [
+  ['dog', 'Dog', '🐶'],
+  ['cat', 'Cat', '🐱'],
+  ['bird', 'Bird', '🦜'],
+  ['rabbit', 'Rabbit', '🐰'],
+  ['fish', 'Fish', '🐠'],
+  ['other', 'Pet', '🐾'],
+];
+export const petSpeciesInfo = (k) => PET_SPECIES.find((x) => x[0] === k) || PET_SPECIES[0];
+export const PET_ROUTINES = [
+  ['feed_am', 'Morning meal', '08:00'],
+  ['walk_am', 'Morning walk', '08:30'],
+  ['water', 'Fresh water', '12:00'],
+  ['feed_pm', 'Evening meal', '19:30'],
+  ['walk_pm', 'Evening walk', '20:00'],
+  ['clean', 'Litter / Bowl clean', '21:00'],
+];
+export const PET_CARE_TYPES = [
+  ['vaccine', 'Vaccine'],
+  ['deworm', 'Deworming'],
+  ['tick', 'Tick & Flea'],
+  ['groom', 'Bath / Grooming'],
+  ['vet', 'Vet Checkup'],
+  ['med', 'Pet Medicine'],
+];
+
+export const petList = () => careRecs('pet').map((r) => ({ ...r.d, id: r.id })).sort((a, b) => a.name.localeCompare(b.name));
+export const petById = (id) => { const r = careById(id); return r?.d?.mod === 'pet' ? { ...r.d, id: r.id } : null; };
+export const petLogDoc = (ym = ymOf(todayStr())) => careById('care_plog_' + ym)?.d || { mod: 'pet_log', ym, log: {} };
+export const petCareList = (petId = null) => careRecs('pet_care')
+  .map((r) => ({ ...r.d, id: r.id }))
+  .filter((x) => !petId || x.petId === petId)
+  .sort((a, b) => (a.done - b.done) || (a.due || '9999').localeCompare(b.due || '9999'));
+
+export async function savePet(id, d) {
+  const recId = id || uid('care_pt_');
+  const routines = Array.isArray(d.routines) && d.routines.length ? d.routines : ['feed_am', 'feed_pm', 'water', 'walk_am'];
+  const obj = {
+    mod: 'pet',
+    name: String(d.name || '').trim().slice(0, 40),
+    species: petSpeciesInfo(d.species)[0],
+    breed: String(d.breed || '').trim().slice(0, 40),
+    dob: DATE_OK.test(d.dob || '') ? d.dob : '',
+    weight: d.weight === '' || d.weight == null ? '' : String(d.weight).slice(0, 12),
+    food: String(d.food || '').trim().slice(0, 60),
+    vet: String(d.vet || '').trim().slice(0, 50),
+    vetPhone: String(d.vetPhone || '').trim().slice(0, 24),
+    note: String(d.note || '').trim().slice(0, 120),
+    routines,
+  };
+  await saveCare(recId, obj, 'home');
+  return recId;
+}
+
+export async function deletePet(id) {
+  for (const pc of petCareList(id)) {
+    await syncCarePush(pc.id, { at: null }).catch(() => {});
+    await delCare(pc.id).catch(() => {});
+  }
+  await delCare(id);
+}
+
+export function petTasksOn(ds = todayStr()) {
+  const dayLog = petLogDoc(ymOf(ds)).log?.[ds] || {};
+  const out = [];
+  for (const pet of petList()) {
+    for (const rk of pet.routines || ['feed_am', 'feed_pm']) {
+      const info = PET_ROUTINES.find((x) => x[0] === rk) || [rk, rk, '09:00'];
+      const key = `${pet.id}@${rk}`;
+      const entry = dayLog[key];
+      out.push({ key, pet, rk, label: info[1], time: info[2], done: !!entry?.at, at: entry?.at || 0, by: entry?.by || '' });
+    }
+  }
+  return out.sort((a, b) => (a.done - b.done) || a.time.localeCompare(b.time));
+}
+
+export async function togglePetRoutine(petId, rk, ds = todayStr()) {
+  const ym = ymOf(ds), doc = structuredClone(petLogDoc(ym));
+  doc.log = doc.log || {};
+  const day = (doc.log[ds] = doc.log[ds] || {});
+  const key = `${petId}@${rk}`;
+  const wasDone = !!day[key]?.at;
+  if (wasDone) delete day[key];
+  else day[key] = { at: Date.now(), by: S.me?.id || '' };
+  await saveCare('care_plog_' + ym, doc, 'home');
+  return !wasDone;
+}
+
+export async function savePetCareItem(id, d) {
+  const recId = id || uid('care_pc_');
+  const due = DATE_OK.test(d.due || '') ? d.due : todayStr();
+  const everyDays = Math.max(0, Math.round(+d.everyDays || 0));
+  const obj = {
+    mod: 'pet_care',
+    petId: d.petId || petList()[0]?.id || '',
+    kind: d.kind || 'vaccine',
+    title: String(d.title || '').trim().slice(0, 60),
+    due,
+    everyDays,
+    note: String(d.note || '').trim().slice(0, 120),
+    done: !!d.done,
+    history: Array.isArray(d.history) ? d.history : [],
+  };
+  await saveCare(recId, obj, 'home');
+  if (obj.done) {
+    await syncCarePush(recId, { at: null });
+  } else {
+    const pet = petById(obj.petId);
+    const leadAt = new Date(`${addDays(due, -2)}T09:00:00`).getTime();
+    const dueAt = new Date(`${due}T09:00:00`).getTime();
+    const targetAt = leadAt > Date.now() ? leadAt : (dueAt > Date.now() ? dueAt : Date.now() + 2 * 60e3);
+    await syncCarePush(recId, {
+      text: `${pet ? `[${pet.name}] ` : ''}${obj.title} — ${fmtDate(due)}`,
+      at: targetAt,
+      tpl: 'pet',
+      ask: true,
+      notify: 'family',
+      toUsers: activeMembers().map((m) => m.id),
+      extra: { petCareId: recId },
+    });
+  }
+  return recId;
+}
+
+export async function completePetCareItem(id) {
+  const r = careById(id); if (!r) return null;
+  const x = r.d, at = todayStr();
+  await ackCarePush(id);
+  const hist = (x.history || []).concat({ at, prevDue: x.due }).slice(-20);
+  const nextDue = x.everyDays > 0 ? addDays(at, x.everyDays) : null;
+  await savePetCareItem(id, { ...x, history: hist, due: nextDue || x.due, done: !nextDue });
+  return nextDue;
+}
+
+export async function undoPetCareItem(id) {
+  const r = careById(id); if (!r) return false;
+  const x = r.d, hist = [...(x.history || [])];
+  if (!hist.length && !x.done) return false;
+  const last = hist.pop();
+  await savePetCareItem(id, { ...x, history: hist, due: last?.prevDue || x.due, done: false });
+  return true;
+}
+
+export async function deletePetCareItem(id) {
+  await syncCarePush(id, { at: null }).catch(() => {});
+  await delCare(id);
+}
+
+// =========================================================================
+// 18. MATERNITY & BABY CARE (Pregnancy Week/Kicks/Bag + Baby Feeds/Diapers/Sleep/Vaccines/Milestones)
+// =========================================================================
+export const BABY_SIZES = [
+  [4, 'Poppy seed'], [6, 'Sweet pea'], [8, 'Raspberry'], [10, 'Strawberry'], [12, 'Lime'],
+  [14, 'Lemon'], [16, 'Avocado'], [18, 'Sweet potato'], [20, 'Banana'], [22, 'Papaya'],
+  [24, 'Ear of corn'], [26, 'Scallion'], [28, 'Eggplant'], [30, 'Cabbage'], [32, 'Squash'],
+  [34, 'Cantaloupe'], [36, 'Honeydew'], [38, 'Mini watermelon'], [40, 'Watermelon'],
+];
+export function pregnancyProgress(edd) {
+  if (!DATE_OK.test(edd || '')) return null;
+  const daysLeft = daysUntil(edd, todayStr());
+  if (daysLeft == null) return null;
+  const daysPreg = clamp(280 - daysLeft, 0, 294);
+  const week = Math.floor(daysPreg / 7);
+  const day = daysPreg % 7;
+  const trimester = week < 13 ? 1 : week < 27 ? 2 : 3;
+  const pct = clamp(Math.round((daysPreg / 280) * 100), 0, 100);
+  let size = 'Tiny sprout';
+  for (const [w, s] of BABY_SIZES) if (week >= w) size = s;
+  return { week, day, daysLeft, trimester, pct, size };
+}
+export function babyAgeLabel(dob) {
+  if (!DATE_OK.test(dob || '')) return '';
+  const days = Math.max(0, daysUntil(todayStr(), dob) ?? 0);
+  if (days < 14) return t('{n} days old', { n: days });
+  if (days < 60) return t('{w}w {d}d old', { w: Math.floor(days / 7), d: days % 7 });
+  const months = Math.floor(days / 30.4375);
+  const remW = Math.floor((days - months * 30.4375) / 7);
+  if (months < 24) return remW > 0 ? t('{m}m {w}w old', { m: months, w: remW }) : t('{m} months old', { m: months });
+  return t('{y} yr {m}m', { y: Math.floor(months / 12), m: months % 12 });
+}
+
+export const DEFAULT_BAG = [
+  ['bg_1', 'Mom: Hospital files, reports & Aadhaar/Insurance card', false],
+  ['bg_2', 'Mom: Front-open nightgowns, maternity pads & slippers', false],
+  ['bg_3', 'Mom: Toiletries, lip balm, water bottle & charger', false],
+  ['bg_4', 'Baby: 4 soft cotton jhablas, mittens, caps & swaddles', false],
+  ['bg_5', 'Baby: Newborn diapers, gentle wipes & receiving blanket', false],
+  ['bg_6', 'Partner: Snacks, change of clothes & power bank', false],
+].map(([id, text, done]) => ({ id, text, done }));
+
+export const IAP_VACCINES = [
+  ['vx_birth', 'BCG · OPV 0 · Hep B1', 0, 'At birth'],
+  ['vx_6w', 'DTwP/DTaP 1 · IPV 1 · Hib 1 · Rota 1 · PCV 1', 42, '6 weeks'],
+  ['vx_10w', 'DTwP/DTaP 2 · IPV 2 · Hib 2 · Rota 2 · PCV 2', 70, '10 weeks'],
+  ['vx_14w', 'DTwP/DTaP 3 · IPV 3 · Hib 3 · Rota 3 · PCV 3', 98, '14 weeks'],
+  ['vx_6m', 'Influenza 1 · OPV 1', 180, '6 months'],
+  ['vx_9m', 'MMR 1 · Typhoid Conjugate (TCV)', 270, '9 months'],
+  ['vx_12m', 'Hepatitis A 1', 365, '12 months'],
+  ['vx_15m', 'MMR 2 · Varicella 1 · PCV Booster', 455, '15 months'],
+  ['vx_18m', 'DTwP/DTaP B1 · IPV B1 · Hib B1 · Hep A 2', 545, '18 months'],
+];
+
+export const babyProfileDoc = () => careById('care_baby_prof')?.d || {
+  mod: 'baby_prof',
+  mode: 'maternity',
+  momName: '',
+  edd: '',
+  doctor: '',
+  doctorPhone: '',
+  babyName: '',
+  babyDob: '',
+  birthWeight: '',
+  pediatrician: '',
+  pedPhone: '',
+  bag: DEFAULT_BAG,
+};
+export async function saveBabyProfile(d) {
+  const prev = babyProfileDoc();
+  const obj = {
+    ...prev,
+    mod: 'baby_prof',
+    mode: d.mode === 'baby' ? 'baby' : (d.mode === 'maternity' ? 'maternity' : (prev.mode || 'maternity')),
+    momName: String(d.momName ?? prev.momName ?? '').trim().slice(0, 40),
+    edd: d.edd !== undefined ? (DATE_OK.test(d.edd || '') ? d.edd : '') : prev.edd,
+    doctor: String(d.doctor ?? prev.doctor ?? '').trim().slice(0, 50),
+    doctorPhone: String(d.doctorPhone ?? prev.doctorPhone ?? '').trim().slice(0, 24),
+    babyName: String(d.babyName ?? prev.babyName ?? '').trim().slice(0, 40),
+    babyDob: d.babyDob !== undefined ? (DATE_OK.test(d.babyDob || '') ? d.babyDob : '') : prev.babyDob,
+    birthWeight: String(d.birthWeight ?? prev.birthWeight ?? '').trim().slice(0, 16),
+    pediatrician: String(d.pediatrician ?? prev.pediatrician ?? '').trim().slice(0, 50),
+    pedPhone: String(d.pedPhone ?? prev.pedPhone ?? '').trim().slice(0, 24),
+    bag: Array.isArray(d.bag) ? d.bag : (prev.bag || DEFAULT_BAG),
+  };
+  await saveCare('care_baby_prof', obj, 'home');
+  return obj;
+}
+
+export const babyKickDoc = (ds = todayStr()) => careById('care_bkick_' + ds)?.d || { mod: 'baby_kick', ds, kicks: [] };
+export async function addBabyKick(ds = todayStr()) {
+  const doc = structuredClone(babyKickDoc(ds));
+  doc.kicks = (doc.kicks || []).concat({ at: Date.now() }).slice(-200);
+  await saveCare('care_bkick_' + ds, doc, 'home');
+  return doc.kicks.length;
+}
+export async function undoBabyKick(ds = todayStr()) {
+  const doc = structuredClone(babyKickDoc(ds));
+  if (!doc.kicks?.length) return false;
+  doc.kicks.pop();
+  await saveCare('care_bkick_' + ds, doc, 'home');
+  return true;
+}
+
+export const babyLogDoc = (ds = todayStr()) => careById('care_blog_' + ds)?.d || { mod: 'baby_log', ds, items: [] };
+export async function addBabyLog(entry, ds = todayStr()) {
+  const doc = structuredClone(babyLogDoc(ds));
+  const id = uid('blg');
+  doc.items = [{ id, kind: entry.kind, detail: String(entry.detail || '').trim(), amount: entry.amount || '', at: Date.now(), by: S.me?.id || '' }, ...(doc.items || [])].slice(0, 80);
+  await saveCare('care_blog_' + ds, doc, 'home');
+  return id;
+}
+export async function deleteBabyLog(id, ds = todayStr()) {
+  const doc = structuredClone(babyLogDoc(ds));
+  doc.items = (doc.items || []).filter((x) => x.id !== id);
+  await saveCare('care_blog_' + ds, doc, 'home');
+}
+
+export const babyVaxDoc = () => careById('care_bvax')?.d || { mod: 'baby_vax', done: {} };
+export function babyVaccines() {
+  const prof = babyProfileDoc(), vdoc = babyVaxDoc();
+  return IAP_VACCINES.map(([id, name, offsetDays, stage]) => {
+    const due = prof.babyDob ? addDays(prof.babyDob, offsetDays) : '';
+    const rec = vdoc.done?.[id];
+    return { id, name, offsetDays, stage, due, done: !!rec?.at, doneAt: rec?.at || '', by: rec?.by || '' };
+  });
+}
+export async function toggleBabyVaccine(vaxId) {
+  const doc = structuredClone(babyVaxDoc());
+  doc.done = doc.done || {};
+  const wasDone = !!doc.done[vaxId]?.at;
+  if (wasDone) delete doc.done[vaxId];
+  else doc.done[vaxId] = { at: todayStr(), by: S.me?.id || '' };
+  await saveCare('care_bvax', doc, 'home');
+  return !wasDone;
+}
+
+export const babyMilestones = () => careRecs('baby_mile')
+  .map((r) => ({ ...r.d, id: r.id }))
+  .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+export async function saveBabyMilestone(id, d) {
+  const recId = id || uid('care_bm_');
+  const obj = {
+    mod: 'baby_mile',
+    kind: d.kind || 'milestone',
+    title: String(d.title || '').trim().slice(0, 70),
+    date: DATE_OK.test(d.date || '') ? d.date : todayStr(),
+    weight: String(d.weight || '').trim().slice(0, 12),
+    height: String(d.height || '').trim().slice(0, 12),
+    note: String(d.note || '').trim().slice(0, 140),
+  };
+  await saveCare(recId, obj, 'home');
+  if (obj.kind === 'visit' && obj.date >= todayStr()) {
+    const at = new Date(`${obj.date}T09:00:00`).getTime();
+    if (at > Date.now()) {
+      await syncCarePush(recId, {
+        text: `${obj.title}${obj.note ? ' — ' + obj.note : ''}`,
+        at,
+        tpl: 'baby',
+        ask: true,
+        notify: 'family',
+        toUsers: activeMembers().map((m) => m.id),
+      });
+    }
+  }
+  return recId;
+}
+
+// =========================================================================
+// 19. HOME PULSE — Daily & Weekly Analytics, Streaks, Teamwork & Badges
+// =========================================================================
+export function computeHomePulse(today = todayStr()) {
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const ds = addDays(today, -i);
+    const d0 = new Date(ds + 'T00:00:00').getTime(), d1 = d0 + 864e5;
+    const doses = dosesOn(ds);
+    const medTotal = doses.length, medDone = doses.filter((x) => x.state === 'taken').length;
+    const petTasks = petTasksOn(ds);
+    const petTotal = petTasks.length, petDone = petTasks.filter((x) => x.done).length;
+    const acksDay = (S.acks || []).filter((a) => a.at >= d0 && a.at < d1).length;
+    const miscDoneDay = miscList().filter((m) => m.done && m.doneAt >= d0 && m.doneAt < d1).length;
+    const babyCount = (babyLogDoc(ds).items || []).length;
+    const errList = i === 0 ? outingList(today) : [];
+    const errGot = errList.filter((x) => x.got).length;
+    const wins = medDone + petDone + acksDay + miscDoneDay + errGot + (babyCount > 0 ? Math.min(3, babyCount) : 0);
+    const scheduled = medTotal + petTotal + errList.length;
+    const doneScheduled = medDone + petDone + errGot;
+    const pct = scheduled > 0 ? Math.min(100, Math.round((doneScheduled / scheduled) * 100)) : (wins > 0 ? 100 : 0);
+    const wd = new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(new Date(ds + 'T12:00:00'));
+    days.push({ ds, label: wd.slice(0, 3), wins, scheduled, pct, isToday: i === 0 });
+  }
+
+  let streak = 0;
+  for (let i = 0; i < 14; i++) {
+    const ds = addDays(today, -i);
+    const d0 = new Date(ds + 'T00:00:00').getTime(), d1 = d0 + 864e5;
+    const medDone = dosesOn(ds).filter((x) => x.state === 'taken').length;
+    const petDone = petTasksOn(ds).filter((x) => x.done).length;
+    const acksDay = (S.acks || []).filter((a) => a.at >= d0 && a.at < d1).length;
+    const miscDay = miscList().filter((m) => m.done && m.doneAt >= d0 && m.doneAt < d1).length;
+    const babyCnt = (babyLogDoc(ds).items || []).length;
+    if (medDone + petDone + acksDay + miscDay + babyCnt > 0) streak++;
+    else if (i > 0) break;
+  }
+
+  const weekStart = new Date(addDays(today, -6) + 'T00:00:00').getTime();
+  const teamMap = new Map();
+  const bump = (uidVal, n = 1) => {
+    if (!uidVal) return;
+    teamMap.set(uidVal, (teamMap.get(uidVal) || 0) + n);
+  };
+  for (let i = 0; i < 7; i++) {
+    const ds = addDays(today, -i);
+    for (const d of dosesOn(ds)) if (d.state === 'taken') bump(d.doneBy || S.me?.id);
+    for (const pt of petTasksOn(ds)) if (pt.done) bump(pt.by || S.me?.id);
+    for (const bl of babyLogDoc(ds).items || []) bump(bl.by || S.me?.id);
+  }
+  for (const a of S.acks || []) if (a.at >= weekStart) bump(a.user_id);
+  for (const m of miscList()) if (m.done && m.doneAt >= weekStart) bump(m.doneBy || m.owner);
+
+  const team = activeMembers()
+    .map((m) => ({ id: m.id, name: m.id === S.me?.id ? `${m.name.split(' ')[0]} (${t('You')})` : m.name.split(' ')[0], wins: teamMap.get(m.id) || 0 }))
+    .sort((a, b) => b.wins - a.wins);
+
+  const wkMed = medWeek(today);
+  const medPct = wkMed.total > 0 ? Math.round((wkMed.taken / wkMed.total) * 100) : 100;
+  const finS = financeSummary();
+  const finOver = finS.all.filter((f) => !f.done && f.due < today).length;
+  const finPct = finS.all.length ? Math.round((finS.paidThisMonth / Math.max(1, finS.paidThisMonth + finS.dueThisMonth)) * 100) : 100;
+  const foods = foodList(), expSoon = foods.filter((x) => x.daysLeft != null && x.daysLeft <= 2).length;
+  const kitchenPct = foods.length ? Math.round(((foods.length - expSoon) / foods.length) * 100) : 100;
+  const errandsAll = outingList(today), errandsGot = errandsAll.filter((x) => x.got).length;
+  const errPct = errandsAll.length ? Math.round((errandsGot / errandsAll.length) * 100) : 100;
+  const miscAll = miscList(), miscDone = miscAll.filter((x) => x.done).length;
+  const miscPct = miscAll.length ? Math.round((miscDone / miscAll.length) * 100) : 100;
+
+  const todayStats = days[days.length - 1];
+  const weekWins = days.reduce((s, d) => s + d.wins, 0);
+  const harmony = Math.round((todayStats.pct * 0.45) + (medPct * 0.25) + (finPct * 0.15) + (kitchenPct * 0.15));
+
+  const badges = [
+    { id: 'streak3', emoji: '🔥', title: t('3-Day Streak'), sub: t('Active home rhythm'), unlocked: streak >= 3 },
+    { id: 'meds', emoji: '💊', title: t('Med Champion'), sub: t('85%+ doses taken (7d)'), unlocked: wkMed.total > 0 && medPct >= 85 },
+    { id: 'bills', emoji: '💳', title: t('Zero Overdue'), sub: t('All EMIs & bills on time'), unlocked: finS.all.length > 0 && finOver === 0 },
+    { id: 'team', emoji: '🤝', title: t('Dream Team'), sub: t('2+ family helpers'), unlocked: team.filter((x) => x.wins > 0).length >= 2 },
+    { id: 'wins', emoji: '✨', title: t('Weekly Hero'), sub: t('10+ care wins in 7d'), unlocked: weekWins >= 10 },
+    { id: 'fresh', emoji: '🥗', title: t('Fresh Kitchen'), sub: t('Zero expired food'), unlocked: foods.length > 0 && foods.every((x) => (x.daysLeft ?? 1) >= 0) },
+  ];
+
+  return {
+    harmony: clamp(harmony, 0, 100),
+    streak,
+    weekWins,
+    todayWins: todayStats.wins,
+    days,
+    team,
+    domains: [
+      { label: t('Medicines (7d)'), pct: medPct, tone: 'rose', to: 'meds' },
+      { label: t('Finances & EMIs'), pct: finPct, tone: 'amber', to: 'finances' },
+      { label: t('Quick reminders'), pct: miscPct, tone: 'lav', to: 'misc' },
+      { label: t('Errands today'), pct: errPct, tone: 'teal', to: 'errands' },
+      { label: t('Kitchen freshness'), pct: kitchenPct, tone: 'green', to: 'food' },
+    ],
+    badges,
+  };
+}
+
+export function pulseWeeklyText() {
+  const p = computeHomePulse();
+  const top = p.team[0];
+  return [
+    `✨ ${homeName()} — Weekly Home Pulse`,
+    `• Home Harmony: ${p.harmony}%`,
+    `• Active Streak: ${p.streak} day${p.streak === 1 ? '' : 's'}`,
+    `• Total Care Wins (7d): ${p.weekWins}`,
+    top && top.wins > 0 ? `• Top Helper: ${top.name} (${top.wins} wins)` : '',
+    `• Badges Unlocked: ${p.badges.filter((b) => b.unlocked).length}/${p.badges.length}`,
+  ].filter(Boolean).join('\n');
 }

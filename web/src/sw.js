@@ -48,6 +48,9 @@ function inferCategory(p, d) {
   if (id.startsWith('crem_care_oc_')) return 'occasion';
   if (id.startsWith('crem_care_up_')) return 'upkeep';
   if (id.startsWith('crem_care_ve_')) return 'vault';
+  if (id.startsWith('crem_care_ms_')) return 'misc';
+  if (id.startsWith('crem_care_pc_')) return 'pet';
+  if (id.startsWith('crem_care_bm_') || id.startsWith('crem_care_bv_')) return 'baby';
   if (p.k === 'memory') return 'memory';
   return 'own';
 }
@@ -62,6 +65,9 @@ function targetRoute(p, d) {
   if (cat === 'food') return '/#/food';
   if (cat === 'upkeep') return '/#/upkeep';
   if (cat === 'vault') return '/#/vault';
+  if (cat === 'misc') return '/#/misc';
+  if (cat === 'pet') return '/#/pets';
+  if (cat === 'baby') return '/#/baby';
   if (p.t === 'due' && p.k === 'memory') return '/#/mem/' + p.id;
   if (p.k === 'care') return '/#/care';
   if (p.t === 'due' || p.t === 'rem_set') return '/#/home?notif=' + encodeURIComponent(p.id || '1');
@@ -107,6 +113,9 @@ function formatReminder(cat, d, p, sender) {
     upkeep: 'Home upkeep due',
     vault: 'Document expiring',
     occasion: 'Upcoming occasion',
+    misc: 'Quick reminder',
+    pet: 'Pet care reminder',
+    baby: 'Maternity & baby care',
     water: 'Water reminder',
     call: sender ? `Call ${sender}` : 'Call reminder',
   };
@@ -121,6 +130,9 @@ function formatReminder(cat, d, p, sender) {
     upkeep: 'Check Home upkeep for scheduled service.',
     vault: 'Check Document vault for expiring document.',
     occasion: 'Check Bills & Occasions for details.',
+    misc: 'Open Quick reminders to view or mark done.',
+    pet: 'Open Pet care to mark completed.',
+    baby: 'Open Maternity & baby care to view details.',
   };
   const title = titleByCat[cat] || (sender && p.o !== p._me ? `Reminder from ${sender}` : 'Home reminder');
   const body = text || fallbackBodyByCat[cat] || (sender ? `From ${sender} — tap to view.` : 'Tap to view details.');
@@ -201,6 +213,8 @@ async function describe(p) {
       _todoId: d?.todoId || '',
       _billId: d?.billId || '',
       _finId: d?.finId || '',
+      _miscId: d?.miscId || '',
+      _petCareId: d?.petCareId || '',
       _tpl: cat,
     };
 
