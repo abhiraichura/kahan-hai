@@ -384,12 +384,12 @@ body {
 }
 .kh-orb-arc-wrap { margin: 2px 22px 0; padding: 2px 0 4px; text-align: center; }
 
-/* ===== Swiggy-Style Rich Dark Obsidian Live Activity Cards & Dynamic Island Pill ===== */
+/* ===== Compact Daylight Liquid Glass Live Activity Strips & Frosted Live Pill ===== */
 .kh-live-deck {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   overflow-x: auto;
-  padding: 6px 22px 10px;
+  padding: 6px 22px 6px;
   scroll-snap-type: x mandatory;
   scroll-padding-left: 22px;
   scrollbar-width: none;
@@ -398,153 +398,147 @@ body {
 .kh-live-deck::-webkit-scrollbar { display: none; }
 .kh-live-card {
   position: relative;
-  flex: 0 0 86%;
-  max-width: 336px;
+  flex: 0 0 88%;
+  max-width: 344px;
   scroll-snap-align: start;
-  border-radius: 26px;
-  padding: 15px 16px 14px;
-  color: #FFFFFF;
+  border-radius: 20px;
+  padding: 10px 12px 9px;
+  color: var(--kh-ink, #14182B);
   background:
-    radial-gradient(85% 95% at 96% 24%, color-mix(in srgb, var(--la-ac, #FF6B2C) 28%, transparent) 0%, transparent 65%),
-    linear-gradient(155deg, #161822 0%, #0B0D14 100%);
-  box-shadow: 0 16px 36px rgba(10, 12, 24, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  overflow: hidden;
+    radial-gradient(95% 110% at 0% 0%, var(--la-aura, rgba(91,108,246,.16)) 0%, rgba(255,255,255,0) 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.80) 100%);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow: 0 8px 22px rgba(22, 32, 68, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 0 0 1px var(--la-ring, rgba(126,142,186,.22));
 }
 .kh-live-card.single {
   flex: 0 0 100%;
   max-width: 100%;
 }
-.kh-live-badge {
-  position: absolute;
-  right: 14px;
-  top: 13px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--la-ac2, #FFB067), var(--la-ac, #FF6B2C));
-  color: #FFFFFF;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--la-ac, #FF6B2C) 48%, transparent);
-}
 .kh-live-ey {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--la-ac2, #FFB067);
-  letter-spacing: 0.01em;
-  padding-right: 30px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--la-txt, #4338CA);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.15;
 }
 .kh-live-title {
-  font-size: 18px;
-  font-weight: 800;
-  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--kh-ink, #14182B);
   line-height: 1.22;
-  margin-top: 3px;
-  letter-spacing: -0.02em;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kh-live-sub {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
-  color: rgba(226, 232, 248, 0.74);
-  margin-top: 3px;
-  line-height: 1.3;
+  color: var(--kh-ink2, #606A84);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kh-live-track {
   width: 100%;
-  height: 7px;
+  height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  margin-top: 12px;
+  background: rgba(126, 142, 186, 0.16);
+  margin-top: 8px;
   overflow: visible;
   position: relative;
 }
 .kh-live-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--la-ac, #FF6B2C), var(--la-ac2, #FFB067));
+  background: linear-gradient(90deg, var(--la-ac, #5B6CF6), var(--la-ac2, #8A6BF6));
   position: relative;
   transition: width 0.35s ease;
 }
 .kh-live-knob {
   position: absolute;
-  right: -4px;
+  right: -3px;
   top: 50%;
-  width: 12px;
-  height: 12px;
-  margin-top: -6px;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
   border-radius: 50%;
   background: #FFFFFF;
-  border: 2.5px solid var(--la-ac, #FF6B2C);
-  box-shadow: 0 0 10px var(--la-ac, #FF6B2C);
+  border: 2px solid var(--la-ac, #5B6CF6);
+  box-shadow: 0 0 6px var(--la-ac, #5B6CF6);
 }
 .kh-live-btn-pri {
-  flex: 1;
-  height: 36px;
+  height: 30px;
+  padding: 0 11px;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--la-ac, #FF6B2C), var(--la-ac2, #FF9E5E));
+  background: linear-gradient(135deg, var(--la-ac, #5B6CF6), var(--la-ac2, #8A6BF6));
   color: #FFFFFF;
-  font-size: 13px;
-  font-weight: 800;
+  font-size: 12px;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   cursor: pointer;
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--la-ac, #FF6B2C) 38%, transparent);
+  box-shadow: 0 4px 10px rgba(22, 32, 68, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 .kh-live-btn-sec {
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 12.5px;
+  background: rgba(255, 255, 255, 0.84);
+  color: var(--kh-ink2, #606A84);
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(126, 142, 186, 0.20);
 }
 .kh-island-pill {
   margin: 8px 22px 0;
   width: calc(100% - 44px);
-  height: 40px;
-  padding: 0 14px;
+  height: 35px;
+  padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  background: #0D0F18;
-  color: #FFFFFF;
+  background:
+    radial-gradient(60% 120% at 0% 50%, var(--la-aura, rgba(91,108,246,.14)) 0%, rgba(255,255,255,0) 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(248, 250, 255, 0.84));
+  color: var(--kh-ink, #14182B);
   display: flex;
   align-items: center;
-  gap: 9px;
-  box-shadow: 0 10px 26px rgba(10, 12, 24, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(22, 32, 68, 0.06), inset 0 1px 0 #FFFFFF, inset 0 0 0 1px var(--la-ring, rgba(126,142,186,.22));
   cursor: pointer;
 }
 .kh-island-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
-  box-shadow: 0 0 8px currentColor;
+  box-shadow: 0 0 7px currentColor;
 }
 .kh-island-txt {
   flex: 1;
   text-align: left;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .kh-island-tag {
-  background: rgba(16, 185, 129, 0.22);
-  color: #6EE7B7;
-  font-size: 11px;
+  background: var(--la-aura, rgba(91,108,246,.14));
+  color: var(--la-txt, #4338CA);
+  font-size: 10.5px;
   font-weight: 800;
-  padding: 3px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
 }
-
 `;
 
 export function mountOrbitalTheme() {
