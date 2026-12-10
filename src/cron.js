@@ -48,9 +48,11 @@ export async function tick(env, t = Date.now(), o = {}) {
   const due = (await DB.prepare('SELECT * FROM records WHERE deleted = 0 AND due IS NOT NULL AND due <= ? AND (to_user IS NOT NULL OR aud = ?) ORDER BY due LIMIT 200').bind(t, 'home').all()).results;
   for (const r of due) {
     const meta = parse(r.meta), next = nextDue(r.due, meta, t), rev = await nextSeq(env, r.home_id);
+    delete meta.snoozedUntil;
+    delete meta.snoozedBy;
     const wantNag = !!(meta.ask && meta.repeat !== 'interval');
-    const claim = await DB.prepare('UPDATE records SET due = ?, fired_at = ?, acked_at = NULL, nag_left = ?, nag_at = ?, rev = ?, updated_at = ? WHERE home_id = ? AND id = ? AND due = ?')
-      .bind(next, t, wantNag ? 2 : 0, wantNag ? t + 10 * 60e3 : null, rev, t, r.home_id, r.id, r.due).run();
+    const claim = await DB.prepare('UPDATE records SET meta = ?, due = ?, fired_at = ?, acked_at = NULL, nag_left = ?, nag_at = ?, rev = ?, updated_at = ? WHERE home_id = ? AND id = ? AND due = ?')
+      .bind(JSON.stringify(meta), next, t, wantNag ? 2 : 0, wantNag ? t + 10 * 60e3 : null, rev, t, r.home_id, r.id, r.due).run();
     if (!claim.meta.changes) continue;
     const wraps = r.wraps ? parse(r.wraps) : null;
     const targets = await recipientsOf(r, meta);
@@ -67,13 +69,20 @@ export async function tick(env, t = Date.now(), o = {}) {
       await DB.prepare('UPDATE records SET nag_left = 0, nag_at = NULL WHERE home_id = ? AND id = ?').bind(r.home_id, r.id).run();
       continue;
     }
-    const claim = await DB.prepare('UPDATE records SET nag_left = nag_left - 1, nag_at = ? WHERE home_id = ? AND id = ? AND nag_at = ?').bind(t + 10 * 60e3, r.home_id, r.id, r.nag_at).run();
+    const wasSnoozed = !!(meta.snoozedUntil);
+    delete meta.snoozedUntil;
+    delete meta.snoozedBy;
+    const nextLeft = Math.max(0, (r.nag_left || 1) - 1);
+    const nextNagAt = nextLeft > 0 ? t + 10 * 60e3 : null;
+    const rev = await nextSeq(env, r.home_id);
+    const claim = await DB.prepare('UPDATE records SET meta = ?, fired_at = ?, nag_left = ?, nag_at = ?, rev = ?, updated_at = ? WHERE home_id = ? AND id = ? AND nag_at = ?')
+      .bind(JSON.stringify(meta), t, nextLeft, nextNagAt, rev, t, r.home_id, r.id, r.nag_at).run();
     if (!claim.meta.changes) continue;
     const wraps = r.wraps ? parse(r.wraps) : null;
     const targets = await recipientsOf(r, meta);
     for (const uidTarget of targets) {
-      await send(uidTarget, { t: 'due', h: r.home_id, id: r.id, k: r.kind, ct: r.ct, ver: r.ver, w: wraps ? wraps[uidTarget] : undefined, o: r.owner_id, a: r.aud, ask: 1, nag: 1, c: meta.cat || '', int: meta.repeat === 'interval' ? 1 : 0, at: r.fired_at || t }, { urgency: 'high', ttl: 3600 });
-      await notifyHub(env, r.home_id, { t: 'due', id: r.id, to: uidTarget, nag: 1, kind: r.kind }, null);
+      await send(uidTarget, { t: 'due', h: r.home_id, id: r.id, k: r.kind, ct: r.ct, ver: r.ver, w: wraps ? wraps[uidTarget] : undefined, o: r.owner_id, a: r.aud, ask: 1, nag: wasSnoozed ? 0 : 1, c: meta.cat || '', int: 0, at: t }, { urgency: 'high', ttl: 3600 });
+      await notifyHub(env, r.home_id, { t: 'due', id: r.id, to: uidTarget, nag: wasSnoozed ? 0 : 1, rev, kind: r.kind }, null);
     }
   }
 

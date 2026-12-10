@@ -35,7 +35,7 @@ views.autopilot = () => {
       <button class="btn s g" data-a="goto" data-to="scenes" type="button" style="height:31px;padding:0 11px;font-size:12px">${icon('spark', 13, 2)}${esc(t('Scenes'))}</button>
       <button class="btn s g" data-a="goto" data-to="emergency" type="button" style="height:31px;padding:0 11px;font-size:12px;color:#BE123C">${icon('heart', 13, 2)}${esc(t('Emergency'))}</button>
       <button class="btn s g" data-a="goto" data-to="caregiver" type="button" style="height:31px;padding:0 11px;font-size:12px">${icon('lock', 13, 2)}${esc(t('Caregiver Pass'))}</button>
-      <button class="btn s g" data-a="rcScanOpen" type="button" style="height:31px;padding:0 11px;font-size:12px">${icon('file', 13, 2)}${esc(t('Log Receipt'))}</button>
+      <button class="btn s g" data-a="smartScanOpen" type="button" style="height:31px;padding:0 11px;font-size:12px">${icon('cam', 13, 2)}${esc(t('Scan Photo / Bill'))}</button>
     </div>`,
   });
 
@@ -109,7 +109,7 @@ views.autopilot = () => {
           <div class="cp" style="font-size:12px">${esc(t('Bought every ~{g}d · {s}', { g: rs.avgGap, s: rs.daysLeft <= 0 ? t('Likely running low now') : t('Due in ~{n}d', { n: rs.daysLeft }) }))}</div>
         </div>
         <button class="btn s ac" data-a="bpAddRestock" data-name="${esc(rs.name)}" type="button" style="height:32px;padding:0 12px;font-size:12.5px">${icon('plus', 13, 2.3)}${esc(t('Outing'))}</button>
-      </div>`).join('') : `<div class="gl card s"><div class="cp">${esc(t('Log recurring items in Monthly Spend or Refill Deliveries (2+ times) and Kahan Hai will predict when you’re about to run out.'))}</div></div>`}</div>`;
+      </div>`).join('') : `<div class="gl card s"><div class="cp">${esc(t('Log recurring items in Monthly Spend or Refill Deliveries (2+ times) and Loci will predict when you’re about to run out.'))}</div></div>`}</div>`;
 
     body = rescueHtml + restockHtml;
   } else if (tab === 'cashflow') {

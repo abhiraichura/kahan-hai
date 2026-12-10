@@ -1,17 +1,19 @@
-// Unified Zero-Typing Smart Add: Type (or dictate) anything — Kahan Hai auto-routes it to the right module,
-// matches your pet, pre-fills last price & shelf life, suggests the historical assignee with Family Backup ON,
-// splits multi-item lists in 1 tap, and warns about duplicates.
-import { S, emit, toast, undoToast, activeMembers, firstName, colorOf } from '../state.js';
-import { A, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeSheet, go, field, input, toggle, sheetFrame } from '../ui.js';
+// Loci Unified Zero-Typing Smart Add + 100% On-Device Photo / Bill / Receipt / Medicine Scanner.
+// Photo is processed strictly in RAM and immediately discarded — never uploaded or saved.
+import { S, emit, toast, undoToast, activeMembers, firstName } from '../state.js';
+import { A, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeSheet, field, input, textarea, toggle, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
+import { pickFile } from '../media.js';
 import { listen, stopListen } from './home.js';
+import { scanPhotoLocally, analyzeScannedText } from '../scanner.js';
 import * as C from '../care.js';
 import * as B from '../brain.js';
 
 const DEST_OPTIONS = [
   ['grocery', 'Grocery / Outing', '🛒', 'green'],
   ['grocery_spend', 'Spend + Expiry', '🧾', 'green'],
+  ['food_label', 'Food Expiry', '🥗', 'green'],
   ['pet_buy', 'Pet Supply', '🐾', 'teal'],
   ['pet', 'Pet Care', '🐶', 'teal'],
   ['bill', 'Bill', '⚡', 'amber'],
@@ -23,21 +25,25 @@ const DEST_OPTIONS = [
 ];
 const destMeta = (k) => DEST_OPTIONS.find((x) => x[0] === k) || DEST_OPTIONS[DEST_OPTIONS.length - 1];
 
+// Transient RAM-only scan state (never persisted to IndexedDB or cloud)
+let scanState = { busy: false, pct: 0, msg: '', parsed: null, showRaw: false, items: null };
+const resetScan = () => { scanState = { busy: false, pct: 0, msg: '', parsed: null, showRaw: false, items: null }; };
+
 async function commitClassifiedItem(item, overrides = {}) {
   const dest = overrides.dest || item.dest;
   const assignedTo = overrides.assignedTo !== undefined ? overrides.assignedTo : (item.assignee?.userId || S.me?.id || '');
   const familyBackup = overrides.familyBackup !== undefined ? !!overrides.familyBackup : !!item.familyBackup;
   const notify = familyBackup ? 'family' : 'me';
-  const price = overrides.price !== undefined && overrides.price !== '' ? +overrides.price : item.price;
-  const addFoodExpiry = overrides.addFoodExpiry !== undefined ? !!overrides.addFoodExpiry : (item.shelfDays > 0);
+  const price = overrides.price !== undefined && overrides.price !== '' ? +overrides.price : (item.price ?? item.amount ?? null);
+  const date = overrides.date || item.date || C.todayStr();
+  const titleVal = (overrides.title || item.title || '').trim() || t('Item');
+  const addFoodExpiry = overrides.addFoodExpiry !== undefined ? !!overrides.addFoodExpiry : !!(item.shelfDays || item.expDate);
   const petId = overrides.petId || item.petMatch?.id || C.petList()[0]?.id || '';
   const asgName = assignedTo ? firstName(assignedTo) : '';
 
   if (dest === 'grocery' || dest === 'pet_buy') {
     const petObj = dest === 'pet_buy' && petId ? C.petById(petId) : null;
-    const title = petObj && !item.title.toLowerCase().includes(petObj.name.toLowerCase())
-      ? `${item.title} (${petObj.name})`
-      : item.title;
+    const title = petObj && !titleVal.toLowerCase().includes(petObj.name.toLowerCase()) ? `${titleVal} (${petObj.name})` : titleVal;
     const id = await C.saveErrand(null, {
       title,
       kind: 'buy',
@@ -50,33 +56,65 @@ async function commitClassifiedItem(item, overrides = {}) {
     return { undo: () => C.delCare(id), label: dest === 'pet_buy' ? t('Added to Pet Supplies / Outing') : t('Added to Groceries / Outing') };
   }
 
+  if (dest === 'food_label') {
+    const exp = overrides.date || item.expDate || item.expiry || C.addDays(C.todayStr(), 5);
+    const id = await C.saveFood(null, {
+      name: titleVal,
+      weight: item.weight || '',
+      price: price != null ? price : '',
+      expiry: exp,
+      cat: 'Other',
+      storage: 'Fridge',
+    });
+    return { undo: async () => { await C.delCare(id); await C.syncCarePush(id, { at: null }); }, label: t('Added to Food Expiry ({d})', { d: C.fmtDate(exp) }) };
+  }
+
   if (dest === 'grocery_spend') {
+    const lineItems = Array.isArray(overrides.items) && overrides.items.length ? overrides.items : null;
+    if (lineItems) {
+      const gIds = [], fIds = [];
+      for (const li of lineItems) {
+        const gid = await C.saveGrocery(null, { name: li.name, price: +li.price || 0, cat: 'Other', store: item.store || '', date: C.todayStr() });
+        gIds.push(gid);
+        if (addFoodExpiry && li.expiry) {
+          const fid = await C.saveFood(null, { name: li.name, price: +li.price || '', expiry: li.expiry, cat: 'Other', storage: 'Fridge' });
+          fIds.push(fid);
+        }
+      }
+      return {
+        undo: async () => {
+          for (const id of gIds) await C.delCare(id);
+          for (const id of fIds) { await C.delCare(id); await C.syncCarePush(id, { at: null }); }
+        },
+        label: fIds.length
+          ? t('Logged {g} items to Spend + {f} to Food Expiry', { g: gIds.length, f: fIds.length })
+          : t('Logged {g} items to Monthly Spend', { g: gIds.length }),
+      };
+    }
     let gid = null, fid = null;
     if (price > 0) {
-      gid = await C.saveGrocery(null, { name: item.title, price, cat: 'Other', store: item.store || '', date: C.todayStr() });
+      gid = await C.saveGrocery(null, { name: titleVal, price, cat: 'Other', store: item.store || '', date: C.todayStr() });
     }
-    if (addFoodExpiry && item.expiry) {
-      fid = await C.saveFood(null, { name: item.title, price: price || '', expiry: item.expiry, cat: 'Other', storage: 'Fridge' });
+    if (addFoodExpiry && (item.expiry || item.expDate)) {
+      fid = await C.saveFood(null, { name: titleVal, price: price || '', expiry: item.expiry || item.expDate, cat: 'Other', storage: 'Fridge' });
     }
     if (!gid && !fid) {
-      gid = await C.saveErrand(null, { title: item.title, kind: 'buy', urgency: 2, assignedTo });
+      gid = await C.saveErrand(null, { title: titleVal, kind: 'buy', urgency: 2, assignedTo });
     }
     return {
-      undo: async () => { if (gid) await C.delCare(gid); if (fid) await C.delCare(fid); },
+      undo: async () => { if (gid) await C.delCare(gid); if (fid) { await C.delCare(fid); await C.syncCarePush(fid, { at: null }); } },
       label: fid ? t('Logged to Monthly Spend + Food Expiry') : t('Logged to Monthly Spend'),
     };
   }
 
   if (dest === 'pet') {
     let usePetId = petId;
-    if (!usePetId) {
-      usePetId = await C.savePet(null, { name: t('My Pet'), species: 'dog' });
-    }
+    if (!usePetId) usePetId = await C.savePet(null, { name: t('My Pet'), species: 'dog' });
     const id = await C.savePetCareItem(null, {
       petId: usePetId,
-      kind: /vaccin|rabies/i.test(item.raw) ? 'vaccine' : /deworm/i.test(item.raw) ? 'deworm' : /bath|groom/i.test(item.raw) ? 'groom' : 'vet',
-      title: item.title,
-      due: item.date || C.todayStr(),
+      kind: /vaccin|rabies/i.test(item.raw || item.cleanText || titleVal) ? 'vaccine' : /deworm/i.test(item.raw || titleVal) ? 'deworm' : /bath|groom/i.test(item.raw || titleVal) ? 'groom' : 'vet',
+      title: titleVal,
+      due: date,
       everyDays: item.repeat === 'monthly' ? 30 : item.repeat === 'yearly' ? 365 : 0,
       note: asgName ? t('Assigned to {n} · Family backup', { n: asgName }) : '',
     });
@@ -85,10 +123,10 @@ async function commitClassifiedItem(item, overrides = {}) {
 
   if (dest === 'bill') {
     const id = await C.saveBill(null, {
-      name: item.title,
+      name: titleVal,
       amount: price != null ? price : '',
       every: item.repeat === 'yearly' ? 'year' : item.repeat === 'once' ? 'once' : 'month',
-      due: item.date || C.todayStr(),
+      due: date,
       lead: 3,
       assignedTo,
       notify,
@@ -99,10 +137,10 @@ async function commitClassifiedItem(item, overrides = {}) {
 
   if (dest === 'finance') {
     const id = await C.saveFinance(null, {
-      kind: /credit|card/i.test(item.raw) ? 'cc' : /sip|mutual/i.test(item.raw) ? 'sip' : /insur|lic/i.test(item.raw) ? 'insurance' : 'loan',
-      name: item.title,
+      kind: /credit|card/i.test(item.raw || item.cleanText || titleVal) ? 'cc' : /sip|mutual/i.test(item.raw || titleVal) ? 'sip' : /insur|lic/i.test(item.raw || titleVal) ? 'insurance' : 'loan',
+      name: titleVal,
       amount: price || 0,
-      due: item.date || C.todayStr(),
+      due: date,
       every: item.repeat === 'yearly' ? 'year' : 'month',
       lead: 3,
       assignedTo,
@@ -114,20 +152,22 @@ async function commitClassifiedItem(item, overrides = {}) {
 
   if (dest === 'medicine') {
     const id = await C.saveMed(null, {
-      name: item.title,
+      name: titleVal,
+      strength: item.strength || '',
       who: assignedTo || S.me?.id || '',
       whoName: item.forWho || '',
       notify,
       doses: [{ time: item.time || '09:00', qty: 1, meal: 'after' }],
+      note: item.expDate ? `${t('Exp')} ${C.fmtDate(item.expDate)}` : '',
     });
     return { undo: () => C.deleteMed(id), label: t('Medicine scheduled') };
   }
 
   if (dest === 'baby') {
     const id = await C.saveBabyMilestone(null, {
-      kind: /scan|doctor|pediatric|visit/i.test(item.raw) ? 'visit' : 'milestone',
-      title: item.title,
-      date: item.date || C.todayStr(),
+      kind: /scan|doctor|pediatric|visit/i.test(item.raw || item.cleanText || titleVal) ? 'visit' : 'milestone',
+      title: titleVal,
+      date,
       note: asgName ? t('Assigned to {n}', { n: asgName }) : '',
     });
     return { undo: () => C.delCare(id), label: t('Added to Maternity & Baby') };
@@ -135,20 +175,19 @@ async function commitClassifiedItem(item, overrides = {}) {
 
   if (dest === 'upkeep') {
     const id = await C.saveUpkeep(null, {
-      name: item.title,
-      next: item.date || C.addDays(C.todayStr(), 7),
+      name: titleVal,
+      next: date,
       every: { n: 6, unit: 'month' },
       note: asgName ? t('Assigned to {n}', { n: asgName }) : '',
     });
     return { undo: async () => { await C.delCare(id); await C.syncCarePush(id, { at: null }); }, label: t('Added to Home Upkeep') };
   }
 
-  // Default: Quick / Miscellaneous reminder
   const id = await C.saveMisc(null, {
-    title: item.title,
+    title: titleVal,
     emoji: item.emoji || '🔔',
     tone: item.tone || 'lav',
-    date: item.date || C.todayStr(),
+    date,
     time: item.time || '',
     repeat: item.repeat || 'once',
     every: item.every || undefined,
@@ -160,13 +199,112 @@ async function commitClassifiedItem(item, overrides = {}) {
   return { undo: () => C.deleteMisc(id), label: t('Added to Quick Reminders') };
 }
 
+function renderScanReview(ms, pets) {
+  if (scanState.busy) {
+    return `<div class="kh-hero kh-hero-lav" style="margin:14px 0 0;padding:16px">
+      <div class="row2">
+        <div class="t2" style="font-size:15px">🔒 ${esc(scanState.msg || t('Scanning on-device…'))}</div>
+        <span class="pill ac">${scanState.pct}%</span>
+      </div>
+      <div class="kh-bar"><div class="kh-bar-fill" style="width:${scanState.pct}%;background:linear-gradient(90deg,#60A5FA,#5B6CF6)"></div></div>
+      <div class="cp" style="margin-top:8px;font-size:12px">${esc(t('100% local in your browser · Photo is never uploaded or saved.'))}</div>
+    </div>`;
+  }
+
+  const p = scanState.parsed;
+  if (!p) return '';
+
+  const chosenDest = F('sa_dest', '') || p.dest || 'misc';
+  const dm = destMeta(chosenDest);
+  const titleVal = F('sa_sc_title', '') !== '' ? F('sa_sc_title', '') : (p.title || '');
+  const priceVal = F('sa_price', '') !== '' ? F('sa_price', '') : (p.amount != null ? String(p.amount) : '');
+  const dateVal = F('sa_sc_date', '') !== '' ? F('sa_sc_date', '') : (p.date || C.todayStr());
+  const chosenAsg = F('sa_asg', '') || p.assignee?.userId || S.me?.id || '';
+  const familyBackup = F('sa_fam', null) !== null ? !!F('sa_fam', true) : (p.familyBackup ?? ms.length > 1);
+  const chosenPet = F('sa_pet', '') || p.petMatch?.id || pets[0]?.id || '';
+  const addExp = F('sa_exp', null) !== null ? !!F('sa_exp', true) : true;
+  const items = Array.isArray(scanState.items) ? scanState.items : (p.items || []);
+  const isReceiptItems = chosenDest === 'grocery_spend' && items.length > 0;
+  const showPets = (chosenDest === 'pet' || chosenDest === 'pet_buy') && pets.length > 0;
+  const asgMember = ms.find((m) => m.id === chosenAsg);
+  const asgShort = chosenAsg === S.me?.id ? t('You') : (asgMember?.name?.split(' ')[0] || t('You'));
+
+  return `<div style="margin-top:12px">
+    <div class="row2" style="margin-bottom:8px">
+      ${pill('🔒 ' + t('Scanned on-device · Photo cleared'), 'ok')}
+      <button class="link cp" data-a="saScanClear" type="button" style="font-size:12px;font-weight:700">${esc(t('Scan another'))}</button>
+    </div>
+
+    <div class="kh-hero kh-hero-${dm[3]}" style="margin:0;padding:13px 14px">
+      <div class="row2" style="align-items:center">
+        <div style="min-width:0;flex:1">
+          <div class="lbl">${esc(t('Detected from photo'))}</div>
+          <div class="t2" style="font-size:16px;margin-top:2px">${dm[2]} ${esc(chosenDest === p.dest ? p.destLabel : t(dm[1]))}</div>
+          ${p.subtitle ? `<div class="cp" style="font-size:12px;margin-top:2px">${esc(p.subtitle)}</div>` : ''}
+        </div>
+        ${priceVal ? pill(C.money(+priceVal), 'ok') : ''}
+      </div>
+      <div class="scroll-x" style="margin-top:10px;gap:6px">${DEST_OPTIONS.map(([k, l, em]) => `<button type="button" class="chip ${chosenDest === k ? 'on' : ''}" data-a="saSetDest" data-v="${k}" style="height:29px;padding:0 10px;font-size:11.5px">${em} ${esc(t(l))}</button>`).join('')}</div>
+    </div>
+
+    ${isReceiptItems
+      ? `<div class="gl card s" style="margin-top:10px;padding:12px 13px">
+          <div class="row2" style="margin-bottom:8px">
+            <div class="lbl">${esc(t('Receipt items ({n} · {tot})', { n: items.length, tot: C.money(items.reduce((s, x) => s + (+x.price || 0), 0)) }))}</div>
+            <div class="row" style="gap:6px"><span class="cp" style="font-size:11px">${esc(t('Auto expiry'))}</span>${toggle('sa_exp', addExp).replace('data-a="flip"', 'data-a="saFlipExp"')}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto">${items.map((it, idx) => `<div class="row2" style="padding:5px 8px;border-radius:11px;background:rgba(245,248,253,.92);gap:8px">
+            <div style="min-width:0;flex:1">
+              <div style="font-size:13.5px;font-weight:700;color:var(--kh-ink)">${esc(it.name)}</div>
+              ${it.expiry && addExp ? `<div class="cp" style="font-size:11px;color:#047857">${esc(t('Exp {d}', { d: C.fmtDate(it.expiry) }))}</div>` : ''}
+            </div>
+            <b style="font-size:13.5px">${C.money(it.price)}</b>
+            <button type="button" class="gb" data-a="saScanDropItem" data-idx="${idx}" style="width:26px;height:26px">${icon('x', 13, 2.2)}</button>
+          </div>`).join('')}</div>
+        </div>`
+      : `<div style="margin-top:8px">
+          ${field(t('Title / Name'), input('sa_sc_title', { def: titleVal, ph: t('Bill, medicine or item name') }))}
+          <div class="grid2">
+            ${field(t('Amount (₹, optional)'), input('sa_price', { type: 'number', inputmode: 'decimal', def: priceVal, ph: '0' }))}
+            ${field(chosenDest === 'food_label' || chosenDest === 'medicine' ? t('Expiry date') : t('Due / Date'), `<input class="inp" id="f_sa_sc_date" data-f="sa_sc_date" type="date" value="${esc(dateVal)}">`)}
+          </div>
+        </div>`}
+
+    ${showPets ? `<div class="fld" style="margin-top:10px"><span class="lbl">${esc(t('Which pet?'))}</span><div class="stripe" style="margin-top:6px">${pets.map((pt) => `<button type="button" class="chip ${chosenPet === pt.id ? 'on' : ''}" data-a="pick" data-k="sa_pet" data-v="${pt.id}">${C.petSpeciesInfo(pt.species)[2]} ${esc(pt.name)}</button>`).join('')}</div></div>` : ''}
+
+    ${!isReceiptItems && chosenDest !== 'food_label' ? `<div class="gl card s" style="margin-top:10px;padding:12px 14px">
+      <div class="row2" style="align-items:flex-start">
+        <div style="min-width:0;flex:1">
+          <div class="lbl">${esc(t('Smart assignment'))}</div>
+          <div class="t2" style="font-size:14px;margin-top:2px">${esc(t('Assigned to {n}', { n: asgShort }))}${familyBackup ? ` · <span style="color:#047857">${esc(t('Family backup ON'))}</span>` : ''}</div>
+          <div class="cp" style="font-size:11.5px;margin-top:2px">${esc(p.assignee?.reason || t('Family backup active if forgotten'))}</div>
+        </div>
+        ${ms.length > 1 ? toggle('sa_fam', familyBackup).replace('data-a="flip"', 'data-a="saFlipFam"') : ''}
+      </div>
+      ${ms.length > 1 ? `<div class="stripe" style="margin-top:8px">${ms.map((m) => `<button type="button" class="chip ${chosenAsg === m.id ? 'on' : ''}" data-a="saSetAsg" data-v="${m.id}" style="height:29px;padding:0 10px;font-size:12px">${esc(m.id === S.me?.id ? t('You') : m.name.split(' ')[0])}</button>`).join('')}</div>` : ''}
+    </div>` : ''}
+
+    <div style="margin-top:10px">
+      <button type="button" class="link cp" data-a="saScanToggleRaw" style="font-size:12px;font-weight:700">${esc(scanState.showRaw ? t('Hide extracted text') : t('Edit extracted OCR text'))}</button>
+      ${scanState.showRaw ? `<div style="margin-top:6px">${textarea('sa_raw_ocr', { rows: 4, def: F('sa_raw_ocr', p.cleanText || '') })}<button class="btn s g" data-a="saScanReparse" type="button" style="margin-top:6px">${esc(t('Re-analyze edited text'))}</button></div>` : ''}
+    </div>
+
+    <div style="margin-top:14px">${btn(`${dm[2]} ${isReceiptItems ? t('Save all {n} items', { n: items.length }) : t('Save to {d}', { d: t(dm[1]) })}`, 'saCommitScan', { cls: 'w ac' })}</div>
+  </div>`;
+}
+
 sheets.smartAdd = () => {
+  const ms = activeMembers(), pets = C.petList();
+
+  if (scanState.busy || scanState.parsed) {
+    return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Smart Photo Scan'))}</div><button class="gb gl" data-a="saClose" type="button">${icon('x', 20, 2)}</button></div>
+      ${renderScanReview(ms, pets)}`);
+  }
+
   const raw = F('sa_q', '');
   const items = B.splitMultiInput(raw);
   const isBatch = items.length > 1;
   const one = items.length === 1 ? items[0] : null;
-  const ms = activeMembers();
-  const pets = C.petList();
   const usuals = B.frequentUsuals();
   const acList = !isBatch ? B.smartAutocomplete(raw) : [];
   const onMic = !!S.ui.listening;
@@ -181,11 +319,23 @@ sheets.smartAdd = () => {
   let previewHtml = '';
 
   if (!raw.trim()) {
-    previewHtml = `<div style="margin-top:14px">
-      <div class="lbl">${esc(t('1-tap usuals (zero typing)'))}</div>
+    previewHtml = `<div style="margin-top:12px">
+      <button type="button" data-a="saPhotoPick" class="kh-hero kh-hero-teal" style="margin:0;width:100%;text-align:left;border:0;padding:12px 14px;cursor:pointer">
+        <div class="row2" style="gap:10px">
+          <div class="row" style="gap:10px;min-width:0;flex:1">
+            <span class="ib teal" style="width:38px;height:38px">${icon('cam', 19, 2)}</span>
+            <div style="min-width:0;flex:1">
+              <div class="t2" style="font-size:14.5px">${esc(t('Scan Photo, Bill, Receipt or Medicine'))}</div>
+              <div class="cp" style="font-size:11.5px;margin-top:1px">${esc(t('100% on-device OCR · Photo is never saved or uploaded'))}</div>
+            </div>
+          </div>
+          ${icon('chev', 16, 2)}
+        </div>
+      </button>
+      <div class="lbl" style="margin-top:14px">${esc(t('1-tap usuals (zero typing)'))}</div>
       <div class="stripe" style="margin-top:8px">${usuals.map((u) => `<button type="button" class="chip" data-a="saPick" data-v="${esc(u.rawText)}">${u.emoji} ${esc(u.label)}</button>`).join('')}</div>
-      <div class="gl card s" style="margin-top:12px;padding:12px 14px">
-        <div class="cp" style="line-height:1.45">✨ <b>${esc(t('Tip'))}:</b> ${esc(t('Type one item (“tea”, “dog biscuits”, “electricity bill 2450”) or a comma list (“milk, dog biscuits, wifi bill 999”) — Kahan Hai auto-sorts & assigns each one.'))}</div>
+      <div class="gl card s" style="margin-top:12px;padding:11px 14px">
+        <div class="cp" style="line-height:1.45;font-size:12px">✨ <b>${esc(t('Tip'))}:</b> ${esc(t('Type one item (“tea”, “dog biscuits”, “electricity bill 2450”) or a comma list (“milk, dog biscuits, wifi bill 999”) — Loci auto-sorts & assigns each one.'))}</div>
       </div>
     </div>`;
   } else if (isBatch) {
@@ -219,7 +369,7 @@ sheets.smartAdd = () => {
         <div class="row2" style="align-items:center">
           <div style="min-width:0;flex:1">
             <div class="lbl">${esc(t('Auto-detected destination'))}</div>
-            <div class="t2" style="font-size:16px;margin-top:2px">${dm[2]} ${esc(one.destLabel === dm[1] ? dm[1] : (chosenDest === one.dest ? one.destLabel : dm[1]))}</div>
+            <div class="t2" style="font-size:16px;margin-top:2px">${dm[2]} ${esc(chosenDest === one.dest ? one.destLabel : t(dm[1]))}</div>
             <div class="cp" style="font-size:12px;margin-top:2px">${esc(one.reason)}${one.time ? ` · ${one.time}` : ''}${one.repeat !== 'once' ? ` · ${C.remindLabel({ repeat: one.repeat, every: one.every })}` : ''}</div>
           </div>
           ${one.price != null ? pill(C.money(one.price), 'ok') : ''}
@@ -246,53 +396,108 @@ sheets.smartAdd = () => {
       <div style="margin-top:14px">${btn(`${dm[2]} ${t('Add to {d}', { d: t(dm[1]) })}`, 'saCommitOne', { cls: 'w ac' })}</div>`;
   }
 
-  return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Smart Add'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
-    <div class="sr gl" style="margin:12px 0 0">${icon('spark', 18, 2)}<input id="f_sa_q" data-f="sa_q" data-live="saType" value="${esc(raw)}" placeholder="${esc(t('tea, dog biscuits, electricity bill 2450…'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--kh-ink);outline:none"><button class="mk" data-a="saVoice" type="button" aria-label="${esc(t('Speak'))}" style="border:0">${icon('mic', 17, 2)}</button></div>
+  return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Smart Add'))}</div><button class="gb gl" data-a="saClose" type="button">${icon('x', 20, 2)}</button></div>
+    <div class="sr gl" style="margin:12px 0 0">${icon('spark', 18, 2)}<input id="f_sa_q" data-f="sa_q" data-live="saType" value="${esc(raw)}" placeholder="${esc(t('tea, dog biscuits, electricity bill 2450…'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--kh-ink);outline:none"><button class="gb" data-a="saPhotoPick" type="button" aria-label="${esc(t('Scan photo'))}" style="width:34px;height:34px;margin-right:4px">${icon('cam', 16, 2)}</button><button class="mk" data-a="saVoice" type="button" aria-label="${esc(t('Speak'))}" style="border:0">${icon('mic', 17, 2)}</button></div>
     ${onMic ? `<div class="cp" style="text-align:center;margin-top:6px;color:var(--kh-ac);font-weight:700">🎙️ ${esc(t('Listening… speak one item or a comma list'))}</div>` : ''}
     ${previewHtml}`);
 };
 
+async function runPhotoScan() {
+  const file = await pickFile('image/*', 'environment');
+  if (!file) return;
+  resetF({ sa_q: '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_price: '', sa_exp: null, sa_sc_title: '', sa_sc_date: '', sa_raw_ocr: '' });
+  scanState = { busy: true, pct: 8, msg: t('Preparing photo in memory…'), parsed: null, showRaw: false, items: null };
+  openSheet('smartAdd');
+  emit();
+  try {
+    const res = await scanPhotoLocally(file, (pct, msg) => {
+      scanState.pct = pct;
+      scanState.msg = msg;
+      emit();
+    });
+    const parsed = analyzeScannedText(res.cleanText);
+    scanState = { busy: false, pct: 100, msg: '', parsed, showRaw: !res.cleanText, items: [...(parsed.items || [])] };
+    setF('sa_raw_ocr', res.cleanText || '');
+    setF('sa_sc_title', parsed.title || '');
+    setF('sa_price', parsed.amount != null ? String(parsed.amount) : '');
+    setF('sa_sc_date', parsed.date || C.todayStr());
+    emit();
+  } catch (e) {
+    resetScan();
+    emit();
+    toast(e?.message || t('Could not scan photo — try clearer lighting'));
+  }
+}
+
 Object.assign(A, {
   smartAddOpen: (d = {}) => {
-    resetF({ sa_q: d.q || '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_price: '', sa_exp: null });
+    resetScan();
+    resetF({ sa_q: d.q || '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_price: '', sa_exp: null, sa_sc_title: '', sa_sc_date: '', sa_raw_ocr: '' });
     openSheet('smartAdd');
     setTimeout(() => document.getElementById('f_sa_q')?.focus?.(), 60);
   },
-  saType: () => {
-    setF('sa_dest', '');
-    setF('sa_asg', '');
-    setF('sa_price', '');
-    emit();
+  smartScanOpen: () => { runPhotoScan(); },
+  saPhotoPick: () => { runPhotoScan(); },
+  saClose: () => { stopListen(); resetScan(); closeSheet(); },
+  saScanClear: () => { resetScan(); emit(); runPhotoScan(); },
+  saScanToggleRaw: () => { scanState.showRaw = !scanState.showRaw; emit(); },
+  saScanDropItem: (d) => {
+    const idx = parseInt(d.idx, 10);
+    if (Array.isArray(scanState.items) && idx >= 0 && idx < scanState.items.length) {
+      scanState.items.splice(idx, 1);
+      emit();
+    }
   },
-  saPick: (d) => {
-    setF('sa_q', d.v || '');
+  saScanReparse: () => {
+    const txt = F('sa_raw_ocr', '');
+    const parsed = analyzeScannedText(txt);
+    scanState.parsed = parsed;
+    scanState.items = [...(parsed.items || [])];
     setF('sa_dest', '');
-    setF('sa_asg', '');
-    setF('sa_price', '');
+    setF('sa_sc_title', parsed.title || '');
+    setF('sa_price', parsed.amount != null ? String(parsed.amount) : '');
+    setF('sa_sc_date', parsed.date || C.todayStr());
     emit();
+    toast(t('Re-analyzed scanned text'));
   },
+  saType: () => { setF('sa_dest', ''); setF('sa_asg', ''); setF('sa_price', ''); emit(); },
+  saPick: (d) => { setF('sa_q', d.v || ''); setF('sa_dest', ''); setF('sa_asg', ''); setF('sa_price', ''); emit(); },
   saSetDest: (d) => { setF('sa_dest', d.v); emit(); },
   saSetAsg: (d) => { setF('sa_asg', d.v); emit(); },
   saFlipFam: () => {
-    const one = B.classifySmartInput(F('sa_q', ''));
-    const cur = F('sa_fam', null) !== null ? !!F('sa_fam', true) : (one?.familyBackup ?? true);
+    const base = scanState.parsed || B.classifySmartInput(F('sa_q', ''));
+    const cur = F('sa_fam', null) !== null ? !!F('sa_fam', true) : (base?.familyBackup ?? true);
     setF('sa_fam', !cur);
     emit();
   },
   saFlipExp: () => {
-    const one = B.classifySmartInput(F('sa_q', ''));
-    const cur = F('sa_exp', null) !== null ? !!F('sa_exp', true) : !!one?.shelfDays;
+    const base = scanState.parsed || B.classifySmartInput(F('sa_q', ''));
+    const cur = F('sa_exp', null) !== null ? !!F('sa_exp', true) : !!(base?.shelfDays || scanState.parsed);
     setF('sa_exp', !cur);
     emit();
   },
   saVoice: () => {
     if (S.ui.listening) { stopListen(); return; }
-    listen((txt) => {
-      setF('sa_q', txt);
-      setF('sa_dest', '');
-      setF('sa_asg', '');
-      emit();
-    });
+    listen((txt) => { setF('sa_q', txt); setF('sa_dest', ''); setF('sa_asg', ''); emit(); });
+  },
+  saCommitScan: async () => {
+    const p = scanState.parsed;
+    if (!p) return;
+    const overrides = {
+      dest: F('sa_dest', '') || p.dest,
+      title: F('sa_sc_title', '') || p.title,
+      price: F('sa_price', ''),
+      date: F('sa_sc_date', '') || p.date,
+      assignedTo: F('sa_asg', '') || p.assignee?.userId || S.me?.id || '',
+      familyBackup: F('sa_fam', null) !== null ? !!F('sa_fam', true) : p.familyBackup,
+      petId: F('sa_pet', '') || p.petMatch?.id || '',
+      addFoodExpiry: F('sa_exp', null) !== null ? !!F('sa_exp', true) : true,
+      items: Array.isArray(scanState.items) && scanState.items.length ? scanState.items : null,
+    };
+    resetScan();
+    closeSheet();
+    const res = await commitClassifiedItem(p, overrides);
+    undoToast(res.label, res.undo);
   },
   saCommitOne: async () => {
     const one = B.classifySmartInput(F('sa_q', ''));

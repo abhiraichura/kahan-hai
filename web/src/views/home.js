@@ -85,7 +85,7 @@ const glassSurface = (th, muted = false) => muted
 
 const catCapsule = (th) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 7px;border-radius:999px;background:${th.pillBg};color:${th.text};font-size:11.5px;font-weight:700;letter-spacing:.01em;box-shadow:inset 0 0 0 1px ${th.ring}"><span style="width:6px;height:6px;border-radius:50%;background:${th.accent};box-shadow:0 0 7px ${th.glow}"></span>${icon(th.ic, 12, 2.2)}<span>${esc(th.label)}</span></span>`;
 
-const satPrimaryBtn = (th) => `height:34px;padding:0 13px;font-size:12.5px;font-weight:700;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(255,255,255,.86));color:var(--orb-ink,#16192C);border:0;box-shadow:0 5px 14px ${th.shadow},inset 0 1px 0 #fff,inset 0 0 0 1px ${th.ring}`;
+const satPrimaryBtn = (th) => `height:34px;padding:0 13px;font-size:12.5px;font-weight:700;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(255,255,255,.86));color:var(--kh-ink,#14182B);border:0;box-shadow:0 5px 14px ${th.shadow},inset 0 1px 0 #fff,inset 0 0 0 1px ${th.ring}`;
 const glassBtn = (th) => `height:33px;padding:0 13px;font-size:13px;background:${th.btnGrad};color:#fff;border:0;box-shadow:0 4px 12px ${th.glow},inset 0 1px 0 rgba(255,255,255,.32)`;
 const softChipBtn = 'height:31px;padding:0 10px;font-size:12px;background:rgba(255,255,255,.80);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(124,140,186,.16)';
 
@@ -152,10 +152,12 @@ views.home = () => {
   const hasHomePin = !!L.homePlace();
   const showHouse = !!F('home_show_house', false);
 
+  const lociMark = `<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" style="flex-shrink:0"><defs><linearGradient id="lmR" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#60A5FA"/><stop offset="50%" stop-color="#6366F1"/><stop offset="100%" stop-color="#F43F5E"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="#FFFFFF" stroke="rgba(99,102,241,.22)" stroke-width="1.2"/><path d="M 8.5 10 A 10 10 0 1 1 8.5 22" fill="none" stroke="url(#lmR)" stroke-width="2.4" stroke-linecap="round"/><circle cx="8.5" cy="10" r="2.1" fill="#60A5FA"/><circle cx="8.5" cy="22" r="1.9" fill="#10B981"/><circle cx="16" cy="16" r="4.4" fill="#5B6CF6"/><circle cx="16" cy="16" r="1.7" fill="#FFFFFF"/></svg>`;
   const head = `<div class="tr" style="align-items:flex-start;padding-top:14px">
     <div>
-      <button type="button" data-a="openHomes" style="display:flex;align-items:center;gap:6px;background:none;border:0;padding:0;text-align:left">
-        <span class="h1 s" style="font-size:26px;line-height:1.08">Kahan Hai</span>
+      <button type="button" data-a="openHomes" style="display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;text-align:left">
+        ${lociMark}
+        <span class="h1 s" style="font-size:26px;line-height:1.08;letter-spacing:-0.035em">Loci</span>
         <span style="color:var(--kh-ink2);display:inline-flex;transform:rotate(90deg)">${icon('chev', 14, 2.4)}</span>
       </button>
       <div style="font-size:15px;font-weight:600;color:var(--kh-ink);margin-top:3px">${esc(t('Namaste, {n}', { n: name.split(' ')[0] }))}</div>
@@ -164,7 +166,7 @@ views.home = () => {
     <div class="row" style="gap:8px;margin-top:2px">${gb('plus', 'smartAddOpen', { label: t('Smart Add') })}${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}</div>
   </div>`;
 
-  const searchBar = `<div class="px" style="margin-top:10px"><div class="sr gl" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Ask Kahan Hai… “Where is the passport?”'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--orb-ink,#16192C);outline:none"><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 17, 2)}</button></div></div>`;
+  const searchBar = `<div class="px" style="margin-top:10px"><div class="sr gl" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Ask Loci… “Where is the passport?”'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--kh-ink,#14182B);outline:none"><button class="gb" data-a="smartScanOpen" aria-label="${esc(t('Scan bill or photo'))}" type="button" style="width:32px;height:32px;margin-right:4px">${icon('cam', 15, 2)}</button><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 17, 2)}</button></div></div>`;
 
   let body;
   if (q) {
@@ -194,8 +196,13 @@ views.home = () => {
       onCoreAction: 'toggleHousePod',
     });
 
-    // 2. Floating Horizontal Reminder Satellites
-    const satDeck = attentionCard(att);
+    // 2. Compact Live Cards + Deduplicated Floating Reminder Satellites (zero duplicates!)
+    syncNativeLiveActivity();
+    const liveCards = getActiveLiveCards();
+    const liveRecIds = new Set(liveCards.map((c) => c.recId).filter(Boolean));
+    const swiggyDeck = renderSwiggyLiveDeck(liveCards);
+    const remainingAtt = att.filter((a) => !(a.k === 'done' && a.r?.id && liveRecIds.has(a.r.id)));
+    const satDeck = attentionCard(remainingAtt);
 
     // 3. Luminous Curved Emerald Completion Arc (taps into Home Pulse analytics!)
     const prog = dailyProgressStats(), pulse = C.computeHomePulse();
@@ -244,8 +251,6 @@ views.home = () => {
         })()
       : '';
 
-    syncNativeLiveActivity();
-    const swiggyDeck = renderSwiggyLiveDeck();
     body = liveBanner + swiggyDeck + orbitalRing + satDeck + progArc + searchBar + stepStrip + housePod;
   }
   return { html: head + body, nav: 'h', variant: '', title: homeName(), keepScroll: true };
@@ -260,7 +265,9 @@ function attentionCard(att) {
       ? `<button type="button" data-a="openBell" style="font-size:11px;font-weight:700;color:var(--kh-ink2);background:rgba(255,255,255,.80);padding:2px 8px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(126,142,186,.16)">${idx + 1}/${att.length}</button>`
       : '';
     const snoozePill = a.k === 'done'
-      ? `<button class="kh-sat-snooze" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button">${esc(t('Snooze 10m'))}</button>`
+      ? (a.snoozedUntil
+          ? `<button class="kh-sat-snooze" data-a="bellUnsnooze" data-id="${a.r.id}" type="button">${esc(t('Wake now'))}</button>`
+          : `<button class="kh-sat-snooze" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button">${esc(t('Snooze 10m'))}</button>`)
       : '';
     return `<div class="kh-sat-wrap ${single ? 'single' : ''}">
       <div class="kh-sat-card" style="${glassSurface(th)}">
@@ -282,14 +289,19 @@ function attItem(a, themeOverride, isOrbitalSat = false) {
   if (a.k === 'key') return `<div><div style="font-size:14.5px;font-weight:700;line-height:1.3">${esc(a.text)}</div><div class="cp" style="margin-top:2px;font-size:12px">${esc(t('Share access for their new phone.'))}</div></div><div style="margin-top:10px"><button class="btn s w" data-a="shareAccess" data-id="${a.m.id}" type="button" style="${primaryStyle}">${esc(t('Share access'))}</button></div>`;
   if (a.k === 'done') {
     const { who, text } = splitRemText(a.r);
-    const metaParts = [who, a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }), a.r.firedAt ? ago(a.r.firedAt) : ''].filter(Boolean);
+    const su = a.snoozedUntil || D.snoozedUntil(a.r);
+    const snzMin = su ? Math.max(1, Math.ceil((su - Date.now()) / 60e3)) : 0;
+    const timeStr = su ? t('Snoozed until {t} ({m}m left)', { t: clock(su), m: snzMin }) : (a.r.firedAt ? ago(a.r.firedAt) : '');
+    const asgStr = a.r.d?.assignedTo ? t('For {n}', { n: firstName(a.r.d.assignedTo) }) : '';
+    const metaParts = [who, asgStr, a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }), timeStr].filter(Boolean);
     return `<div><div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--kh-ink,#14182B)">${esc(text)}</div>
-      <div class="cp" style="margin-top:2px;font-size:12px">${esc(metaParts.join(' · '))}</div></div>
+      <div class="cp" style="margin-top:2px;font-size:12px;${su ? 'color:#4338CA;font-weight:700' : ''}">${esc(metaParts.join(' · '))}</div></div>
       ${isOrbitalSat
         ? `<div style="margin-top:10px"><button class="btn s w" data-a="bellAct" data-id="${a.r.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(th.act)}</button></div>`
         : `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">
             <button class="btn s" data-a="bellAct" data-id="${a.r.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(th.act)}</button>
-            <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button" style="${softChipBtn}">${esc(t('10m'))}</button>
+            ${su ? `<button class="btn s g" data-a="bellUnsnooze" data-id="${a.r.id}" type="button" style="${softChipBtn}">${esc(t('Wake'))}</button>` : ''}
+            <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button" style="${softChipBtn}">${esc(su ? '+10m' : t('10m'))}</button>
             <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="60" type="button" style="${softChipBtn}">${esc(t('1h'))}</button>
             ${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}
           </div>`}`;
@@ -332,15 +344,18 @@ sheets.bell = () => {
     </div>`;
   }).join('');
 
-  const histHtml = hist.length ? `<div class="lbl" style="margin:18px 4px 8px">${esc(t('Notification history'))}</div>${hist.map(({ r, at, doneAt, doneBy }) => {
+  const histHtml = hist.length ? `<div class="lbl" style="margin:18px 4px 8px">${esc(t('Notification history'))}</div>${hist.map(({ r, at, doneAt, doneBy, snoozedUntil }) => {
     const th = remTheme(r), { who, text } = splitRemText(r);
-    const metaParts = [who, r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(r.owner) }), ago(at)].filter(Boolean);
+    const snzMin = snoozedUntil ? Math.max(1, Math.ceil((snoozedUntil - Date.now()) / 60e3)) : 0;
+    const timePart = snoozedUntil ? t('Snoozed until {t} ({m}m)', { t: clock(snoozedUntil), m: snzMin }) : ago(at);
+    const metaParts = [who, r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(r.owner) }), timePart].filter(Boolean);
     const doneLbl = doneAt ? (doneBy && doneBy !== S.me?.id ? t('Done by {n} · {t}', { n: firstName(doneBy), t: clock(doneAt) }) : t('Done {t}', { t: clock(doneAt) })) : '';
-    return `<div class="card s" style="padding:12px 14px;${glassSurface(th, !!doneAt)};margin-bottom:9px">
-      <div class="row2" style="align-items:center;margin-bottom:6px">${catCapsule(th)}${doneAt ? pill(doneLbl, 'ok') : pill(t('New'), 'mg')}</div>
-      <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--orb-ink,#16192C)">${esc(text)}</div>
-      <div class="cp" style="margin-top:2px;font-size:12px">${esc(metaParts.join(' · '))}</div>
-      <div class="row" style="gap:6px;margin-top:9px;flex-wrap:wrap">${!doneAt ? `<button class="btn s" data-a="bellAct" data-id="${r.id}" type="button" style="${glassBtn(th)}">${esc(th.act)}</button><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button" style="${softChipBtn}">${esc(t('15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button" style="${softChipBtn}">${esc(t('Undo'))}</button>`}${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}</div>
+    const statusPill = doneAt ? pill(doneLbl, 'ok') : snoozedUntil ? pill(t('Until {t}', { t: clock(snoozedUntil) }), 'ac') : pill(t('New'), 'mg');
+    return `<div class="card s" style="padding:12px 14px;${glassSurface(th, !!doneAt || !!snoozedUntil)};margin-bottom:9px">
+      <div class="row2" style="align-items:center;margin-bottom:6px">${catCapsule(th)}${statusPill}</div>
+      <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--kh-ink,#14182B)">${esc(text)}</div>
+      <div class="cp" style="margin-top:2px;font-size:12px;${snoozedUntil ? 'color:#4338CA;font-weight:700' : ''}">${esc(metaParts.join(' · '))}</div>
+      <div class="row" style="gap:6px;margin-top:9px;flex-wrap:wrap">${!doneAt ? `<button class="btn s" data-a="bellAct" data-id="${r.id}" type="button" style="${glassBtn(th)}">${esc(th.act)}</button>${snoozedUntil ? `<button class="btn s g" data-a="bellUnsnooze" data-id="${r.id}" type="button" style="${softChipBtn}">${esc(t('Wake'))}</button>` : ''}<button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button" style="${softChipBtn}">${esc(snoozedUntil ? '+15m' : t('15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button" style="${softChipBtn}">${esc(t('Undo'))}</button>`}${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}</div>
     </div>`;
   }).join('')}` : '';
 
@@ -384,7 +399,7 @@ views.ask = () => {
     nav: null, variant: '', title: t('Ask & Do'),
   };
 };
-sheets.voiceOptIn = () => sheetFrame(`<div class="ib" style="width:54px;height:54px;border-radius:18px">${icon('mic', 24, 1.9)}</div><div class="t1" style="margin-top:14px">${esc(t('Turn on voice search?'))}</div><div class="bd" style="margin-top:8px;color:var(--ink2)">${esc(t('To turn your voice into words, your phone’s own speech service listens (Google on Android, Apple on iPhone). Kahan Hai never records or keeps your voice. You can switch this off in Settings.'))}</div><div class="row" style="gap:10px;margin-top:18px"><button class="btn" data-a="voiceYes" type="button" style="flex:1">${esc(t('Turn on'))}</button><button class="btn g" data-a="closeSheet" type="button" style="flex:1">${esc(t('Type instead'))}</button></div>`);
+sheets.voiceOptIn = () => sheetFrame(`<div class="ib" style="width:54px;height:54px;border-radius:18px">${icon('mic', 24, 1.9)}</div><div class="t1" style="margin-top:14px">${esc(t('Turn on voice search?'))}</div><div class="bd" style="margin-top:8px;color:var(--ink2)">${esc(t('To turn your voice into words, your phone’s own speech service listens (Google on Android, Apple on iPhone). Loci never records or keeps your voice. You can switch this off in Settings.'))}</div><div class="row" style="gap:10px;margin-top:18px"><button class="btn" data-a="voiceYes" type="button" style="flex:1">${esc(t('Turn on'))}</button><button class="btn g" data-a="closeSheet" type="button" style="flex:1">${esc(t('Type instead'))}</button></div>`);
 export function listen(onText, onEnd) {
   const R = SR(); if (!R) { toast(t('Voice is not available in this browser. Type instead.')); return false; }
   if (!S.prefs.voice) { openSheet('voiceOptIn'); return false; }
@@ -508,11 +523,52 @@ Object.assign(A, {
   bellSnooze: async (d) => {
     const { api } = await import('../api.js');
     const mins = Math.max(1, parseInt(d.m || '10', 10) || 10);
-    await api('POST', `/api/homes/${S.hid}/records/${d.id}/snooze`, { minutes: mins });
+    const until = Date.now() + mins * 60e3;
     const r = S.rec.get(d.id);
-    if (r) { r.ackedAt = Date.now(); }
+    if (r) {
+      r.ackedAt = null;
+      r.nagAt = until;
+      r.meta = { ...(r.meta || {}), snoozedUntil: until, snoozedBy: S.me?.id || '' };
+    }
+    const sr = S.sealed.get(d.id);
+    if (sr) {
+      sr.acked_at = null;
+      sr.nag_at = until;
+      sr.meta = { ...(sr.meta || {}), snoozedUntil: until, snoozedBy: S.me?.id || '' };
+    }
     emit();
-    toast(t('Snoozed for {m} min', { m: mins }));
+    undoToast(t('Snoozed until {t}', { t: clock(until) }), () => A.bellUnsnooze(d));
+    try {
+      const res = await api('POST', `/api/homes/${S.hid}/records/${d.id}/snooze`, { minutes: mins });
+      if (res?.until && r) {
+        r.nagAt = res.until;
+        r.meta = { ...(r.meta || {}), snoozedUntil: res.until, snoozedBy: S.me?.id || '' };
+        emit();
+      }
+    } catch (e) {
+      toast(e?.message || t('Could not sync snooze'));
+    }
+  },
+  bellUnsnooze: async (d) => {
+    const { api } = await import('../api.js');
+    const nowTs = Date.now();
+    const r = S.rec.get(d.id);
+    if (r) {
+      r.ackedAt = null;
+      r.nagAt = null;
+      r.firedAt = nowTs;
+      if (r.meta) { delete r.meta.snoozedUntil; delete r.meta.snoozedBy; }
+    }
+    const sr = S.sealed.get(d.id);
+    if (sr) {
+      sr.acked_at = null;
+      sr.nag_at = null;
+      sr.fired_at = nowTs;
+      if (sr.meta) { delete sr.meta.snoozedUntil; delete sr.meta.snoozedBy; }
+    }
+    emit();
+    toast(t('Snooze cancelled'));
+    await api('POST', `/api/homes/${S.hid}/records/${d.id}/snooze`, { unsnooze: true }).catch(() => {});
   },
   dismissGeo: () => { S.ui.geoAlert = null; emit(); },
   lrDoneDismiss: async (d) => {

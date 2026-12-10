@@ -1,6 +1,6 @@
 // Finances & EMIs: Credit card bills, Home loan EMI, Car/Personal loans, SIPs, Insurance.
 // Marking an item paid logs the payment, advances EMI count, clears this month's alert, and schedules next month.
-import { S, emit, toast, undoToast } from '../state.js';
+import { S, emit, toast, undoToast, firstName } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeSheet, backBar, field, input, select, seg, chips, toggle, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
@@ -46,7 +46,7 @@ views.finances = () => {
     const hasTenure = f.emisTotal > 0;
     const pct = hasTenure ? Math.min(100, Math.round(((f.emisPaid || 0) / f.emisTotal) * 100)) : 0;
     const lastPaid = f.paid?.[f.paid.length - 1];
-    const metaLine = [f.bank || t(info[1]), t(C.BILL_EVERY[f.every] || 'Monthly'), f.autoPay ? t('Auto-pay') : '', f.notify === 'family' ? t('Family') : ''].filter(Boolean).join(' · ');
+    const metaLine = [f.bank || t(info[1]), t(C.BILL_EVERY[f.every] || 'Monthly'), f.assignedTo ? t('For {n}', { n: firstName(f.assignedTo) }) : '', f.autoPay ? t('Auto-pay') : '', f.notify === 'family' ? t('Family') : ''].filter(Boolean).join(' · ');
     return `<div class="gl card s" style="padding:14px 16px">
       <div class="row2" style="align-items:flex-start">
         <button type="button" data-a="finEdit" data-id="${f.id}" class="row" style="gap:10px;min-width:0;flex:1;text-align:left">

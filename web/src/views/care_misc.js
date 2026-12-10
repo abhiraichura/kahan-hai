@@ -45,6 +45,7 @@ views.misc = () => {
       m.date ? C.relDate(m.date) : '',
       m.time || '',
       m.repeat && m.repeat !== 'once' ? C.remindLabel(m) : '',
+      m.assignedTo ? t('For {n}', { n: firstName(m.assignedTo) }) : '',
       m.notify === 'family' ? t('Family') : t('Only you'),
       m.pinned ? t('Pinned') : '',
     ].filter(Boolean).join(' · ');

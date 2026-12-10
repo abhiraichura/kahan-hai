@@ -2,7 +2,7 @@
 import { S, firstName } from './state.js';
 import { icon } from './ui.js';
 import { t } from './i18n.js';
-import { esc, clockShort } from './util.js';
+import { esc, clockShort, clock } from './util.js';
 import * as D from './data.js';
 import * as C from './care.js';
 
@@ -22,44 +22,53 @@ export function getActiveLiveCards() {
     const o = C.outingState(), all = C.outingList(today), left = all.filter((x) => !x.got);
     const minsLeft = Math.max(1, Math.round((o.until - now) / 60e3));
     const pct = all.length ? Math.round(((all.length - left.length) / all.length) * 100) : 50;
+    const isSnoozed = o.snoozedUntil > now;
     out.push({
       id: 'la_outing',
+      recId: 'crem_outing_nudge',
       kind: 'errand',
       islandText: `${left.length} ${t('left')} · ${minsLeft}m`,
-      eyebrow: o.snoozedUntil > now ? t('Snoozed until {t}', { t: clockShort(o.snoozedUntil) }) : t('{m}m left · Heading out', { m: minsLeft }),
+      eyebrow: isSnoozed ? t('Snoozed until {t}', { t: clock(o.snoozedUntil) }) : t('{m}m left · Heading out', { m: minsLeft }),
       title: left.length ? `${left[0].title}${left.length > 1 ? ` +${left.length - 1}` : ''}` : t('All errands bought'),
       sub: o.place ? `${o.place} · ${all.length - left.length}/${all.length}` : `${all.length - left.length}/${all.length} ${t('done')}`,
       pct: Math.max(14, pct),
       cta: t('List'),
       act: 'goto',
       data: { to: 'errands' },
-      secCta: t('Snooze'),
-      secAct: 'erSnoozeOpen',
+      secCta: isSnoozed ? t('Resume') : t('Snooze'),
+      secAct: isSnoozed ? 'erResume' : 'erSnoozeOpen',
       secData: {},
     });
   }
 
-  // 2. Medicine due within 45 min OR overdue today
+  // 2. Medicine due within 45 min OR overdue today (respecting snoozed reminder state!)
   for (const d of C.dosesOn(today)) {
     if (d.state) continue;
     const diffMin = Math.round((d.at - now) / 60e3);
-    if (diffMin <= 45) {
-      const overdue = diffMin < 0;
-      const pct = overdue ? 96 : Math.max(20, Math.min(92, Math.round(((60 - Math.max(0, diffMin)) / 60) * 100)));
+    const linkedRem = D.reminders().find((r) => r.d?.medId === d.med.id && r.d?.medTime === d.time);
+    const su = linkedRem ? D.snoozedUntil(linkedRem, now) : null;
+    if (diffMin <= 45 || su) {
+      const overdue = diffMin < 0 && !su;
+      const snzMins = su ? Math.max(1, Math.ceil((su - now) / 60e3)) : 0;
+      const pct = su ? 45 : overdue ? 96 : Math.max(20, Math.min(92, Math.round(((60 - Math.max(0, diffMin)) / 60) * 100)));
       out.push({
         id: 'la_med_' + d.key,
+        recId: linkedRem?.id || '',
         kind: 'med',
-        islandText: `${d.med.name} · ${overdue ? t('Now') : diffMin + 'm'}`,
-        eyebrow: overdue ? t('{m}m overdue · Medicine', { m: Math.abs(diffMin) }) : diffMin === 0 ? t('Due now · Medicine') : t('In {m}m · Medicine', { m: diffMin }),
+        islandText: su ? `${d.med.name} · ${t('Snoozed')} ${snzMins}m` : `${d.med.name} · ${overdue ? t('Now') : diffMin + 'm'}`,
+        eyebrow: su
+          ? t('Snoozed until {t} ({m}m)', { t: clock(su), m: snzMins })
+          : overdue ? t('{m}m overdue · Medicine', { m: Math.abs(diffMin) }) : diffMin === 0 ? t('Due now · Medicine') : t('In {m}m · Medicine', { m: diffMin }),
         title: `${d.med.name}${d.med.strength ? ' ' + d.med.strength : ''}`,
         sub: `${C.medWhoName(d.med)} · ${C.medQty(d.qty, d.med.form)}`,
         pct,
+        snoozed: !!su,
         cta: t('Taken'),
         act: 'bpMarkMed',
         data: { id: d.med.id, tm: d.time },
-        secCta: t('Skip'),
-        secAct: 'mdMark',
-        secData: { id: d.med.id, tm: d.time, s: 'skipped' },
+        secCta: su && linkedRem ? t('Wake') : linkedRem ? t('10m') : t('Skip'),
+        secAct: su && linkedRem ? 'bellUnsnooze' : linkedRem ? 'bellSnooze' : 'mdMark',
+        secData: su && linkedRem ? { id: linkedRem.id } : linkedRem ? { id: linkedRem.id, m: '10' } : { id: d.med.id, tm: d.time, s: 'skipped' },
       });
     }
   }
@@ -69,20 +78,25 @@ export function getActiveLiveCards() {
     const days = C.daysUntil(f.due, today);
     if (days != null && days <= 1) {
       const asg = f.assignedTo ? firstName(f.assignedTo) : '';
+      const linkedRem = D.reminders().find((r) => r.d?.finId === f.id);
+      const su = linkedRem ? D.snoozedUntil(linkedRem, now) : null;
+      const snzMins = su ? Math.max(1, Math.ceil((su - now) / 60e3)) : 0;
       out.push({
         id: 'la_fin_' + f.id,
+        recId: linkedRem?.id || '',
         kind: 'bill',
         islandText: `${f.name} · ${C.money(f.amount)}`,
-        eyebrow: days < 0 ? t('Overdue {d}d · Finance', { d: Math.abs(days) }) : days === 0 ? t('Due today · Finance') : t('Due tomorrow · Finance'),
+        eyebrow: su ? t('Snoozed until {t} ({m}m)', { t: clock(su), m: snzMins }) : days < 0 ? t('Overdue {d}d · Finance', { d: Math.abs(days) }) : days === 0 ? t('Due today · Finance') : t('Due tomorrow · Finance'),
         title: `${f.name} · ${C.money(f.amount)}`,
         sub: asg ? t('For {n} · Family backup', { n: asg }) : (f.bank || t('Tap Paid once settled')),
-        pct: days < 0 ? 94 : days === 0 ? 80 : 58,
+        pct: su ? 45 : days < 0 ? 94 : days === 0 ? 80 : 58,
+        snoozed: !!su,
         cta: t('Paid'),
         act: 'finPay',
         data: { id: f.id },
-        secCta: t('Open'),
-        secAct: 'goto',
-        secData: { to: 'finances' },
+        secCta: su && linkedRem ? t('Wake') : linkedRem ? t('1h') : t('Open'),
+        secAct: su && linkedRem ? 'bellUnsnooze' : linkedRem ? 'bellSnooze' : 'goto',
+        secData: su && linkedRem ? { id: linkedRem.id } : linkedRem ? { id: linkedRem.id, m: '60' } : { to: 'finances' },
       });
     }
   }
@@ -90,54 +104,60 @@ export function getActiveLiveCards() {
     const days = C.daysUntil(b.due, today);
     if (days != null && days <= 1) {
       const asg = b.assignedTo ? firstName(b.assignedTo) : '';
+      const linkedRem = D.reminders().find((r) => r.d?.billId === b.id);
+      const su = linkedRem ? D.snoozedUntil(linkedRem, now) : null;
+      const snzMins = su ? Math.max(1, Math.ceil((su - now) / 60e3)) : 0;
       out.push({
         id: 'la_bl_' + b.id,
+        recId: linkedRem?.id || '',
         kind: 'bill',
         islandText: `${b.name}${b.amount ? ' · ' + C.money(b.amount) : ''}`,
-        eyebrow: days < 0 ? t('Overdue · Bill') : days === 0 ? t('Due today · Bill') : t('Due tomorrow · Bill'),
+        eyebrow: su ? t('Snoozed until {t} ({m}m)', { t: clock(su), m: snzMins }) : days < 0 ? t('Overdue · Bill') : days === 0 ? t('Due today · Bill') : t('Due tomorrow · Bill'),
         title: `${b.name}${b.amount ? ' · ' + C.money(b.amount) : ''}`,
         sub: asg ? t('For {n} · Family backup', { n: asg }) : t('Family bill'),
-        pct: days < 0 ? 94 : days === 0 ? 80 : 58,
+        pct: su ? 45 : days < 0 ? 94 : days === 0 ? 80 : 58,
+        snoozed: !!su,
         cta: t('Paid'),
         act: 'blPay',
         data: { id: b.id },
-        secCta: t('Open'),
-        secAct: 'goto',
-        secData: { to: 'bills' },
+        secCta: su && linkedRem ? t('Wake') : linkedRem ? t('1h') : t('Open'),
+        secAct: su && linkedRem ? 'bellUnsnooze' : linkedRem ? 'bellSnooze' : 'goto',
+        secData: su && linkedRem ? { id: linkedRem.id } : linkedRem ? { id: linkedRem.id, m: '60' } : { to: 'bills' },
       });
     }
   }
 
-  // 4. Other active fired reminders
+  // 4. Other active/snoozed fired reminders
   for (const a of D.attention()) {
     if (a.k !== 'done') continue;
     const r = a.r;
     if (r.d?.medId || r.d?.finId || r.d?.billId) continue;
+    const su = a.snoozedUntil;
+    const snzMins = su ? Math.max(1, Math.ceil((su - now) / 60e3)) : 0;
     const minsAgo = r.firedAt ? Math.max(0, Math.round((now - r.firedAt) / 60e3)) : 0;
     const asg = r.d?.assignedTo ? firstName(r.d.assignedTo) : '';
     out.push({
       id: 'la_rem_' + r.id,
+      recId: r.id,
       kind: r.d?.tpl === 'pet' ? 'pet' : 'misc',
-      islandText: String(r.d?.text || '').slice(0, 22),
-      eyebrow: minsAgo > 0 ? t('{m}m ago · Reminder', { m: minsAgo }) : t('Due now · Reminder'),
+      islandText: su ? `${String(r.d?.text || '').slice(0, 16)} · ${snzMins}m` : String(r.d?.text || '').slice(0, 22),
+      eyebrow: su ? t('Snoozed until {t} ({m}m)', { t: clock(su), m: snzMins }) : minsAgo > 0 ? t('{m}m ago · Reminder', { m: minsAgo }) : t('Due now · Reminder'),
       title: String(r.d?.text || t('Reminder')),
       sub: asg ? t('For {n} · Family backup', { n: asg }) : (r.owner === S.me?.id ? t('Your reminder') : t('From {n}', { n: firstName(r.owner) })),
-      pct: Math.min(95, 55 + minsAgo * 2),
+      pct: su ? 40 : Math.min(95, 55 + minsAgo * 2),
+      snoozed: !!su,
       cta: t('Done'),
       act: 'bellAct',
       data: { id: r.id },
-      secCta: t('10m'),
-      secAct: 'bellSnooze',
-      secData: { id: r.id, m: '10' },
+      secCta: su ? t('Wake') : t('10m'),
+      secAct: su ? 'bellUnsnooze' : 'bellSnooze',
+      secData: su ? { id: r.id } : { id: r.id, m: '10' },
     });
   }
 
   return out.slice(0, 6);
 }
 
-/**
- * Compact Daylight Frosted Live Activity Strip Deck
- */
 export function renderSwiggyLiveDeck(cards = getActiveLiveCards()) {
   if (!cards.length) return '';
   const single = cards.length === 1;
@@ -145,9 +165,9 @@ export function renderSwiggyLiveDeck(cards = getActiveLiveCards()) {
     const th = TONES[c.kind] || TONES.misc;
     const dAttrs = Object.entries(c.data || {}).map(([k, v]) => `data-${k}="${esc(String(v))}"`).join(' ');
     const sAttrs = Object.entries(c.secData || {}).map(([k, v]) => `data-${k}="${esc(String(v))}"`).join(' ');
-    return `<div class="kh-live-card ${single ? 'single' : ''}" style="--la-ac:${th.ac};--la-ac2:${th.ac2};--la-aura:${th.aura};--la-ring:${th.ring};--la-txt:${th.txt}">
+    return `<div class="kh-live-card ${single ? 'single' : ''}" style="--la-ac:${th.ac};--la-ac2:${th.ac2};--la-aura:${th.aura};--la-ring:${th.ring};--la-txt:${th.txt};${c.snoozed ? 'opacity:.84' : ''}">
       <div class="row2" style="align-items:center;gap:10px">
-        <span class="ib ${th.tone}" style="width:34px;height:34px;border-radius:11px;flex-shrink:0">${icon(th.ic, 16, 2.2)}</span>
+        <span class="ib ${th.tone}" style="width:34px;height:34px;border-radius:11px;flex-shrink:0">${icon(c.snoozed ? 'clock' : th.ic, 16, 2.2)}</span>
         <div style="min-width:0;flex:1">
           <div class="kh-live-ey">${esc(c.eyebrow)}</div>
           <div class="kh-live-title">${esc(c.title)}</div>
@@ -164,9 +184,6 @@ export function renderSwiggyLiveDeck(cards = getActiveLiveCards()) {
   return `<div class="kh-live-deck">${html}</div>`;
 }
 
-/**
- * Compact Frosted Light Live Status Pill (Care header)
- */
 export function renderDynamicIslandPill() {
   const top = getActiveLiveCards()[0];
   if (!top) return '';
@@ -174,7 +191,7 @@ export function renderDynamicIslandPill() {
   return `<button type="button" class="kh-island-pill" data-a="openBell" style="--la-ac:${th.ac};--la-ring:${th.ring};--la-aura:${th.aura};--la-txt:${th.txt}">
     <span class="kh-island-dot" style="background:${th.ac}"></span>
     <span class="kh-island-txt">${esc(top.islandText)}</span>
-    <span class="kh-island-tag">${esc(t('Live'))}</span>
+    <span class="kh-island-tag">${esc(top.snoozed ? t('Snoozed') : t('Live'))}</span>
   </button>`;
 }
 

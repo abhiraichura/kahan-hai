@@ -1,10 +1,10 @@
 import { kv } from './db.js';
 import { Keyring } from './crypto.js';
 import { b64u } from './util.js';
-const V = typeof __V__ !== 'undefined' ? __V__ : 'dev', CACHE = 'kh-' + V;
+const V = typeof __V__ !== 'undefined' ? __V__ : 'dev', CACHE = 'loci-' + V;
 const SHELL = ['/', '/app.js?v=' + V, '/app.css?v=' + V, '/manifest.webmanifest', '/icons/icon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('kh-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => (k.startsWith('kh-') || k.startsWith('loci-')) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
@@ -145,7 +145,7 @@ function formatReminder(cat, d, p, sender, names = {}) {
     pet: 'Open Pet care to mark completed.',
     baby: 'Open Maternity & baby care to view details.',
   };
-  const title = titleByCat[cat] || (sender && p.o !== p._me ? `Reminder from ${sender}` : 'Kahan Hai · Live');
+  const title = titleByCat[cat] || (sender && p.o !== p._me ? `Reminder from ${sender}` : 'Loci · Live');
   const baseBody = text || fallbackBodyByCat[cat] || (sender ? `From ${sender} — tap to view.` : 'Tap to view details.');
   const body = asgName && !baseBody.includes(asgName) ? `${baseBody} · Assigned to ${asgName} (Family backup)` : baseBody;
   return { title, body, image: bannerForCat(cat) };
@@ -174,7 +174,7 @@ async function openPayloadRecord(k, p) {
 }
 
 async function describe(p) {
-  if (p.t === 'test') return { title: 'Kahan Hai', body: 'Notifications are working on this phone.', tag: 'kh-test', route: '/#/settings', actions: [] };
+  if (p.t === 'test') return { title: 'Loci', body: 'Notifications are working on this phone.', tag: 'loci-test', route: '/#/settings', actions: [] };
   if (p.t === 'wrap') return { title: 'Today at home', body: `${p.things} things moved, ${p.done} reminders done.`, tag: 'wrap', route: '/#/home', actions: [] };
 
   // Non-interval reminders reuse p.id as tag so 10-min nags replace/update instead of stacking duplicate banners.
@@ -320,9 +320,14 @@ self.addEventListener('notificationclick', (e) => {
 
     if (act === 'snooze_10' || act === 'snooze_15' || act === 'snooze_30' || act === 'snooze_60') {
       const mins = act === 'snooze_60' ? 60 : act === 'snooze_30' ? 30 : act === 'snooze_15' ? 15 : 10;
+      const until = Date.now() + mins * 60e3;
+      const aid = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
       if (hdrs && p.h && p.id) {
         await fetch(`/api/homes/${p.h}/records/${p.id}/snooze`, { method: 'POST', headers: hdrs, body: JSON.stringify({ minutes: mins }) }).catch(() => {});
       }
+      await queueAction('snooze', { ...p, mins, until }, aid);
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const w of wins) w.postMessage?.({ notifAction: 'snooze', data: { ...p, mins, until }, aid });
       return;
     }
 

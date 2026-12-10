@@ -41,12 +41,14 @@ views.settings = () => {
           <div class="cp" style="margin-top:8px;line-height:1.4">${esc(tierDesc)}</div>
         </div>
         ${hr}
+        ${rowT('cam', t('On-device Photo & Bill Scanner'), t('Scans receipts, bills & medicine strips locally in RAM — photos are never uploaded or saved.'), pill(t('100% local'), 'ok'))}
+        ${hr}
         ${rowT('lock', t('Document Vault isolation'), t('Aadhaar, PAN & Vault records are strictly blocked from all AI & Home Brain features.'), pill(t('Always locked'), 'ok'))}
       `);
     })()}
     ${card(t('Your privacy'), `<div style="padding:12px 0"><div class="bd" style="color:var(--ink2)">${esc(t('Everything you add is sealed on your phone before it is sent. We keep only scrambled data and cannot read your things, chat, memories or locations. Your phone number is stored as a one-way code.'))}</div></div>${hr}${rowT('upl', t('Download my data'), t('A readable copy of everything you can see'), `<button class="btn s g" data-a="exportData" type="button">${esc(t('Download'))}</button>`)}`)}
     ${card(t('Account'), `${rowT('out', t('Sign out'), t('Your recovery code opens your things again on any phone.'), `<button class="btn s g" data-a="askSignOut" type="button">${esc(t('Sign out'))}</button>`)}${hr}${owner ? rowT('trash', t('Delete this home'), t('Removes it for everyone, for good'), `<button class="btn s warn" data-a="askDelHome" type="button">${esc(t('Delete'))}</button>`) + hr : ''}${rowT('trash', t('Delete my account'), t('Removes you and everything you own'), `<button class="btn s warn" data-a="askDelMe" type="button">${esc(t('Delete'))}</button>`)}`)}
-    <div class="px cp" style="text-align:center;margin-top:20px">Kahan Hai · ${esc(t('Made for families'))}</div>`,
+    <div class="px cp" style="text-align:center;margin-top:20px">Loci · ${esc(t('Made for families'))}</div>`,
   };
 };
 Object.assign(A, {
@@ -69,7 +71,7 @@ Object.assign(A, {
   },
   exportData: () => {
     const out = { exported: new Date().toISOString(), home: homeName(), people: S.members.filter((m) => m.status === 'active').map((m) => m.name), rooms: D.rooms().map((r) => r.d), things: D.things().map((x) => ({ ...x.d, where: D.whereIs(x) })), memories: D.memories().map((x) => x.d), reminders: D.reminders().map((x) => ({ ...x.d, due: x.due, to: x.to })) };
-    saveFile(`kahan-hai-${dayKey()}.json`, JSON.stringify(out, null, 2)); toast(t('Downloaded'));
+    saveFile(`loci-${dayKey()}.json`, JSON.stringify(out, null, 2)); toast(t('Downloaded'));
   },
   askSignOut: () => openSheet('confirm', { title: t('Sign out?'), sub: t('To open your things again you will need your phone number and your recovery code.'), act: 'doSignOut', label: t('Sign out') }),
   doSignOut: async () => { closeSheet(); await signOut(false); go('home', true); },

@@ -397,9 +397,15 @@ views.remind = (p) => {
 };
 const REP_L = () => Object.fromEntries(REPEAT());
 function remRow(r) {
-  const ack = D.ackOf(r), pending = r.firedAt && !ack, own = r.owner === S.me.id;
+  const ack = D.ackOf(r), su = D.snoozedUntil(r), pending = r.firedAt && !ack && !su, own = r.owner === S.me.id;
   const repTxt = r.d.repeat === 'interval' && r.d.every ? t('Every {n} min', { n: r.d.every }) : (REP_L()[r.d.repeat || 'once'] || t('Once'));
-  const state = ack ? `<div class="row" style="gap:8px"><span class="pill ac">${icon('check', 13, 2.4)}${esc(t('Done {a}', { a: clock(ack) }))}</span>${r.to === S.me.id ? `<button class="btn s g" data-a="unackRem" data-id="${r.id}" type="button" style="padding:0 10px;height:28px;font-size:12px">${esc(t('Undo'))}</button>` : ''}</div>` : pending ? `<span class="pill mg">${esc(t('Waiting for Done'))}</span>` : `<span class="pill">${esc(r.due ? relDay(r.due) + ', ' + clockShort(r.due) : '')}</span>`;
+  const state = ack
+    ? `<div class="row" style="gap:8px"><span class="pill ok">${icon('check', 13, 2.4)}${esc(t('Done {a}', { a: clock(ack) }))}</span>${r.to === S.me.id ? `<button class="btn s g" data-a="unackRem" data-id="${r.id}" type="button" style="padding:0 10px;height:28px;font-size:12px">${esc(t('Undo'))}</button>` : ''}</div>`
+    : su
+      ? `<div class="row" style="gap:8px"><span class="pill ac">${icon('clock', 12, 2.2)}${esc(t('Snoozed until {t}', { t: clock(su) }))}</span><button class="btn s g" data-a="bellUnsnooze" data-id="${r.id}" type="button" style="padding:0 10px;height:28px;font-size:12px">${esc(t('Wake'))}</button></div>`
+      : pending
+        ? `<div class="row" style="gap:8px"><span class="pill mg">${esc(t('Waiting for Done'))}</span><button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="10" type="button" style="padding:0 10px;height:28px;font-size:12px">${esc(t('Snooze 10m'))}</button></div>`
+        : `<span class="pill">${esc(r.due ? relDay(r.due) + ', ' + clockShort(r.due) : '')}</span>`;
   return `<div class="gl card s"><div class="row2" style="align-items:flex-start"><div style="min-width:0"><div class="t2">${esc(r.d.text)}</div><div class="cp" style="margin-top:2px">${esc(repTxt)}${r.owner !== S.me.id ? ' · ' + esc(t('From {n}', { n: firstName(r.owner) })) : ''}</div></div>${own ? `<button class="gb" data-a="delRem" data-id="${r.id}" aria-label="${esc(t('Delete'))}" type="button" style="width:36px;height:36px">${icon('trash', 18, 2)}</button>` : ''}</div><div style="margin-top:10px">${state}</div></div>`;
 }
 Object.assign(A, {

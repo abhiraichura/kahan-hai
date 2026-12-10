@@ -102,6 +102,11 @@ export const noteFor = (userId) => {
   return mine || null;
 };
 export const ackOf = (r) => (r.ackedAt && (!r.firedAt || r.ackedAt >= r.firedAt) ? r.ackedAt : null);
+export const snoozedUntil = (r, nowTs = Date.now()) => {
+  if (!r || ackOf(r)) return null;
+  const su = Number(r.meta?.snoozedUntil || 0);
+  return su > nowTs ? su : null;
+};
 
 // ---------- Memory Bank
 export const MEM_TYPES = [
@@ -181,9 +186,16 @@ export function attention() {
   if (S.role !== 'child') for (const m of S.members.filter((x) => x.needs_key && x.status === 'active' && x.id !== S.me.id)) out.push({ k: 'key', m, text: t('{n} is on a new phone', { n: m.name }) });
   for (const m of needsMyYes()) out.push({ k: 'yes', mem: m, text: m.d.title });
   for (const m of didYouGo()) out.push({ k: 'went', mem: m, text: m.d.title });
+  const nowTs = Date.now();
   for (const r of reminders()
-    .filter((x) => isRemForMe(x) && x.firedAt && !ackOf(x) && !careDoneStateForReminder(x))
-    .sort((a, b) => (b.firedAt || 0) - (a.firedAt || 0))) out.push({ k: 'done', r, text: r.d.text });
+    .filter((x) => isRemForMe(x) && (x.firedAt || snoozedUntil(x, nowTs)) && !ackOf(x) && !careDoneStateForReminder(x))
+    .sort((a, b) => {
+      const as = snoozedUntil(a, nowTs) ? 1 : 0, bs = snoozedUntil(b, nowTs) ? 1 : 0;
+      if (as !== bs) return as - bs;
+      return (b.firedAt || 0) - (a.firedAt || 0);
+    })) {
+    out.push({ k: 'done', r, text: r.d.text, snoozedUntil: snoozedUntil(r, nowTs) });
+  }
   const firedMiscIds = new Set(out.filter((x) => x.k === 'done' && x.r?.d?.miscId).map((x) => x.r.d.miscId));
   for (const r of [...S.rec.values()].filter((x) => x.kind === 'care' && x.d?.mod === 'misc' && x.d.pinned && !x.d.done && !firedMiscIds.has(x.id))) {
     out.push({ k: 'misc', m: { ...r.d, id: r.id, owner: r.owner }, text: r.d.title });
@@ -210,7 +222,7 @@ export function receivedHistory() {
         doneAt = ackInfo.at;
         doneBy = ackInfo.by || '';
       }
-      return { r, at: r.firedAt || doneAt || r.updated, doneAt, doneBy };
+      return { r, at: r.firedAt || doneAt || r.updated, doneAt, doneBy, snoozedUntil: doneAt ? null : snoozedUntil(r) };
     })
     .sort((a, b) => b.at - a.at)
     .slice(0, 30);

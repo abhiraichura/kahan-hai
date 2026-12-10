@@ -1,4 +1,4 @@
-// Kahan Hai — Complete Daylight Liquid Glass Design System (v3)
+// Loci — Complete Daylight Liquid Glass Design System (v3)
 // Unified styling across ALL screens (Home, Care, Family, Chat, Memory, Rooms, Staff, Auth, Invite, Plans, Settings).
 // Zero-Gravity Orbital Ring styling is exclusive to the Homepage.
 const CSS = `

@@ -23,11 +23,25 @@ async function applyNotifAction(act, p, aid) {
     if (handledAids.has(aid)) return;
     handledAids.add(aid);
   }
-  // 1. Optimistic immediate update so Home screen removes the reminder on the very first frame
+  // 1. Handle snooze from push notification cleanly (do NOT mark as acked!)
   const nowTs = Date.now();
+  if (act === 'snooze') {
+    const until = Number(p?.until) || (nowTs + (Number(p?.mins) || 10) * 60e3);
+    if (p?.id) {
+      const rec = S.rec.get(p.id);
+      if (rec) { rec.ackedAt = null; rec.nagAt = until; rec.meta = { ...(rec.meta || {}), snoozedUntil: until, snoozedBy: S.me?.id || '' }; }
+      const sr = S.sealed.get(p.id);
+      if (sr) { sr.acked_at = null; sr.nag_at = until; sr.meta = { ...(sr.meta || {}), snoozedUntil: until, snoozedBy: S.me?.id || '' }; }
+    }
+    emit();
+    const { clock } = await import('./util.js');
+    toast(t('Snoozed until {t}', { t: clock(until) }));
+    return;
+  }
+  // 2. Optimistic immediate update so Home screen removes completed reminder on the very first frame
   if (p?.id) {
     const rec = S.rec.get(p.id);
-    if (rec) { rec.ackedAt = nowTs; rec.ackedBy = S.me?.id || ''; }
+    if (rec) { rec.ackedAt = nowTs; rec.ackedBy = S.me?.id || ''; rec.nagAt = null; if (rec.meta) { delete rec.meta.snoozedUntil; delete rec.meta.snoozedBy; } }
     S.acks = [{ rec_id: p.id, user_id: S.me?.id, at: nowTs }, ...(S.acks || []).filter((a) => !(a.rec_id === p.id && a.user_id === S.me?.id))];
     emit();
   }
@@ -155,5 +169,31 @@ navigator.serviceWorker?.addEventListener('message', async (e) => {
     openSheet('bell');
   }
 });
+// Keep countdowns, snooze timers, and relative times live while the app is open
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || S.stage !== 'ready' || !S.hid) return;
+  const nowTs = Date.now();
+  let wokeAny = false, hasActive = false;
+  for (const r of S.rec.values()) {
+    if (r.kind !== 'reminder') continue;
+    const su = Number(r.meta?.snoozedUntil || 0);
+    if (su > 0 && su <= nowTs) {
+      delete r.meta.snoozedUntil;
+      delete r.meta.snoozedBy;
+      r.firedAt = nowTs;
+      wokeAny = true;
+    } else if (su > nowTs || (r.firedAt && !r.ackedAt)) {
+      hasActive = true;
+    }
+  }
+  if (wokeAny) {
+    emit();
+    syncRecords().catch(() => {});
+  } else if (hasActive) {
+    emit();
+  }
+}, 15000);
+
+try { document.title = 'Loci'; } catch {}
 if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') window.__S = S;
 start();

@@ -180,7 +180,7 @@ export const activeMembers = () => S.members.filter((m) => m.status === 'active'
 
 // ---------- records (sealed on the phone, decrypted into S.rec)
 async function decrypt(row) {
-  try { const d = await S.kr.openRecord(S.hid, row.id, row); return { id: row.id, kind: row.kind, owner: row.owner_id, aud: row.aud, ver: row.ver, meta: row.meta || {}, due: row.due, to: row.to_user, firedAt: row.fired_at, ackedAt: row.acked_at, rev: row.rev, created: row.created_at, updated: row.updated_at, d }; }
+  try { const d = await S.kr.openRecord(S.hid, row.id, row); return { id: row.id, kind: row.kind, owner: row.owner_id, aud: row.aud, ver: row.ver, meta: row.meta || {}, due: row.due, to: row.to_user, firedAt: row.fired_at, ackedAt: row.acked_at, nagAt: row.nag_at || null, nagLeft: row.nag_left || 0, rev: row.rev, created: row.created_at, updated: row.updated_at, d }; }
   catch { return null; }
 }
 async function ingest(items) {
@@ -243,7 +243,7 @@ export async function putRecord(kind, id, obj, o = {}) {
   const hid = S.hid, aud = o.aud || 'home';
   const sealed = await S.kr.sealRecord(hid, id, obj, aud, S.members.filter((m) => m.status === 'active'));
   const prev = S.rec.get(id), nowTs = Date.now();
-  const localRec = { id, kind, owner: prev?.owner || S.me.id, aud, ver: sealed.ver, meta: o.meta || {}, due: o.due ?? null, to: o.to || null, firedAt: null, ackedAt: null, rev: prev?.rev || 0, created: prev?.created || nowTs, updated: nowTs, d: obj };
+  const localRec = { id, kind, owner: prev?.owner || S.me.id, aud, ver: sealed.ver, meta: o.meta || {}, due: o.due ?? null, to: o.to || null, firedAt: null, ackedAt: null, nagAt: null, nagLeft: 0, rev: prev?.rev || 0, created: prev?.created || nowTs, updated: nowTs, d: obj };
   S.rec.set(id, localRec);
   emit();
   try {
@@ -327,18 +327,32 @@ async function onWs(m) {
   else if (m.t === 'ack') {
     S.acks = [{ rec_id: m.id, user_id: m.u, at: m.at }, ...(S.acks || []).filter((a) => !(a.rec_id === m.id && a.user_id === m.u))];
     const r = S.rec.get(m.id);
-    if (r) { r.ackedAt = m.at; r.ackedBy = m.u; }
+    if (r) { r.ackedAt = m.at; r.ackedBy = m.u; r.nagAt = null; if (r.meta) { delete r.meta.snoozedUntil; delete r.meta.snoozedBy; } }
     const sr = S.sealed.get(m.id);
-    if (sr) sr.acked_at = m.at;
+    if (sr) { sr.acked_at = m.at; sr.nag_at = null; if (sr.meta) { delete sr.meta.snoozedUntil; delete sr.meta.snoozedBy; } }
     saveCache(); emit();
   }
   else if (m.t === 'unack') {
     const r = S.rec.get(m.id);
     const isFam = r?.aud === 'home' || r?.d?.notify === 'family' || !!r?.meta?.to_users;
-    if (r) { r.ackedAt = null; r.ackedBy = null; }
+    if (r) { r.ackedAt = null; r.ackedBy = null; r.nagAt = null; if (r.meta) { delete r.meta.snoozedUntil; delete r.meta.snoozedBy; } }
     const sr = S.sealed.get(m.id);
-    if (sr) sr.acked_at = null;
+    if (sr) { sr.acked_at = null; sr.nag_at = null; if (sr.meta) { delete sr.meta.snoozedUntil; delete sr.meta.snoozedBy; } }
     S.acks = (S.acks || []).filter((a) => !(a.rec_id === m.id && (isFam || a.user_id === m.u)));
+    saveCache(); emit();
+  }
+  else if (m.t === 'snooze') {
+    const r = S.rec.get(m.id);
+    if (r) { r.ackedAt = null; r.nagAt = m.until; r.meta = { ...(r.meta || {}), snoozedUntil: m.until, snoozedBy: m.u }; }
+    const sr = S.sealed.get(m.id);
+    if (sr) { sr.acked_at = null; sr.nag_at = m.until; sr.meta = { ...(sr.meta || {}), snoozedUntil: m.until, snoozedBy: m.u }; }
+    saveCache(); emit();
+  }
+  else if (m.t === 'unsnooze') {
+    const r = S.rec.get(m.id);
+    if (r) { r.ackedAt = null; r.nagAt = null; if (m.firedAt) r.firedAt = m.firedAt; if (r.meta) { delete r.meta.snoozedUntil; delete r.meta.snoozedBy; } }
+    const sr = S.sealed.get(m.id);
+    if (sr) { sr.acked_at = null; sr.nag_at = null; if (m.firedAt) sr.fired_at = m.firedAt; if (sr.meta) { delete sr.meta.snoozedUntil; delete sr.meta.snoozedBy; } }
     saveCache(); emit();
   }
   else if (m.t === 'loc') { if (m.ct == null) S.live.delete(m.u); else { try { S.live.set(m.u, { ...(await S.kr.openHome(S.hid, m.ver, m.ct, 'live', m.u)), at: m.at }); } catch {} } emit(); }

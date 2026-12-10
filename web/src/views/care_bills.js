@@ -1,4 +1,4 @@
-import { S, emit, toast, undoToast } from '../state.js';
+import { S, emit, toast, undoToast, firstName } from '../state.js';
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, backBar, field, input, select, seg, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
@@ -24,7 +24,7 @@ views.bills = () => {
       tone: dueThisMonth ? 'amber' : 'green',
     }) : '';
     body = `${billsHero}
-      <div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${bills.length ? bills.map((b) => `<div class="gl card s"><div class="row2"><button style="flex:1;text-align:left;min-width:0" data-a="blEdit" data-id="${b.id}" type="button"><div class="t2">${esc(b.name)}</div><div class="cp">${esc([b.amount != null ? C.money(b.amount) : '', t(C.BILL_EVERY[b.every] || 'Monthly'), b.note].filter(Boolean).join(' · '))}</div></button>${bPill(b)}</div>
+      <div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${bills.length ? bills.map((b) => `<div class="gl card s"><div class="row2"><button style="flex:1;text-align:left;min-width:0" data-a="blEdit" data-id="${b.id}" type="button"><div class="t2">${esc(b.name)}</div><div class="cp">${esc([b.amount != null ? C.money(b.amount) : '', t(C.BILL_EVERY[b.every] || 'Monthly'), b.assignedTo ? t('For {n}', { n: firstName(b.assignedTo) }) : '', b.note].filter(Boolean).join(' · '))}</div></button>${bPill(b)}</div>
         <div class="row" style="gap:8px;margin-top:10px">${!b.done ? `<button class="btn s ac" data-a="blPay" data-id="${b.id}" type="button">${icon('check', 15, 2.4)}${esc(t('Mark paid'))}</button>` : ''}${(b.paid?.length || b.done) ? `<button class="btn s g" data-a="blUndo" data-id="${b.id}" type="button">${esc(t('Undo paid'))}</button>` : ''}<button class="btn s g" data-a="blEdit" data-id="${b.id}" type="button">${esc(t('Edit'))}</button></div></div>`).join('') : empty('card', t('No bills added yet'), t('Electricity, Wi-Fi, rent, society maintenance, insurance — with automatic reminders.'), btn(t('Add a bill'), 'blAdd', { cls: 'ac' }))}</div>`;
   } else if (tab === 'occasions') {
     body = `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${occs.length ? occs.map((o) => `<div class="gl card s row2"><button style="flex:1;text-align:left" data-a="ocEdit" data-id="${o.id}" type="button"><div class="t2">${esc(o.title)}</div><div class="cp">${esc(C.fmtDate(o.nextDate))} · ${esc(C.relDate(o.nextDate))}${o.note ? ' · ' + esc(o.note) : ''}</div></button><button class="gb" data-a="ocDel" data-id="${o.id}" type="button" style="width:36px;height:36px">${icon('trash', 17, 2)}</button></div>`).join('') : empty('gift', t('No birthdays or anniversaries yet'), t('Add family birthdays and anniversaries so you never miss one.'), btn(t('Add occasion'), 'ocAdd', { cls: 'ac' }))}</div>`;
