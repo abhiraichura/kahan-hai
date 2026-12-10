@@ -102,12 +102,12 @@ sheets.fnForm = (sh) => {
 
 Object.assign(A, {
   finAdd: () => {
-    resetF({ fnf_kind: 'cc', fnf_name: '', fnf_bank: '', fnf_amt: '', fnf_due: C.todayStr(), fnf_every: 'month', fnf_epaid: '0', fnf_etot: '', fnf_lead: '3', fnf_auto: false, fnf_notify: 'me', fnf_note: '' });
+    resetF({ ...S.ui.f, fnf_kind: 'cc', fnf_name: '', fnf_bank: '', fnf_amt: '', fnf_due: C.todayStr(), fnf_every: 'month', fnf_epaid: '0', fnf_etot: '', fnf_lead: '3', fnf_auto: false, fnf_notify: 'me', fnf_note: '' });
     openSheet('fnForm');
   },
   finEdit: (d) => {
     const f = C.careById(d.id)?.d; if (!f) return;
-    resetF({ fnf_kind: f.kind || 'cc', fnf_name: f.name, fnf_bank: f.bank || '', fnf_amt: String(f.amount || 0), fnf_due: f.due, fnf_every: f.every || 'month', fnf_epaid: String(f.emisPaid || 0), fnf_etot: f.emisTotal ? String(f.emisTotal) : '', fnf_lead: String(f.lead ?? 3), fnf_auto: !!f.autoPay, fnf_notify: f.notify || 'me', fnf_note: f.note || '' });
+    resetF({ ...S.ui.f, fnf_kind: f.kind || 'cc', fnf_name: f.name, fnf_bank: f.bank || '', fnf_amt: String(f.amount || 0), fnf_due: f.due, fnf_every: f.every || 'month', fnf_epaid: String(f.emisPaid || 0), fnf_etot: f.emisTotal ? String(f.emisTotal) : '', fnf_lead: String(f.lead ?? 3), fnf_auto: !!f.autoPay, fnf_notify: f.notify || 'me', fnf_note: f.note || '' });
     openSheet('fnForm', { id: d.id });
   },
   finSave: async () => {

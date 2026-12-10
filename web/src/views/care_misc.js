@@ -100,12 +100,12 @@ sheets.msForm = (sh) => {
 
 Object.assign(A, {
   msAdd: () => {
-    resetF({ msf_title: '', msf_em: '🔔', msf_tone: 'lav', msf_date: C.todayStr(), msf_time: '', msf_rep: 'once', msf_every: '30', msf_not: 'me', msf_pin: true, msf_note: '' });
+    resetF({ ...S.ui.f, msf_title: '', msf_em: '🔔', msf_tone: 'lav', msf_date: C.todayStr(), msf_time: '', msf_rep: 'once', msf_every: '30', msf_not: 'me', msf_pin: true, msf_note: '' });
     openSheet('msForm');
   },
   msEdit: (d) => {
     const m = C.miscById(d.id); if (!m) return;
-    resetF({ msf_title: m.title, msf_em: m.emoji || '🔔', msf_tone: m.tone || 'lav', msf_date: m.date || '', msf_time: m.time || '', msf_rep: m.repeat || 'once', msf_every: String(m.every || 30), msf_not: m.notify || 'me', msf_pin: !!m.pinned, msf_note: m.note || '' });
+    resetF({ ...S.ui.f, msf_title: m.title, msf_em: m.emoji || '🔔', msf_tone: m.tone || 'lav', msf_date: m.date || '', msf_time: m.time || '', msf_rep: m.repeat || 'once', msf_every: String(m.every || 30), msf_not: m.notify || 'me', msf_pin: !!m.pinned, msf_note: m.note || '' });
     openSheet('msForm', { id: m.id });
   },
   msSave: async () => {

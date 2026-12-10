@@ -116,8 +116,8 @@ sheets.erLogBuy = () => sheetFrame(`<div class="row2"><div class="t1">${esc(t('Z
   <div style="margin-top:16px">${btn(t('Save to Groceries & Food'), 'erLogBuySave', { cls: 'w ac' })}</div>`);
 
 Object.assign(A, {
-  erAdd: () => { resetF({ ef_title: '', ef_kind: 'buy', ef_urg: '2', ef_place: '', ef_who: '', ef_due: '', ef_note: '' }); openSheet('erForm'); },
-  erEdit: (d) => { const e = C.careById(d.id)?.d; if (!e) return; resetF({ ef_title: e.title, ef_kind: e.kind, ef_urg: String(e.urgency), ef_place: e.place, ef_who: e.who, ef_due: e.due, ef_note: e.note }); openSheet('erForm', { id: d.id }); },
+  erAdd: () => { resetF({ ...S.ui.f, ef_title: '', ef_kind: 'buy', ef_urg: '2', ef_place: '', ef_who: '', ef_due: '', ef_note: '' }); openSheet('erForm'); },
+  erEdit: (d) => { const e = C.careById(d.id)?.d; if (!e) return; resetF({ ...S.ui.f, ef_title: e.title, ef_kind: e.kind, ef_urg: String(e.urgency), ef_place: e.place, ef_who: e.who, ef_due: e.due, ef_note: e.note }); openSheet('erForm', { id: d.id }); },
   erSave: async () => { const title = F('ef_title', '').trim(); if (!title) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveErrand(id, { title, kind: F('ef_kind', 'buy'), urgency: +F('ef_urg', 2), place: F('ef_place', ''), who: F('ef_who', ''), due: F('ef_due', ''), note: F('ef_note', '') }); toast(t('Saved')); },
   erDel: async (d) => { closeSheet(); await C.delCare(d.id); toast(t('Deleted')); },
   erToggle: async (d) => {
@@ -131,7 +131,7 @@ Object.assign(A, {
     toast(who ? t('Claimed — family can see you’re grabbing it') : t('Unclaimed'));
   },
   erLogBuyOpen: (d) => {
-    resetF({ elb_name: d.title || '', elb_price: '', elb_cat: 'Other', elb_store: d.place || '', elb_exp: '' });
+    resetF({ ...S.ui.f, elb_name: d.title || '', elb_price: '', elb_cat: 'Other', elb_store: d.place || '', elb_exp: '' });
     openSheet('erLogBuy');
   },
   erLogBuySave: async () => {

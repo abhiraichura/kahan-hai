@@ -173,7 +173,7 @@ Object.assign(A, {
   bbMode: async (d) => { setF('bb_mode', d.v); await C.saveBabyProfile({ mode: d.v }); emit(); },
   bbSetupOpen: () => {
     const p = C.babyProfileDoc();
-    resetF({ bbs_mom: p.momName || '', bbs_edd: p.edd || '', bbs_doc: p.doctor || '', bbs_dph: p.doctorPhone || '', bbs_bname: p.babyName || '', bbs_dob: p.babyDob || '', bbs_bwt: p.birthWeight || '', bbs_ped: p.pediatrician || '', bbs_pph: p.pedPhone || '' });
+    resetF({ ...S.ui.f, bbs_mom: p.momName || '', bbs_edd: p.edd || '', bbs_doc: p.doctor || '', bbs_dph: p.doctorPhone || '', bbs_bname: p.babyName || '', bbs_dob: p.babyDob || '', bbs_bwt: p.birthWeight || '', bbs_ped: p.pediatrician || '', bbs_pph: p.pedPhone || '' });
     openSheet('bbSetup');
   },
   bbSetupSave: async () => {
@@ -192,7 +192,7 @@ Object.assign(A, {
     const id = await C.addBabyLog({ kind: d.k });
     undoToast(t('Logged!'), () => C.deleteBabyLog(id));
   },
-  bbLogOpen: (d) => { resetF({ bbl_amt: '', bbl_note: '' }); openSheet('bbLog', { k: d.k }); },
+  bbLogOpen: (d) => { resetF({ ...S.ui.f, bbl_amt: '', bbl_note: '' }); openSheet('bbLog', { k: d.k }); },
   bbLogSave: async (d) => {
     closeSheet();
     const id = await C.addBabyLog({ kind: d.k, amount: F('bbl_amt', ''), detail: F('bbl_note', '') });
@@ -204,7 +204,7 @@ Object.assign(A, {
     if (on) undoToast(t('Vaccine marked given'), () => C.toggleBabyVaccine(d.id));
     else toast(t('Reverted'));
   },
-  bbMileAdd: (d) => { resetF({ bbm_title: '', bbm_date: C.todayStr(), bbm_wt: '', bbm_ht: '', bbm_note: '' }); openSheet('bbMile', { k: d.k || 'milestone' }); },
+  bbMileAdd: (d) => { resetF({ ...S.ui.f, bbm_title: '', bbm_date: C.todayStr(), bbm_wt: '', bbm_ht: '', bbm_note: '' }); openSheet('bbMile', { k: d.k || 'milestone' }); },
   bbMileSave: async (d) => {
     const title = F('bbm_title', '').trim();
     if (!title) return;

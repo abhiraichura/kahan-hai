@@ -70,24 +70,24 @@ sheets.tdForm = (sh) => {
 };
 
 Object.assign(A, {
-  blAdd: () => { resetF({ bf_name: '', bf_amt: '', bf_every: 'month', bf_due: C.todayStr(), bf_lead: '2', bf_note: '' }); openSheet('blForm'); },
-  blEdit: (d) => { const b = C.careById(d.id)?.d; if (!b) return; resetF({ bf_name: b.name, bf_amt: b.amount == null ? '' : String(b.amount), bf_every: b.every, bf_due: b.due, bf_lead: String(b.lead ?? 2), bf_note: b.note || '' }); openSheet('blForm', { id: d.id }); },
+  blAdd: () => { resetF({ ...S.ui.f, bf_name: '', bf_amt: '', bf_every: 'month', bf_due: C.todayStr(), bf_lead: '2', bf_note: '' }); openSheet('blForm'); },
+  blEdit: (d) => { const b = C.careById(d.id)?.d; if (!b) return; resetF({ ...S.ui.f, bf_name: b.name, bf_amt: b.amount == null ? '' : String(b.amount), bf_every: b.every, bf_due: b.due, bf_lead: String(b.lead ?? 2), bf_note: b.note || '' }); openSheet('blForm', { id: d.id }); },
   blSave: async () => { const name = F('bf_name', '').trim(); if (!name) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveBill(id, { name, amount: F('bf_amt', ''), every: F('bf_every', 'month'), due: F('bf_due', C.todayStr()), lead: +F('bf_lead', 2), note: F('bf_note', '') }); toast(t('Bill saved & reminder set')); },
   blPay: async (d) => { await C.payBill(d.id); undoToast(t('Marked paid'), () => C.undoPayBill(d.id)); },
   blUndo: async (d) => { if (await C.undoPayBill(d.id)) toast(t('Payment reverted')); },
   blDel: async (d) => { closeSheet(); await C.delCare(d.id); await C.syncCarePush(d.id, { at: null }); toast(t('Deleted')); },
-  ocAdd: () => { resetF({ of_title: '', of_kind: 'birthday', of_date: C.todayStr(), of_note: '' }); openSheet('ocForm'); },
-  ocEdit: (d) => { const o = C.careById(d.id)?.d; if (!o) return; resetF({ of_title: o.title, of_kind: o.kind, of_date: o.date, of_note: o.note }); openSheet('ocForm', { id: d.id }); },
+  ocAdd: () => { resetF({ ...S.ui.f, of_title: '', of_kind: 'birthday', of_date: C.todayStr(), of_note: '' }); openSheet('ocForm'); },
+  ocEdit: (d) => { const o = C.careById(d.id)?.d; if (!o) return; resetF({ ...S.ui.f, of_title: o.title, of_kind: o.kind, of_date: o.date, of_note: o.note }); openSheet('ocForm', { id: d.id }); },
   ocSave: async () => { const title = F('of_title', '').trim(); if (!title) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveOccasion(id, { title, kind: F('of_kind', 'birthday'), date: F('of_date', C.todayStr()), note: F('of_note', '') }); toast(t('Saved')); },
   ocDel: async (d) => { await C.delCare(d.id); await C.syncCarePush(d.id, { at: null }); toast(t('Deleted')); },
   tdAdd: () => {
     const d = new Date(Date.now() + 2 * 60e3), hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
-    resetF({ tf_title: '', tf_date: C.todayStr(d), tf_time: `${hh}:${mm}`, tf_rep: 'once', tf_every: '20', tf_dur: '0', tf_note: '' });
+    resetF({ ...S.ui.f, tf_title: '', tf_date: C.todayStr(d), tf_time: `${hh}:${mm}`, tf_rep: 'once', tf_every: '20', tf_dur: '0', tf_note: '' });
     openSheet('tdForm');
   },
   tdEdit: (d) => {
     const r = C.careById(d.id)?.d; if (!r) return;
-    resetF({ tf_title: r.title, tf_date: r.date, tf_time: r.time || '09:00', tf_rep: r.repeat || 'once', tf_every: String(r.every || 20), tf_dur: String(r.forHours || 0), tf_note: r.note || '' });
+    resetF({ ...S.ui.f, tf_title: r.title, tf_date: r.date, tf_time: r.time || '09:00', tf_rep: r.repeat || 'once', tf_every: String(r.every || 20), tf_dur: String(r.forHours || 0), tf_note: r.note || '' });
     openSheet('tdForm', { id: d.id });
   },
   tdSave: async () => {

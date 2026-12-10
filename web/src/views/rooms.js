@@ -71,7 +71,7 @@ Object.assign(A, {
   refresh: () => emit(),
   openAdd: (d) => {
     const th = d.id && D.thingById(d.id); S.ui.photo = null;
-    resetF(th ? blankAdd({ ...th.d, aud: th.aud }) : blankAdd({ room: d.room, name: d.q || '' }));
+    resetF({ ...S.ui.f, ...(th ? blankAdd({ ...th.d, aud: th.aud }) : blankAdd({ room: d.room, name: d.q || '' })) });
     openSheet('add', { id: th?.id });
   },
   addNamed: (d) => { A.openAdd({ q: d.q || F('q', '') || F('askq', '') }); },
@@ -97,7 +97,7 @@ Object.assign(A, {
   askDelThing: (d) => openSheet('confirm', { title: t('Delete this thing?'), sub: t('It will be removed for everyone who can see it.'), act: 'delThing', id: d.id, label: t('Delete') }),
   delThing: async (d) => { const th = D.thingById(d.id); closeSheet(); if (th?.d.photo) delBlob(th.d.photo); await deleteRecord(d.id); await deleteRecord('exp_' + d.id).catch(() => {}); go('home', true); toast(t('Deleted')); },
   toggleLow: async (d) => { const th = D.thingById(d.id); await D.saveThing(th.id, { ...th.d, low: !th.d.low }, th.aud); toast(th.d.low ? t('Good') : t('The family will see it needs buying')); },
-  openMove: (d) => { const th = D.thingById(d.id); resetF({ m_room: th.d.room, m_shelf: th.d.shelf }); openSheet('move', { id: d.id }); },
+  openMove: (d) => { const th = D.thingById(d.id); resetF({ ...S.ui.f, m_room: th.d.room, m_shelf: th.d.shelf }); openSheet('move', { id: d.id }); },
   doMove: async () => {
     const th = D.thingById(S.ui.sheet.id), room = D.roomById(F('m_room')), shelves = D.shelvesOf(room), shelf = shelves.includes(F('m_shelf')) ? F('m_shelf') : shelves[0];
     closeSheet(); await D.moveThing(th, room.id, shelf); toast(t('Moved. The family can see where it is now.'));
@@ -129,10 +129,10 @@ sheets.rooms = () => {
     <div style="margin-top:14px">${btn(t('Add this room'), 'addCustom', { cls: 'w g', dis: !F('r_name', '').trim(), needs: 'r_name' })}</div>${meter('rooms')}`);
 };
 Object.assign(A, {
-  openRooms: () => { resetF({}); openSheet('rooms'); },
+  openRooms: () => { resetF({ ...S.ui.f, rm_name: '', rm_sh: '' }); openSheet('rooms'); },
   addPreset: async (d) => { await D.addPresetRoom(D.presetByKey(d.k)); toast(t('Added')); },
   addCustom: async () => { const n = F('r_name', '').trim(); if (!n) return; const sh = F('r_shelves', '').split(',').map((x) => x.trim()).filter(Boolean); await D.addCustomRoom(n, sh); setF('r_name', ''); setF('r_shelves', ''); toast(t('Added')); },
-  roomSettings: (d) => { const r = D.roomById(d.id); resetF({ rs_name: D.roomName(r), rs_shelves: D.shelvesOf(r).join(', ') }); openSheet('roomEdit', { id: d.id }); },
+  roomSettings: (d) => { const r = D.roomById(d.id); resetF({ ...S.ui.f, rs_name: D.roomName(r), rs_shelves: D.shelvesOf(r).join(', ') }); openSheet('roomEdit', { id: d.id }); },
   saveRoom: async () => {
     const r = D.roomById(S.ui.sheet.id), name = F('rs_name', '').trim() || D.roomName(r), shelves = F('rs_shelves', '').split(',').map((x) => x.trim()).filter(Boolean);
     const things = D.thingsIn(r.id), lost = new Set(things.map((x) => x.d.shelf).filter((s) => s && !shelves.includes(s)));

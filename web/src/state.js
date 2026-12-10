@@ -327,17 +327,17 @@ async function onWs(m) {
   else if (m.t === 'ack') {
     S.acks = [{ rec_id: m.id, user_id: m.u, at: m.at }, ...(S.acks || []).filter((a) => !(a.rec_id === m.id && a.user_id === m.u))];
     const r = S.rec.get(m.id);
-    if (r) { r.ackedAt = m.at; r.ackedBy = m.u; r.nagAt = null; if (r.meta) { delete r.meta.snoozedUntil; delete r.meta.snoozedBy; } }
+    if (r) { r.ackedAt = m.at; r.ackedBy = m.u; r.nagAt = null; if (m.due !== undefined) r.due = m.due; if (r.meta) { delete r.meta.snoozedUntil; delete r.meta.snoozedBy; } }
     const sr = S.sealed.get(m.id);
-    if (sr) { sr.acked_at = m.at; sr.nag_at = null; if (sr.meta) { delete sr.meta.snoozedUntil; delete sr.meta.snoozedBy; } }
+    if (sr) { sr.acked_at = m.at; sr.nag_at = null; if (m.due !== undefined) sr.due = m.due; if (sr.meta) { delete sr.meta.snoozedUntil; delete sr.meta.snoozedBy; } }
     saveCache(); emit();
   }
   else if (m.t === 'unack') {
     const r = S.rec.get(m.id);
     const isFam = r?.aud === 'home' || r?.d?.notify === 'family' || !!r?.meta?.to_users;
-    if (r) { r.ackedAt = null; r.ackedBy = null; r.nagAt = null; if (r.meta) { delete r.meta.snoozedUntil; delete r.meta.snoozedBy; } }
+    if (r) { r.ackedAt = null; r.ackedBy = null; r.nagAt = null; if (m.due !== undefined) r.due = m.due; if (r.meta) { delete r.meta.snoozedUntil; delete r.meta.snoozedBy; } }
     const sr = S.sealed.get(m.id);
-    if (sr) { sr.acked_at = null; sr.nag_at = null; if (sr.meta) { delete sr.meta.snoozedUntil; delete sr.meta.snoozedBy; } }
+    if (sr) { sr.acked_at = null; sr.nag_at = null; if (m.due !== undefined) sr.due = m.due; if (sr.meta) { delete sr.meta.snoozedUntil; delete sr.meta.snoozedBy; } }
     S.acks = (S.acks || []).filter((a) => !(a.rec_id === m.id && (isFam || a.user_id === m.u)));
     saveCache(); emit();
   }

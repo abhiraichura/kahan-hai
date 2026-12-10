@@ -141,21 +141,43 @@ function canActOnReminder(r, meta, uid) {
 }
 export async function ack(c) {
   const { env, user } = c, hid = c.params.h; await getMember(env, hid, user.id);
+  let b = {}; try { b = await readJson(c.req); } catch {}
   const r = await readableRecord(env, hid, c.params.id);
   let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
   if (!canActOnReminder(r, meta, user.id)) throw new HttpError(403, 'This reminder is for someone else');
   delete meta.snoozedUntil;
   delete meta.snoozedBy;
-  const t = now(), rev = await nextSeq(env, hid), metaJson = JSON.stringify(meta);
-  const updateSql = (meta.repeat === 'interval' || meta.stopOnAck)
-    ? 'UPDATE records SET meta = ?, due = NULL, acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?'
-    : 'UPDATE records SET meta = ?, acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?';
-  await env.DB.batch([
-    env.DB.prepare(updateSql).bind(metaJson, t, rev, t, hid, r.id),
-    env.DB.prepare('INSERT OR REPLACE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t),
-  ]);
-  await notifyHub(env, hid, { t: 'ack', id: r.id, u: user.id, at: t, rev }, c.ctx);
-  return json({ ok: true, at: t, by: user.id });
+  const t = now(), rev = await nextSeq(env, hid);
+  const advBefore = Number(b?.advanceBefore || 0);
+  let nextDueVal = r.due;
+  let dueChanged = false;
+  if (meta.repeat === 'interval' || meta.stopOnAck) {
+    nextDueVal = null;
+    dueChanged = true;
+  } else if (advBefore > 0 && r.due != null && r.due <= advBefore) {
+    meta.prevDue = r.due;
+    if (meta.repeat && meta.repeat !== 'once') {
+      const { nextDue } = await import('./cron.js');
+      nextDueVal = nextDue(r.due, meta, Math.max(t, r.due));
+    } else {
+      nextDueVal = null;
+    }
+    dueChanged = true;
+  }
+  const metaJson = JSON.stringify(meta);
+  if (dueChanged) {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE records SET meta = ?, due = ?, acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(metaJson, nextDueVal, t, rev, t, hid, r.id),
+      env.DB.prepare('INSERT OR REPLACE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t),
+    ]);
+  } else {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE records SET meta = ?, acked_at = ?, nag_left = 0, nag_at = NULL, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(metaJson, t, rev, t, hid, r.id),
+      env.DB.prepare('INSERT OR REPLACE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t),
+    ]);
+  }
+  await notifyHub(env, hid, { t: 'ack', id: r.id, u: user.id, at: t, due: nextDueVal, rev }, c.ctx);
+  return json({ ok: true, at: t, by: user.id, due: nextDueVal });
 }
 export async function snooze(c) {
   const { env, user } = c, hid = c.params.h, b = await readJson(c.req); await getMember(env, hid, user.id);
@@ -166,15 +188,18 @@ export async function snooze(c) {
   if (b.unack) {
     delete meta.snoozedUntil;
     delete meta.snoozedBy;
+    const prevDue = Number(meta.prevDue || 0);
+    const restoreDue = prevDue > t ? prevDue : r.due;
+    delete meta.prevDue;
     const delAcks = isFamilyReminder(r, meta)
       ? env.DB.prepare('DELETE FROM acks WHERE home_id = ? AND rec_id = ?').bind(hid, r.id)
       : env.DB.prepare('DELETE FROM acks WHERE home_id = ? AND rec_id = ? AND user_id = ?').bind(hid, r.id, user.id);
     await env.DB.batch([
-      env.DB.prepare('UPDATE records SET meta = ?, acked_at = NULL, nag_at = NULL, nag_left = 0, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(JSON.stringify(meta), rev, t, hid, r.id),
+      env.DB.prepare('UPDATE records SET meta = ?, due = ?, acked_at = NULL, nag_at = NULL, nag_left = 0, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(JSON.stringify(meta), restoreDue, rev, t, hid, r.id),
       delAcks,
     ]);
-    await notifyHub(env, hid, { t: 'unack', id: r.id, u: user.id, rev }, c.ctx);
-    return json({ ok: true, unacked: true });
+    await notifyHub(env, hid, { t: 'unack', id: r.id, u: user.id, due: restoreDue, rev }, c.ctx);
+    return json({ ok: true, unacked: true, due: restoreDue });
   }
   if (b.unsnooze) {
     delete meta.snoozedUntil;

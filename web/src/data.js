@@ -233,7 +233,7 @@ export function dayItems(day = Date.now()) {
   for (const r of reminders()) {
     const t0 = r.firedAt && r.firedAt >= s && r.firedAt < e ? r.firedAt : r.due && r.due >= s && r.due < e ? r.due : null;
     if (!t0) continue;
-    const toMe = r.to === S.me.id, ack = ackOf(r) && ackOf(r) >= s ? ackOf(r) : null;
+    const toMe = r.to === S.me.id, cDone = careDoneStateForReminder(r), ack = (ackOf(r) && ackOf(r) >= s ? ackOf(r) : null) || (cDone && cDone.at >= s ? cDone.at : null);
     items.push({ at: t0, k: 'reminder', who: toMe ? r.owner : r.to, done: !!ack, doneAt: ack, a: toMe ? r.d.text : t('Reminder for {n}', { n: firstName(r.to) }), b: toMe ? t('From {n}', { n: firstName(r.owner) }) : r.d.text, rec: r });
   }
   for (const m of memories()) {

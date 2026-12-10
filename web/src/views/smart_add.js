@@ -11,8 +11,8 @@ import * as C from '../care.js';
 import * as B from '../brain.js';
 
 const DEST_OPTIONS = [
-  ['grocery', 'Grocery / Outing', '🛒', 'green'],
-  ['grocery_spend', 'Spend + Expiry', '🧾', 'green'],
+  ['grocery_spend', 'Groceries & Deliveries', '🛒', 'green'],
+  ['grocery', 'Heading Out (To Buy)', '🛍️', 'teal'],
   ['food_label', 'Food Expiry', '🥗', 'green'],
   ['pet_buy', 'Pet Supply', '🐾', 'teal'],
   ['pet', 'Pet Care', '🐶', 'teal'],
@@ -35,6 +35,8 @@ async function commitClassifiedItem(item, overrides = {}) {
   const familyBackup = overrides.familyBackup !== undefined ? !!overrides.familyBackup : !!item.familyBackup;
   const notify = familyBackup ? 'family' : 'me';
   const price = overrides.price !== undefined && overrides.price !== '' ? +overrides.price : (item.price ?? item.amount ?? null);
+  const qtyVal = (overrides.qty !== undefined && overrides.qty !== '' ? overrides.qty : (item.qty || item.weight || '')).trim();
+  const grocCat = item.groceryCat || 'Other';
   const date = overrides.date || item.date || C.todayStr();
   const titleVal = (overrides.title || item.title || '').trim() || t('Item');
   const addFoodExpiry = overrides.addFoodExpiry !== undefined ? !!overrides.addFoodExpiry : !!(item.shelfDays || item.expDate);
@@ -43,7 +45,8 @@ async function commitClassifiedItem(item, overrides = {}) {
 
   if (dest === 'grocery' || dest === 'pet_buy') {
     const petObj = dest === 'pet_buy' && petId ? C.petById(petId) : null;
-    const title = petObj && !titleVal.toLowerCase().includes(petObj.name.toLowerCase()) ? `${titleVal} (${petObj.name})` : titleVal;
+    let title = petObj && !titleVal.toLowerCase().includes(petObj.name.toLowerCase()) ? `${titleVal} (${petObj.name})` : titleVal;
+    if (qtyVal && !title.toLowerCase().includes(qtyVal.toLowerCase())) title = `${title} (${qtyVal})`;
     const id = await C.saveErrand(null, {
       title,
       kind: 'buy',
@@ -53,20 +56,20 @@ async function commitClassifiedItem(item, overrides = {}) {
       assignedTo,
       note: familyBackup && asgName ? t('Assigned to {n} · Family backup', { n: asgName }) : '',
     });
-    return { undo: () => C.delCare(id), label: dest === 'pet_buy' ? t('Added to Pet Supplies / Outing') : t('Added to Groceries / Outing') };
+    return { undo: () => C.delCare(id), label: dest === 'pet_buy' ? t('Added to Pet Supplies / Outing') : t('Added to Heading Out (To Buy)') };
   }
 
   if (dest === 'food_label') {
     const exp = overrides.date || item.expDate || item.expiry || C.addDays(C.todayStr(), 5);
     const id = await C.saveFood(null, {
       name: titleVal,
-      weight: item.weight || '',
+      weight: qtyVal,
       price: price != null ? price : '',
       expiry: exp,
-      cat: 'Other',
+      cat: C.FOOD_CATS.includes(grocCat) ? grocCat : 'Other',
       storage: 'Fridge',
     });
-    return { undo: async () => { await C.delCare(id); await C.syncCarePush(id, { at: null }); }, label: t('Added to Food Expiry ({d})', { d: C.fmtDate(exp) }) };
+    return { undo: async () => { await C.delCare(id); await C.syncCarePush(id, { at: null }); }, label: t('Added to Groceries → Food Expiry ({d})', { d: C.fmtDate(exp) }) };
   }
 
   if (dest === 'grocery_spend') {
@@ -74,10 +77,10 @@ async function commitClassifiedItem(item, overrides = {}) {
     if (lineItems) {
       const gIds = [], fIds = [];
       for (const li of lineItems) {
-        const gid = await C.saveGrocery(null, { name: li.name, price: +li.price || 0, cat: 'Other', store: item.store || '', date: C.todayStr() });
+        const gid = await C.saveGrocery(null, { name: li.name, qty: li.qty || '', price: +li.price || 0, cat: 'Other', store: item.store || '', date: C.todayStr() });
         gIds.push(gid);
         if (addFoodExpiry && li.expiry) {
-          const fid = await C.saveFood(null, { name: li.name, price: +li.price || '', expiry: li.expiry, cat: 'Other', storage: 'Fridge' });
+          const fid = await C.saveFood(null, { name: li.name, weight: li.qty || '', price: +li.price || '', expiry: li.expiry, cat: 'Other', storage: 'Fridge' });
           fIds.push(fid);
         }
       }
@@ -87,23 +90,35 @@ async function commitClassifiedItem(item, overrides = {}) {
           for (const id of fIds) { await C.delCare(id); await C.syncCarePush(id, { at: null }); }
         },
         label: fIds.length
-          ? t('Logged {g} items to Spend + {f} to Food Expiry', { g: gIds.length, f: fIds.length })
-          : t('Logged {g} items to Monthly Spend', { g: gIds.length }),
+          ? t('Added {g} items to Groceries & Deliveries + {f} Food Expiry', { g: gIds.length, f: fIds.length })
+          : t('Added {g} items to Groceries & Deliveries', { g: gIds.length }),
       };
     }
-    let gid = null, fid = null;
-    if (price > 0) {
-      gid = await C.saveGrocery(null, { name: titleVal, price, cat: 'Other', store: item.store || '', date: C.todayStr() });
-    }
+    const gid = await C.saveGrocery(null, {
+      name: titleVal,
+      qty: qtyVal,
+      price: price != null && price > 0 ? price : 0,
+      cat: grocCat,
+      store: item.store || '',
+      date: C.todayStr(),
+      note: asgName ? t('Added by {n}', { n: asgName }) : '',
+    });
+    let fid = null;
     if (addFoodExpiry && (item.expiry || item.expDate)) {
-      fid = await C.saveFood(null, { name: titleVal, price: price || '', expiry: item.expiry || item.expDate, cat: 'Other', storage: 'Fridge' });
-    }
-    if (!gid && !fid) {
-      gid = await C.saveErrand(null, { title: titleVal, kind: 'buy', urgency: 2, assignedTo });
+      fid = await C.saveFood(null, {
+        name: titleVal,
+        weight: qtyVal,
+        price: price != null && price > 0 ? price : '',
+        expiry: item.expiry || item.expDate,
+        cat: 'Other',
+        storage: 'Fridge',
+      });
     }
     return {
-      undo: async () => { if (gid) await C.delCare(gid); if (fid) { await C.delCare(fid); await C.syncCarePush(fid, { at: null }); } },
-      label: fid ? t('Logged to Monthly Spend + Food Expiry') : t('Logged to Monthly Spend'),
+      undo: async () => { await C.delCare(gid); if (fid) { await C.delCare(fid); await C.syncCarePush(fid, { at: null }); } },
+      label: fid
+        ? t('Added {n}{q} to Groceries & Food Expiry', { n: titleVal, q: qtyVal ? ` (${qtyVal})` : '' })
+        : t('Added {n}{q} to Groceries & Deliveries', { n: titleVal, q: qtyVal ? ` (${qtyVal})` : '' }),
     };
   }
 
@@ -313,6 +328,7 @@ sheets.smartAdd = () => {
   const chosenAsg = F('sa_asg', '') || one?.assignee?.userId || S.me?.id || '';
   const familyBackup = F('sa_fam', null) !== null ? !!F('sa_fam', true) : (one?.familyBackup ?? ms.length > 1);
   const chosenPet = F('sa_pet', '') || one?.petMatch?.id || pets[0]?.id || '';
+  const qtyVal = F('sa_qty', '') !== '' ? F('sa_qty', '') : (one?.qty || '');
   const priceVal = F('sa_price', '') !== '' ? F('sa_price', '') : (one?.price != null ? String(one.price) : '');
   const addExp = F('sa_exp', null) !== null ? !!F('sa_exp', true) : (!!one?.shelfDays);
 
@@ -358,7 +374,8 @@ sheets.smartAdd = () => {
   } else if (one) {
     const dm = destMeta(chosenDest);
     const showPets = (chosenDest === 'pet' || chosenDest === 'pet_buy') && pets.length > 0;
-    const showPrice = ['grocery_spend', 'bill', 'finance'].includes(chosenDest);
+    const showPrice = ['grocery_spend', 'food_label', 'bill', 'finance'].includes(chosenDest);
+    const showQty = ['grocery_spend', 'grocery', 'food_label'].includes(chosenDest);
     const asgMember = ms.find((m) => m.id === chosenAsg);
     const asgShort = chosenAsg === S.me?.id ? t('You') : (asgMember?.name?.split(' ')[0] || t('You'));
 
@@ -372,14 +389,15 @@ sheets.smartAdd = () => {
             <div class="t2" style="font-size:16px;margin-top:2px">${dm[2]} ${esc(chosenDest === one.dest ? one.destLabel : t(dm[1]))}</div>
             <div class="cp" style="font-size:12px;margin-top:2px">${esc(one.reason)}${one.time ? ` · ${one.time}` : ''}${one.repeat !== 'once' ? ` · ${C.remindLabel({ repeat: one.repeat, every: one.every })}` : ''}</div>
           </div>
-          ${one.price != null ? pill(C.money(one.price), 'ok') : ''}
+          <div class="row" style="gap:5px">${qtyVal ? pill(qtyVal, 'ac') : ''}${one.price != null ? pill(C.money(one.price), 'ok') : ''}</div>
         </div>
         <div class="scroll-x" style="margin-top:10px;gap:6px">${DEST_OPTIONS.map(([k, l, em]) => `<button type="button" class="chip ${chosenDest === k ? 'on' : ''}" data-a="saSetDest" data-v="${k}" style="height:29px;padding:0 10px;font-size:11.5px">${em} ${esc(t(l))}</button>`).join('')}</div>
       </div>
 
       ${showPets ? `<div class="fld" style="margin-top:10px"><span class="lbl">${esc(t('Which pet?'))}</span><div class="stripe" style="margin-top:6px">${pets.map((p) => `<button type="button" class="chip ${chosenPet === p.id ? 'on' : ''}" data-a="pick" data-k="sa_pet" data-v="${p.id}">${C.petSpeciesInfo(p.species)[2]} ${esc(p.name)}</button>`).join('')}</div></div>` : ''}
 
-      ${showPrice ? `<div class="grid2" style="margin-top:8px">${field(t('Amount (₹)'), input('sa_price', { type: 'number', inputmode: 'decimal', ph: priceVal || '0', def: priceVal }))}${one.expiry && chosenDest === 'grocery_spend' ? `<div class="fld"><span class="lbl">${esc(t('Auto expiry'))}</span><div class="row2 gl card s" style="padding:8px 10px;margin-top:6px"><span class="cp" style="font-size:12px">${esc(C.fmtDate(one.expiry))}</span>${toggle('sa_exp', addExp).replace('data-a="flip"', 'data-a="saFlipExp"')}</div></div>` : '<div></div>'}</div>` : ''}
+      ${(showPrice || showQty) ? `<div class="grid2" style="margin-top:8px">${showQty ? field(t('Quantity / weight'), input('sa_qty', { ph: '5 kg, 1 L, 2 packs…', def: qtyVal })) : ''}${showPrice ? field(t('Price (₹, optional)'), input('sa_price', { type: 'number', inputmode: 'decimal', ph: priceVal || 'Optional', def: priceVal })) : ''}${!showQty && !showPrice ? '' : ''}</div>` : ''}
+      ${one.expiry && chosenDest === 'grocery_spend' ? `<div class="row2 gl card s" style="padding:9px 13px;margin-top:8px"><span class="cp" style="font-size:12.5px">🥗 ${esc(t('Also track expiry ({d})', { d: C.fmtDate(one.expiry) }))}</span>${toggle('sa_exp', addExp).replace('data-a="flip"', 'data-a="saFlipExp"')}</div>` : ''}
 
       <div class="gl card s" style="margin-top:10px;padding:12px 14px">
         <div class="row2" style="align-items:flex-start">
@@ -397,7 +415,7 @@ sheets.smartAdd = () => {
   }
 
   return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Smart Add'))}</div><button class="gb gl" data-a="saClose" type="button">${icon('x', 20, 2)}</button></div>
-    <div class="sr gl" style="margin:12px 0 0">${icon('spark', 18, 2)}<input id="f_sa_q" data-f="sa_q" data-live="saType" value="${esc(raw)}" placeholder="${esc(t('tea, dog biscuits, electricity bill 2450…'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--kh-ink);outline:none"><button class="gb" data-a="saPhotoPick" type="button" aria-label="${esc(t('Scan photo'))}" style="width:34px;height:34px;margin-right:4px">${icon('cam', 16, 2)}</button><button class="mk" data-a="saVoice" type="button" aria-label="${esc(t('Speak'))}" style="border:0">${icon('mic', 17, 2)}</button></div>
+    <div class="sr gl" style="margin:12px 0 0">${icon('spark', 18, 2)}<input id="f_sa_q" data-f="sa_q" data-live="saType" value="${esc(raw)}" placeholder="${esc(t('5kg sugar, tea, dog biscuits, electricity bill…'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--kh-ink);outline:none"><button class="gb" data-a="saPhotoPick" type="button" aria-label="${esc(t('Scan photo'))}" style="width:34px;height:34px;margin-right:4px">${icon('cam', 16, 2)}</button><button class="mk" data-a="saVoice" type="button" aria-label="${esc(t('Speak'))}" style="border:0">${icon('mic', 17, 2)}</button></div>
     ${onMic ? `<div class="cp" style="text-align:center;margin-top:6px;color:var(--kh-ac);font-weight:700">🎙️ ${esc(t('Listening… speak one item or a comma list'))}</div>` : ''}
     ${previewHtml}`);
 };
@@ -405,7 +423,7 @@ sheets.smartAdd = () => {
 async function runPhotoScan() {
   const file = await pickFile('image/*', 'environment');
   if (!file) return;
-  resetF({ sa_q: '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_price: '', sa_exp: null, sa_sc_title: '', sa_sc_date: '', sa_raw_ocr: '' });
+  resetF({ ...S.ui.f, sa_q: '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_qty: '', sa_price: '', sa_exp: null, sa_sc_title: '', sa_sc_date: '', sa_raw_ocr: '' });
   scanState = { busy: true, pct: 8, msg: t('Preparing photo in memory…'), parsed: null, showRaw: false, items: null };
   openSheet('smartAdd');
   emit();
@@ -432,7 +450,7 @@ async function runPhotoScan() {
 Object.assign(A, {
   smartAddOpen: (d = {}) => {
     resetScan();
-    resetF({ sa_q: d.q || '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_price: '', sa_exp: null, sa_sc_title: '', sa_sc_date: '', sa_raw_ocr: '' });
+    resetF({ ...S.ui.f, sa_q: d.q || '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_qty: '', sa_price: '', sa_exp: null, sa_sc_title: '', sa_sc_date: '', sa_raw_ocr: '' });
     openSheet('smartAdd');
     setTimeout(() => document.getElementById('f_sa_q')?.focus?.(), 60);
   },
@@ -460,8 +478,8 @@ Object.assign(A, {
     emit();
     toast(t('Re-analyzed scanned text'));
   },
-  saType: () => { setF('sa_dest', ''); setF('sa_asg', ''); setF('sa_price', ''); emit(); },
-  saPick: (d) => { setF('sa_q', d.v || ''); setF('sa_dest', ''); setF('sa_asg', ''); setF('sa_price', ''); emit(); },
+  saType: () => { setF('sa_dest', ''); setF('sa_asg', ''); setF('sa_qty', ''); setF('sa_price', ''); emit(); },
+  saPick: (d) => { setF('sa_q', d.v || ''); setF('sa_dest', ''); setF('sa_asg', ''); setF('sa_qty', ''); setF('sa_price', ''); emit(); },
   saSetDest: (d) => { setF('sa_dest', d.v); emit(); },
   saSetAsg: (d) => { setF('sa_asg', d.v); emit(); },
   saFlipFam: () => {
@@ -507,6 +525,7 @@ Object.assign(A, {
       assignedTo: F('sa_asg', '') || one.assignee?.userId || S.me?.id || '',
       familyBackup: F('sa_fam', null) !== null ? !!F('sa_fam', true) : one.familyBackup,
       petId: F('sa_pet', '') || one.petMatch?.id || '',
+      qty: F('sa_qty', ''),
       price: F('sa_price', ''),
       addFoodExpiry: F('sa_exp', null) !== null ? !!F('sa_exp', true) : !!one.shelfDays,
     };

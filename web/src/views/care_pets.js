@@ -121,12 +121,12 @@ sheets.pcForm = (sh) => {
 
 Object.assign(A, {
   ptAdd: () => {
-    resetF({ ptf_sp: 'dog', ptf_name: '', ptf_breed: '', ptf_dob: '', ptf_wt: '', ptf_food: '', ptf_vet: '', ptf_vph: '', ptf_note: '', ptf_r: ['feed_am', 'walk_am', 'water', 'feed_pm'] });
+    resetF({ ...S.ui.f, ptf_sp: 'dog', ptf_name: '', ptf_breed: '', ptf_dob: '', ptf_wt: '', ptf_food: '', ptf_vet: '', ptf_vph: '', ptf_note: '', ptf_r: ['feed_am', 'walk_am', 'water', 'feed_pm'] });
     openSheet('ptForm');
   },
   ptEdit: (d) => {
     const p = C.petById(d.id); if (!p) return;
-    resetF({ ptf_sp: p.species, ptf_name: p.name, ptf_breed: p.breed || '', ptf_dob: p.dob || '', ptf_wt: p.weight || '', ptf_food: p.food || '', ptf_vet: p.vet || '', ptf_vph: p.vetPhone || '', ptf_note: p.note || '', ptf_r: [...(p.routines || ['feed_am', 'feed_pm'])] });
+    resetF({ ...S.ui.f, ptf_sp: p.species, ptf_name: p.name, ptf_breed: p.breed || '', ptf_dob: p.dob || '', ptf_wt: p.weight || '', ptf_food: p.food || '', ptf_vet: p.vet || '', ptf_vph: p.vetPhone || '', ptf_note: p.note || '', ptf_r: [...(p.routines || ['feed_am', 'feed_pm'])] });
     openSheet('ptForm', { id: p.id });
   },
   ptTogR: (d) => {
@@ -151,12 +151,12 @@ Object.assign(A, {
     else toast(t('Reverted'));
   },
   pcAdd: () => {
-    resetF({ pcf_pid: C.petList()[0]?.id || '', pcf_kind: 'vaccine', pcf_title: '', pcf_due: C.addDays(C.todayStr(), 7), pcf_ev: '90', pcf_note: '' });
+    resetF({ ...S.ui.f, pcf_pid: C.petList()[0]?.id || '', pcf_kind: 'vaccine', pcf_title: '', pcf_due: C.addDays(C.todayStr(), 7), pcf_ev: '90', pcf_note: '' });
     openSheet('pcForm');
   },
   pcEdit: (d) => {
     const c = C.careById(d.id)?.d; if (!c) return;
-    resetF({ pcf_pid: c.petId || '', pcf_kind: c.kind || 'vaccine', pcf_title: c.title, pcf_due: c.due, pcf_ev: String(c.everyDays || 0), pcf_note: c.note || '' });
+    resetF({ ...S.ui.f, pcf_pid: c.petId || '', pcf_kind: c.kind || 'vaccine', pcf_title: c.title, pcf_due: c.due, pcf_ev: String(c.everyDays || 0), pcf_note: c.note || '' });
     openSheet('pcForm', { id: d.id });
   },
   pcSave: async () => {

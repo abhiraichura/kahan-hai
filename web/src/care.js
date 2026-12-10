@@ -50,17 +50,31 @@ export const saveCare = (id, d, aud = 'home') => putRecord('care', id, d, { aud 
 export const delCare = (id) => deleteRecord(id);
 
 export const carePushId = (keyId) => 'crem_' + String(keyId).replace(/[^\w-]/g, '_').slice(0, 40);
-export async function ackCarePushById(rid) {
+export async function ackCarePushById(rid, opts = {}) {
   if (!rid) return;
   const rec = S.rec.get(rid);
   const nowTs = Date.now();
+  const advanceBefore = Number(opts?.advanceBefore || 0);
   if (rec) {
     rec.ackedAt = nowTs;
     rec.ackedBy = S.me?.id || '';
+    rec.nagAt = null;
+    if (rec.meta) { delete rec.meta.snoozedUntil; delete rec.meta.snoozedBy; }
+    if (advanceBefore > 0 && rec.due && rec.due <= advanceBefore) {
+      rec.meta = { ...(rec.meta || {}), prevDue: rec.due };
+      rec.due = rec.meta.repeat === 'daily' ? rec.due + 864e5 : null;
+    }
   }
   S.acks = [{ rec_id: rid, user_id: S.me?.id, at: nowTs }, ...(S.acks || []).filter((a) => !(a.rec_id === rid && a.user_id === S.me?.id))];
   emit();
-  if (S.hid && rec) await api('POST', `/api/homes/${S.hid}/records/${rid}/ack`, {}).catch(() => {});
+  if (S.hid && rec) {
+    const body = advanceBefore > 0 ? { advanceBefore } : {};
+    const res = await api('POST', `/api/homes/${S.hid}/records/${rid}/ack`, body).catch(() => null);
+    if (res && res.due !== undefined && rec) {
+      rec.due = res.due;
+      emit();
+    }
+  }
 }
 export async function ackCarePush(keyId) {
   await ackCarePushById(carePushId(keyId));
@@ -68,10 +82,20 @@ export async function ackCarePush(keyId) {
 export async function unackRecord(rid) {
   const rec = S.rec.get(rid);
   const isFam = rec?.aud === 'home' || rec?.d?.notify === 'family' || !!rec?.meta?.to_users;
-  if (rec) { rec.ackedAt = null; rec.ackedBy = null; }
+  if (rec) {
+    rec.ackedAt = null;
+    rec.ackedBy = null;
+    if (rec.meta?.prevDue && Number(rec.meta.prevDue) > Date.now()) {
+      rec.due = Number(rec.meta.prevDue);
+      delete rec.meta.prevDue;
+    }
+  }
   S.acks = (S.acks || []).filter((a) => !(a.rec_id === rid && (isFam || a.user_id === S.me?.id)));
   emit();
-  if (S.hid) await api('POST', `/api/homes/${S.hid}/records/${rid}/snooze`, { unack: true }).catch(() => {});
+  if (S.hid) {
+    const res = await api('POST', `/api/homes/${S.hid}/records/${rid}/snooze`, { unack: true }).catch(() => null);
+    if (res && res.due !== undefined && rec) { rec.due = res.due; emit(); }
+  }
 }
 export async function syncCarePush(keyId, { text, at, repeat = 'once', to, tpl = 'own', ask = false, stopOnAck = false, every, until, extra = {}, notify = 'me', toUsers = null }) {
   const rid = carePushId(keyId);
@@ -291,11 +315,14 @@ export async function saveMed(id, d) {
   };
   await saveCare(recId, obj, notifyScope === 'family' ? 'home' : 'me');
   const target = obj.who || S.me?.id;
+  const todayDs = todayStr();
+  const todayDoseLog = doseLogMonth(ymOf(todayDs)).log?.[todayDs] || {};
   for (let i = 0; i < 4; i++) {
     const dose = obj.doses[i], key = `${recId}_d${i}`;
     if (!obj.active || !dose) { await syncCarePush(key, { at: null }); continue; }
     const [hh, mm] = dose.time.split(':').map(Number), dt = new Date(); dt.setHours(hh, mm, 0, 0);
-    if (dt.getTime() <= Date.now()) dt.setDate(dt.getDate() + 1);
+    const doneToday = !!todayDoseLog[`${recId}@${dose.time}`]?.s;
+    if (dt.getTime() <= Date.now() || doneToday) dt.setDate(dt.getDate() + 1);
     const mealTxt = dose.meal ? ` (${t(MED_MEALS.find((x) => x[0] === dose.meal)?.[1] || '')})` : '';
     const forTag = obj.whoName ? `[${obj.whoName}] ` : '';
     await syncCarePush(key, {
@@ -352,8 +379,9 @@ export async function doseMark(medId, time, ds, state, opts = {}) {
     for (const r of S.rec.values()) {
       if (r.kind === 'reminder' && r.d?.medId === medId && r.d?.medTime === time) rids.add(r.id);
     }
+    const endOfToday = new Date(`${ds}T23:59:59`).getTime();
     for (const rid of rids) {
-      if (state) await ackCarePushById(rid);
+      if (state) await ackCarePushById(rid, { advanceBefore: endOfToday });
       else await unackRecord(rid);
     }
   }

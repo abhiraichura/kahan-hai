@@ -675,7 +675,43 @@ const GROCERY_WORDS = new Set([
   'biscuit', 'biscuits', 'snacks', 'namkeen', 'chips', 'dry fruits', 'almonds', 'cashew',
   'soap', 'shampoo', 'toothpaste', 'detergent', 'surf', 'vim', 'harpic', 'phenyl', 'tissue',
   'napkin', 'foil', 'water', 'bisleri', 'curd', 'grocery', 'groceries', 'kirana', 'dmart',
+  'jaggery', 'gud', 'peanuts', 'groundnuts', 'tamarind', 'imli', 'coconut', 'raisins', 'kishmish',
+  'cardamom', 'elaichi', 'cloves', 'cinnamon', 'pepper', 'garam masala', 'hing', 'ajwain', 'saunf',
+  'sesame', 'til', 'suji', 'rava', 'vermicelli', 'wheat', 'bajra', 'jowar', 'makhana', 'sattu',
+  'cornflour', 'vinegar', 'juice', 'soda', 'cola', 'urad', 'masoor', 'arhar', 'brown sugar', 'rock salt',
 ]);
+
+const QTY_UNIT_RE = /(?:^|\s)(\d+(?:\.\d+)?)\s*(kg|kgs|kilo|kilos|g|gm|gms|gram|grams|l|ltr|ltrs|litre|litres|liter|liters|ml|pcs|pc|pieces|piece|pkt|pkts|pack|packs|packet|packets|dozen|doz|bottle|bottles|bag|bags|box|boxes|jar|jars|tin|tins|can|cans)\b/i;
+
+function normalizeQtyUnit(u) {
+  const k = String(u || '').toLowerCase();
+  if (/^(kg|kgs|kilo|kilos)$/.test(k)) return 'kg';
+  if (/^(g|gm|gms|gram|grams)$/.test(k)) return 'g';
+  if (/^(l|ltr|ltrs|litre|litres|liter|liters)$/.test(k)) return 'L';
+  if (k === 'ml') return 'ml';
+  if (/^(pc|pcs|piece|pieces)$/.test(k)) return 'pcs';
+  if (/^(pkt|pkts|pack|packs|packet|packets)$/.test(k)) return 'pack';
+  if (/^(doz|dozen)$/.test(k)) return 'dozen';
+  return k;
+}
+
+export function parseQtyToken(text) {
+  const m = String(text || '').match(QTY_UNIT_RE);
+  if (!m) return null;
+  const num = m[1], unit = normalizeQtyUnit(m[2]);
+  return { raw: m[0].trim(), num, unit, display: `${num} ${unit}` };
+}
+
+function inferGroceryCat(text) {
+  const low = String(text || '').toLowerCase();
+  if (/\b(milk|doodh|paneer|curd|dahi|butter|cheese|cream|chaas|lassi|buttermilk|ghee|tofu)\b/.test(low)) return 'Dairy & Milk';
+  if (/\b(tomato|tomatoes|potato|onion|coriander|dhaniya|spinach|palak|bhindi|banana|apple|grapes|mango|veggies|vegetables|sabzi|fruits|mushroom|coconut)\b/.test(low)) return 'Vegetables & Fruits';
+  if (/\b(atta|flour|besan|maida|sooji|suji|rava|poha|rice|basmati|dal|toor|moong|chana|rajma|chole|urad|masoor|arhar|wheat|bajra|jowar|oats|muesli|sattu)\b/.test(low)) return 'Atta, Rice & Dal';
+  if (/\b(sugar|jaggery|gud|oil|groundnut|mustard|salt|tea|chai|coffee|jeera|cumin|haldi|turmeric|chilli|masala|spices|hing|ajwain|saunf|elaichi|cardamom|pepper|honey|vinegar|pickle|jam|ketchup|sauce)\b/.test(low)) return 'Oil, Masale & Sugar';
+  if (/\b(biscuit|biscuits|snacks|namkeen|chips|noodles|maggi|pasta|bread|pav|makhana|almonds|cashew|raisins|peanuts|dry fruits|juice|soda|cola)\b/.test(low)) return 'Snacks & Biscuits';
+  if (/\b(soap|shampoo|toothpaste|detergent|surf|vim|harpic|phenyl|tissue|napkin|foil)\b/.test(low)) return 'Household & Cleaning';
+  return 'Other';
+}
 
 const PET_WORDS = [
   'dog', 'puppy', 'cat', 'kitten', 'pet', 'paw', 'pedigree', 'whiskas', 'royal canin', 'drools',
@@ -759,17 +795,21 @@ function parseSmartDateRepeat(text) {
 }
 
 function cleanSmartTitle(text) {
-  return String(text || '')
-    .replace(/^(?:remind\s+(?:the\s+)?(?:family|everyone|me|us)\s*(?:to|about)?|add|buy|get|pay|order|need|pick\s*up)\s+/i, '')
+  const s = String(text || '')
+    .replace(/^(?:remind\s+(?:the\s+)?(?:family|everyone|me|us)\s*(?:to|about)?|add|buy|get|pay|order|need|pick\s*up|bought|log)\s+/i, '')
     .replace(/(?:₹|rs\.?\s*|inr\s*)\d+(?:\.\d{1,2})?/ig, '')
     .replace(/\b\d+(?:\.\d{1,2})?\s*(?:rs|rupees)\b/ig, '')
     .replace(/\b(?:at\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/ig, '')
     .replace(/\bin\s+\d{1,3}\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours|days?)\b/ig, '')
     .replace(/\bevery\s+(?:day|week|month|year|sunday|monday|tuesday|wednesday|thursday|friday|saturday|\d+\s*(?:min|mins|hr|hrs|hour|hours))\b/ig, '')
     .replace(/\b(?:today|tomorrow|daily|weekly|monthly|yearly)\b/ig, '')
+    .replace(/\b\d+(?:\.\d+)?\s*(?:kg|kgs|kilo|kilos|g|gm|gms|gram|grams|l|ltr|ltrs|litre|litres|liter|liters|ml|pcs|pc|pieces|piece|pkt|pkts|pack|packs|packet|packets|dozen|doz|bottle|bottles|bag|bags|box|boxes|jar|jars|tin|tins|can|cans)\b/ig, '')
+    .replace(/^\s*of\s+/i, '')
     .replace(/\s+/g, ' ')
     .replace(/^[-–—:,\s]+|[-–—:,\s]+$/g, '')
     .trim();
+  if (!s) return '';
+  return s === s.toLowerCase() ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
 /**
@@ -912,9 +952,12 @@ export function classifySmartInput(raw) {
   if (!text) return null;
   const low = text.toLowerCase();
   const price = parsePriceToken(text);
+  const qtyInfo = parseQtyToken(text);
+  const qty = qtyInfo ? qtyInfo.display : '';
   const dt = parseSmartDateRepeat(text);
   const title = cleanSmartTitle(text) || text;
   const titleLow = title.toLowerCase();
+  let groceryCat = 'Other';
 
   let dest = 'misc';
   let destLabel = t('Quick Reminder');
@@ -1000,26 +1043,32 @@ export function classifySmartInput(raw) {
     emoji = '🛠️';
     reason = t('Home maintenance schedule');
   }
-  // 7. Check Groceries / Kitchen / Past Grocery History
+  // 7. Check Groceries / Kitchen / Past Grocery History / Grocery Weight Units (e.g. "5kg sugar", "5 kg sugar", "500g paneer")
   else {
     const grocWord = wordMatch(low, [...GROCERY_WORDS]);
     const pastGroc = C.groceryList().find((g) => g.name && (titleLow.includes(g.name.toLowerCase()) || g.name.toLowerCase().includes(titleLow)));
     const pastFood = C.foodList().find((f) => f.name && (titleLow.includes(f.name.toLowerCase()) || f.name.toLowerCase().includes(titleLow)));
-    if (grocWord || pastGroc || pastFood) {
-      dest = price != null ? 'grocery_spend' : 'grocery';
-      destLabel = price != null ? t('Monthly Spend + Food') : t('Groceries / Heading Out');
-      tone = 'green';
-      emoji = '🛒';
+    const hasGrocQty = !!qtyInfo && !/\b(tablet|capsule|syrup|drops|mg|mcg)\b/i.test(low);
+    const wantsBuyList = /^(?:buy|need|get|pick\s*up)\b/i.test(text);
+    if (grocWord || pastGroc || pastFood || hasGrocQty) {
+      groceryCat = inferGroceryCat(title + ' ' + low);
+      const goGroceryHub = !wantsBuyList && (hasGrocQty || price != null || !!(grocWord || pastGroc || pastFood));
+      dest = wantsBuyList ? 'grocery' : 'grocery_spend';
+      destLabel = wantsBuyList ? t('Heading Out (To Buy)') : t('Groceries & Deliveries');
+      tone = wantsBuyList ? 'teal' : 'green';
+      emoji = wantsBuyList ? '🛍️' : '🛒';
       for (const [k, days] of Object.entries(GROCERY_SHELF_DAYS)) {
         if (new RegExp(`\\b${k}\\b`, 'i').test(low)) { shelfDays = days; break; }
       }
       if (pastGroc) {
         if (lastPrice == null && pastGroc.price) lastPrice = pastGroc.price;
         if (pastGroc.store) lastStore = pastGroc.store;
+        if (groceryCat === 'Other' && pastGroc.cat) groceryCat = pastGroc.cat;
       }
-      reason = shelfDays
-        ? t('Perishable grocery · auto-tracks ~{d}d shelf life', { d: shelfDays })
-        : pastGroc ? t('Matches your grocery history ({p})', { p: C.money(pastGroc.price) }) : t('Kitchen & grocery item');
+      const parts = [qty, groceryCat !== 'Other' ? t(groceryCat) : '', shelfDays ? t('~{d}d shelf life', { d: shelfDays }) : ''].filter(Boolean);
+      reason = parts.length
+        ? parts.join(' · ')
+        : pastGroc ? t('Matches your grocery history ({p})', { p: C.money(pastGroc.price) }) : t('Groceries & Deliveries item');
     } else {
       // Smart emoji for Misc reminders
       if (/\b(call|phone|ring)\b/i.test(low)) { emoji = '📞'; tone = 'sky'; }
@@ -1037,6 +1086,8 @@ export function classifySmartInput(raw) {
   return {
     raw: text,
     title,
+    qty,
+    groceryCat,
     dest,
     destLabel,
     tone,

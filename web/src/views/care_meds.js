@@ -134,10 +134,10 @@ sheets.mrForm = (sh) => {
 
 Object.assign(A, {
   mdWhoMode: (d) => { setF('mf_whomode', d.v); emit(); },
-  mdAdd: () => { resetF({ mf_name: '', mf_str: '', mf_form: 'tablet', mf_whomode: 'member', mf_who: S.me?.id || '', mf_customwho: '', mf_notify: 'me', mf_times: '08:30', mf_qty: '1', mf_meal: 'after', mf_stock: '', mf_refill: '5', mf_end: '', mf_note: '' }); openSheet('mdForm'); },
+  mdAdd: () => { resetF({ ...S.ui.f, mf_name: '', mf_str: '', mf_form: 'tablet', mf_whomode: 'member', mf_who: S.me?.id || '', mf_customwho: '', mf_notify: 'me', mf_times: '08:30', mf_qty: '1', mf_meal: 'after', mf_stock: '', mf_refill: '5', mf_end: '', mf_note: '' }); openSheet('mdForm'); },
   mdEdit: (d) => {
     const m = C.medById(d.id); if (!m) return;
-    resetF({ mf_name: m.name, mf_str: m.strength, mf_form: m.form, mf_whomode: m.whoName ? 'custom' : 'member', mf_who: m.who || S.me?.id || '', mf_customwho: m.whoName || '', mf_notify: m.notify || 'me', mf_times: m.doses.map((x) => x.time).join(', '), mf_qty: String(m.doses[0]?.qty || 1), mf_meal: m.doses[0]?.meal || '', mf_stock: m.stock == null ? '' : String(m.stock), mf_refill: String(m.refillAt || 5), mf_end: m.end || '', mf_note: m.note || '' });
+    resetF({ ...S.ui.f, mf_name: m.name, mf_str: m.strength, mf_form: m.form, mf_whomode: m.whoName ? 'custom' : 'member', mf_who: m.who || S.me?.id || '', mf_customwho: m.whoName || '', mf_notify: m.notify || 'me', mf_times: m.doses.map((x) => x.time).join(', '), mf_qty: String(m.doses[0]?.qty || 1), mf_meal: m.doses[0]?.meal || '', mf_stock: m.stock == null ? '' : String(m.stock), mf_refill: String(m.refillAt || 5), mf_end: m.end || '', mf_note: m.note || '' });
     openSheet('mdForm', { id: m.id });
   },
   mdSave: async () => {
@@ -166,8 +166,8 @@ Object.assign(A, {
   },
   mdRestockOpen: (d) => { setF('mr_qty', '30'); openSheet('mdRestock', { id: d.id }); },
   mdRestockSave: async (d) => { closeSheet(); await C.medRestock(d.id, +F('mr_qty', 0)); toast(t('Stock updated')); },
-  mrAdd: () => { resetF({ mrf_type: 'visit', mrf_title: '', mrf_who: S.me?.id || '', mrf_date: C.todayStr(), mrf_doc: '', mrf_fu: '', mrf_note: '' }); openSheet('mrForm'); },
-  mrEdit: (d) => { const r = C.careById(d.id)?.d; if (!r) return; resetF({ mrf_type: r.type, mrf_title: r.title, mrf_who: r.who, mrf_date: r.date, mrf_doc: r.doctor, mrf_fu: r.followUp, mrf_note: r.note }); openSheet('mrForm', { id: d.id }); },
+  mrAdd: () => { resetF({ ...S.ui.f, mrf_type: 'visit', mrf_title: '', mrf_who: S.me?.id || '', mrf_date: C.todayStr(), mrf_doc: '', mrf_fu: '', mrf_note: '' }); openSheet('mrForm'); },
+  mrEdit: (d) => { const r = C.careById(d.id)?.d; if (!r) return; resetF({ ...S.ui.f, mrf_type: r.type, mrf_title: r.title, mrf_who: r.who, mrf_date: r.date, mrf_doc: r.doctor, mrf_fu: r.followUp, mrf_note: r.note }); openSheet('mrForm', { id: d.id }); },
   mrSave: async () => { const title = F('mrf_title', '').trim(); if (!title) return; const id = S.ui.sheet?.id || null; closeSheet(); await C.saveMedRec(id, { type: F('mrf_type', 'visit'), title, who: F('mrf_who', S.me?.id || ''), date: F('mrf_date', C.todayStr()), doctor: F('mrf_doc', ''), followUp: F('mrf_fu', ''), note: F('mrf_note', '') }); toast(t('Saved')); },
   mrDel: async (d) => { await C.delCare(d.id); toast(t('Deleted')); },
   hlPick: (d) => { const h = C.healthOf(d.id); setF('hl_who', d.id); setF('hl_blood', h.blood); setF('hl_alg', h.allergies); setF('hl_cond', h.conditions); setF('hl_doc', h.doctor); setF('hl_dph', h.doctorPhone); setF('hl_emg', h.emergency); emit(); },

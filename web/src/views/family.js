@@ -251,7 +251,7 @@ Object.assign(A, {
   famGoMap: () => { setF('fam_tab', 'map'); emit(); },
   famCardView: (d) => { openSheet('famCard', { id: d.id, mode: 'view' }); },
   famCardAdd: (d) => {
-    resetF({ fn_topic: 'fav_food', fn_title: '', fn_detail: '', fn_vis: 'home' });
+    resetF({ ...S.ui.f, fn_topic: 'fav_food', fn_title: '', fn_detail: '', fn_vis: 'home' });
     openSheet('famCard', { id: d.id, mode: 'add' });
   },
   fnSave: async (d) => {
@@ -269,7 +269,7 @@ Object.assign(A, {
   },
   lrAddOpen: () => {
     S.ui.lrResults = [];
-    resetF({ lr_kind: 'buy', lr_title: '', lr_q: '', lr_place: '', lr_area: '', lr_lat: '', lr_lng: '', lr_rad: '200', lr_trig: 'arrive', lr_rep: 'once', lr_not: 'me' });
+    resetF({ ...S.ui.f, lr_kind: 'buy', lr_title: '', lr_q: '', lr_place: '', lr_area: '', lr_lat: '', lr_lng: '', lr_rad: '200', lr_trig: 'arrive', lr_rep: 'once', lr_not: 'me' });
     openSheet('lrAdd');
   },
   lrSearch: () => {
@@ -409,7 +409,7 @@ function remRow(r) {
   return `<div class="gl card s"><div class="row2" style="align-items:flex-start"><div style="min-width:0"><div class="t2">${esc(r.d.text)}</div><div class="cp" style="margin-top:2px">${esc(repTxt)}${r.owner !== S.me.id ? ' · ' + esc(t('From {n}', { n: firstName(r.owner) })) : ''}</div></div>${own ? `<button class="gb" data-a="delRem" data-id="${r.id}" aria-label="${esc(t('Delete'))}" type="button" style="width:36px;height:36px">${icon('trash', 18, 2)}</button>` : ''}</div><div style="margin-top:10px">${state}</div></div>`;
 }
 Object.assign(A, {
-  remind: (d) => { resetF({ tpl: 'own', r_rep: 'once', r_ask: true }); go('remind/' + d.id); },
+  remind: (d) => { resetF({ ...S.ui.f, tpl: 'own', r_text: '', r_at: '', r_rep: 'once', r_ask: true }); go('remind/' + d.id); },
   pickTpl: (d) => {
     const preset = { medicine: t('Time to take your medicine'), water: t('Drink a glass of water'), call: t('Please call me when you are free') }[d.k] || '';
     setF('tpl', d.k);
@@ -432,7 +432,7 @@ Object.assign(A, {
       ask: mins ? false : F('r_ask', true),
     });
     toast(d.id === S.me.id ? t('Reminder set') : t('Reminder sent to {n}', { n: firstName(d.id) }));
-    resetF({ tpl: 'own', r_rep: 'once', r_ask: true });
+    resetF({ ...S.ui.f, tpl: 'own', r_text: '', r_at: '', r_rep: 'once', r_ask: true });
   },
   delRem: async (d) => { await deleteRecord(d.id); toast(t('Deleted')); },
   unackRem: async (d) => { await C.unackRecord(d.id); emit(); toast(t('Reverted')); },

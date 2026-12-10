@@ -341,17 +341,17 @@ Object.assign(A, {
     const id = await C.saveErrand(null, { title: d.name, kind: 'buy', urgency: 2, note: t('Smart restock') });
     undoToast(t('Added {n} to Heading Out', { n: d.name }), () => C.delCare(id));
   },
-  scAwayOpen: () => { resetF({ sca_from: C.todayStr(), sca_to: C.addDays(C.todayStr(), 3), sca_pause: true }); openSheet('scAway'); },
+  scAwayOpen: () => { resetF({ ...S.ui.f, sca_from: C.todayStr(), sca_to: C.addDays(C.todayStr(), 3), sca_pause: true }); openSheet('scAway'); },
   scAwayGo: async () => {
     closeSheet();
     const n = await C.activateAwayScene({ from: F('sca_from', C.todayStr()), to: F('sca_to', C.addDays(C.todayStr(), 3)), pauseDeliveries: !!F('sca_pause', true) });
     toast(t('Away Mode ON · {n} deliveries paused', { n }));
   },
   scAwayOff: async () => { await C.deactivateAwayScene(); toast(t('Welcome back! Deliveries restored')); },
-  scSickOpen: () => { resetF({ scs_who: S.me?.name || '', scs_hyd: true }); openSheet('scSick'); },
+  scSickOpen: () => { resetF({ ...S.ui.f, scs_who: S.me?.name || '', scs_hyd: true }); openSheet('scSick'); },
   scSickGo: async () => { closeSheet(); await C.activateSickScene({ who: F('scs_who', ''), addHydration: !!F('scs_hyd', true) }); toast(t('Sick Day Mode ON · Rest well')); },
   scSickOff: async () => { await C.deactivateSickScene(); toast(t('Glad you’re feeling better!')); },
-  scGuestOpen: () => { resetF({ scg_from: C.todayStr(), scg_to: C.addDays(C.todayStr(), 2), scg_cnt: '2', scg_bump: true, scg_prep: true }); openSheet('scGuest'); },
+  scGuestOpen: () => { resetF({ ...S.ui.f, scg_from: C.todayStr(), scg_to: C.addDays(C.todayStr(), 2), scg_cnt: '2', scg_bump: true, scg_prep: true }); openSheet('scGuest'); },
   scGuestGo: async () => { closeSheet(); await C.activateGuestScene({ count: +F('scg_cnt', 2), from: F('scg_from', C.todayStr()), to: F('scg_to', C.addDays(C.todayStr(), 2)), bumpDeliveries: !!F('scg_bump', true), addPrep: !!F('scg_prep', true) }); toast(t('Guest Mode ON!')); },
   scGuestOff: async () => { await C.deactivateGuestScene(); toast(t('Guest Mode turned off')); },
   emBroadcast: async (d) => {
