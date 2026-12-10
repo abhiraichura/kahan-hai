@@ -5,7 +5,7 @@ import { A, views, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeShe
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import * as C from '../care.js';
-import { miniOrbitalCard } from '../art/orbital.js';
+import { progressHeroCard } from '../art/orbital.js';
 
 const statusBadge = (f) => {
   const st = C.finState(f);
@@ -27,13 +27,13 @@ views.finances = () => {
   });
 
   const totalCycle = Math.max(1, sum.paidThisMonth + sum.dueThisMonth);
-  const summaryCard = sum.all.length ? (miniOrbitalCard({
-    value: sum.paidThisMonth,
-    max: totalCycle,
-    centerText: `${Math.round((sum.paidThisMonth / totalCycle) * 100)}%`,
+  const paidPct = Math.round((sum.paidThisMonth / totalCycle) * 100);
+  const summaryCard = sum.all.length ? (progressHeroCard({
     eyebrow: t('Monthly commitments'),
     title: C.money(sum.monthlyTotal),
     subtitle: t('Paid {p} · Left {d}', { p: C.money(sum.paidThisMonth), d: C.money(sum.dueThisMonth) }),
+    pct: paidPct,
+    badge: sum.dueThisMonth === 0 ? t('All settled') : `${paidPct}% ${t('paid')}`,
     tone: sum.dueThisMonth === 0 ? 'green' : 'amber',
   }) + `<div class="px stat3" style="margin-top:10px">
       <div class="gl stat"><b>${C.money(sum.paidThisMonth)}</b><span>${esc(t('Paid'))}</span></div>

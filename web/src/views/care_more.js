@@ -4,7 +4,7 @@ import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
-import { miniOrbitalCard } from '../art/orbital.js';
+import { progressHeroCard } from '../art/orbital.js';
 
 // ===================== GROCERIES & DELIVERIES (UNIFIED HUB) =====================
 function renderDeliveriesBody() {
@@ -49,13 +49,12 @@ function renderFoodBody() {
     return `<div class="px" style="margin-top:18px">${empty('leaf', t('No food items tracked yet'), t('Add milk, paneer, bread, vegetables or packaged food with expiry dates — sorted so what expires soonest is always first.'), btn(t('Add food item'), 'fdAdd', { cls: 'ac' }))}</div>`;
   }
   const freshCnt = Math.max(0, list.length - expSoon);
-  return miniOrbitalCard({
-      value: freshCnt,
-      max: Math.max(1, list.length),
-      centerText: `${freshCnt}/${list.length}`,
+  return progressHeroCard({
       eyebrow: t('Kitchen freshness'),
-      title: expSoon ? t('{n} items expiring within 3 days', { n: expSoon }) : t('All tracked items fresh'),
+      title: expSoon ? t('{n} items expiring soon', { n: expSoon }) : t('All tracked items fresh'),
       subtitle: t('Total stock value: {v}', { v: C.money(list.reduce((s, x) => s + (+x.price || 0), 0)) }),
+      pct: Math.round((freshCnt / Math.max(1, list.length)) * 100),
+      badge: `${freshCnt}/${list.length} ${t('fresh')}`,
       tone: expSoon ? 'rose' : 'green',
     }) + `<div class="px stat3" style="margin-top:10px">
       <div class="gl stat"><b>${list.length}</b><span>${esc(t('Items'))}</span></div>

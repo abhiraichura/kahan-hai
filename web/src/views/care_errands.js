@@ -4,7 +4,7 @@ import { t } from '../i18n.js';
 import { esc, clockShort, clock } from '../util.js';
 import * as C from '../care.js';
 import * as L from '../loc.js';
-import { miniOrbitalCard } from '../art/orbital.js';
+import { progressHeroCard } from '../art/orbital.js';
 
 const urgPill = (u) => (u === 3 ? pill(t('Urgent'), 'bad') : u === 2 ? pill(t('Soon'), 'mg') : '');
 const kindLbl = (k) => t(C.ERRAND_KINDS.find((x) => x[0] === k)?.[1] || 'Buy');
@@ -29,13 +29,12 @@ views.errands = () => {
           <button class="btn s" data-a="erStop" type="button" style="flex:1">${esc(t('I’m back'))}</button>
         </div>
       </div>`
-    : `${list.length ? miniOrbitalCard({
-        value: list.length - left.length,
-        max: list.length,
-        centerText: `${list.length - left.length}/${list.length}`,
-        eyebrow: t('Outing radar'),
-        title: left.length ? t('{n} items ready for your next trip', { n: left.length }) : t('All errands checked off'),
-        subtitle: L.homePlace() ? t('Auto-starts when you move 200m from Home') : t('Save Home in Family to enable auto-start'),
+    : `${list.length ? progressHeroCard({
+        eyebrow: t('Heading out checklist'),
+        title: left.length ? t('{n} items ready for your trip', { n: left.length }) : t('All errands checked off'),
+        subtitle: L.homePlace() ? t('Auto-starts 200m from Home') : t('Save Home in Family for 200m auto-start'),
+        pct: Math.round(((list.length - left.length) / Math.max(1, list.length)) * 100),
+        badge: `${list.length - left.length}/${list.length}`,
         tone: left.length ? 'teal' : 'green',
       }) : ''}<div class="px" style="margin-top:12px"><button class="btn ac w" data-a="erStartOpen" type="button">${icon('bag', 18, 2)}${esc(t('I’m heading out'))}${left.length ? ` (${left.length})` : ''}</button></div>`;
 

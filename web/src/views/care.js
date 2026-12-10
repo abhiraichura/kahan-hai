@@ -1,17 +1,17 @@
-// Care Hub: Cleanly grouped into Daily, Money & Docs, Home & Memory, and a compact Utilities list (zero features removed).
+// Care Hub: Editorial Daylight Bento-Glass Dashboard (non-orbital).
 import { emit } from '../state.js';
 import { A, views, F, setF, icon, pill } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
-import { miniOrbitalCard } from '../art/orbital.js';
 
 views.care = () => {
   const flt = F('care_flt', 'all');
   const soon = C.careUpcoming(14);
   const stUn = C.unmarkedToday().length, stTot = C.staffTotals();
   const medLow = C.medRefills().length, doses = C.dosesOn(), medNext = doses.find((x) => !x.state);
+  const dosesLeft = doses.filter((x) => !x.state).length;
   const outLeft = C.outingLeft(), outOn = C.outingActive();
   const openBills = C.billsList().filter((b) => !b.done), billOver = openBills.filter((b) => b.due <= C.todayStr()).length;
   const dlv = C.dlvList(), upG = C.upkeepGroups(), ve = C.vaultEntries(), vLock = C.vaultLockDoc();
@@ -25,6 +25,15 @@ views.care = () => {
   const shopN = D.things().filter((x) => x.d.low).length + C.shopExtras().length;
   const lv = C.leaveDoc(), lvDone = lv.items.filter((x) => x.done).length;
   const stale = C.stillThereList(90).length;
+
+  // Non-orbital horizontal "Today at a Glance" frosted stat strip
+  const livePills = [
+    { to: 'meds', ic: 'pill', col: '#D92652', label: dosesLeft ? t('{n} doses left', { n: dosesLeft }) : t('Meds done') },
+    { to: 'finances', ic: 'wallet', col: '#C26B08', label: finSum.dueThisMonth ? `${C.money(finSum.dueThisMonth)} ${t('due')}` : t('EMIs clear') },
+    { to: 'errands', ic: 'bag', col: '#0F766E', label: outLeft.length ? t('{n} errands', { n: outLeft.length }) : t('No errands') },
+    { to: 'food', ic: 'leaf', col: '#058057', label: soonFood ? t('{n} expiring', { n: soonFood }) : t('Kitchen fresh') },
+  ];
+  const glanceStrip = `<div class="kh-pill-strip">${livePills.map((p) => `<button type="button" class="kh-pill-stat" data-a="goto" data-to="${p.to}"><span style="color:${p.col};display:inline-flex">${icon(p.ic, 15, 2.2)}</span><span>${esc(p.label)}</span></button>`).join('')}</div>`;
 
   const groups = [
     {
@@ -59,23 +68,21 @@ views.care = () => {
     },
   ];
 
-  const renderCard = (c) => `<button class="fcard gl" data-a="goto" data-to="${c.to}" type="button"><span class="ib ${c.tone}">${icon(c.ic, 20, 1.9)}</span>${c.badge ? `<b class="fb">${c.badge}</b>` : ''}<span class="ft">${esc(c.title)}</span><span class="fs">${esc(c.sub)}</span></button>`;
+  const renderCard = (c) => `<button class="fcard gl kh-bento-${c.tone}" data-a="goto" data-to="${c.to}" type="button"><span class="ib ${c.tone}">${icon(c.ic, 20, 1.9)}</span>${c.badge ? `<b class="fb">${c.badge}</b>` : ''}<span class="ft">${esc(c.title)}</span><span class="fs">${esc(c.sub)}</span></button>`;
 
-  // Single grouped glass card for Coming Up (replaces 4 separate floating cards)
   const soonCard = soon.length && flt === 'all'
     ? `<div class="sec"><div class="t2">${esc(t('Coming up'))}</div><span class="cp">${esc(t('{n} items', { n: soon.length }))}</span></div>
-      <div class="gl card" style="margin:0 22px;padding:4px 14px">${soon.slice(0, 3).map((x, idx) => `${idx ? '<div class="hr" style="margin:0"></div>' : ''}<button class="row2" data-a="goto" data-to="${x.to}" type="button" style="width:100%;padding:10px 0;text-align:left"><div class="row" style="gap:10px;min-width:0;flex:1"><span class="ib ${x.late ? 'rose' : 'amber'}" style="width:34px;height:34px;border-radius:11px">${icon(x.icon, 16, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(x.title)}</div><div class="cp">${esc(x.sub)}</div></div></div>${x.late ? pill(t('Overdue'), 'bad') : icon('chev', 16, 2)}</button>`).join('')}</div>`
+      <div class="gl card" style="margin:0 22px;padding:4px 15px">${soon.slice(0, 3).map((x, idx) => `${idx ? '<div class="hr" style="margin:0"></div>' : ''}<button class="row2" data-a="goto" data-to="${x.to}" type="button" style="width:100%;padding:11px 0;text-align:left"><div class="row" style="gap:10px;min-width:0;flex:1"><span class="ib ${x.late ? 'rose' : 'amber'}" style="width:34px;height:34px;border-radius:11px">${icon(x.icon, 16, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(x.title)}</div><div class="cp">${esc(x.sub)}</div></div></div>${x.late ? pill(t('Overdue'), 'bad') : icon('chev', 16, 2)}</button>`).join('')}</div>`
     : '';
 
   const visibleGroups = flt === 'all' ? groups : groups.filter((g) => g.k === flt);
   const gridHtml = visibleGroups.map((g) => `<div class="sec"><div class="t2">${esc(g.title)}</div></div><div class="px fgrid">${g.cards.map(renderCard).join('')}</div>`).join('');
 
-  // Single grouped iOS-style glass card for the 3 house utility tools (replaces separate heavy cards)
-  const utilRow = (ico, title, sub, to, right = '') => `<button class="row2" data-a="goto" data-to="${to}" type="button" style="width:100%;padding:11px 0;text-align:left"><div class="row" style="gap:12px;min-width:0;flex:1"><span class="ib" style="width:34px;height:34px;border-radius:11px">${icon(ico, 17, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(title)}</div><div class="cp">${esc(sub)}</div></div></div>${right || icon('chev', 16, 2)}</button>`;
+  const utilRow = (ico, title, sub, to, right = '') => `<button class="row2" data-a="goto" data-to="${to}" type="button" style="width:100%;padding:11px 0;text-align:left"><div class="row" style="gap:12px;min-width:0;flex:1"><span class="ib lav" style="width:34px;height:34px;border-radius:11px">${icon(ico, 17, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(title)}</div><div class="cp">${esc(sub)}</div></div></div>${right || icon('chev', 16, 2)}</button>`;
   const hr = '<div class="hr" style="margin:0"></div>';
   const utilsCard = (flt === 'all' || flt === 'home')
     ? `<div class="sec"><div class="t2">${esc(t('House checks'))}</div></div>
-      <div class="gl card" style="margin:0 22px;padding:4px 14px">
+      <div class="gl card" style="margin:0 22px;padding:4px 15px">
         ${utilRow('plane', t('Leave checklist & Away mode'), lv.away ? t('Away mode is ON') : t('{a} of {b} checks ready', { a: lvDone, b: lv.items.length }), 'leave', lv.away ? pill(t('Away'), 'ac') : '')}
         ${hr}
         ${utilRow('file', t('Handover card'), t('Helpers, medicines, bills & key places on one page'), 'handover')}
@@ -86,23 +93,9 @@ views.care = () => {
 
   const filterBar = `<div class="px scroll-x" style="margin-top:12px">${[['all', t('All')], ['daily', t('Daily')], ['money', t('Money')], ['home', t('Home')]].map(([k, l]) => `<button type="button" class="chip ${flt === k ? 'on' : ''}" data-a="pick" data-k="care_flt" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
 
-  const doneMeds = doses.filter((x) => !!x.state).length;
-  const totalPulse = doses.length + outLeft.length + (finOver > 0 ? finOver : 0);
-  const donePulse = doneMeds + (C.outingList().filter((x) => x.got).length);
-  const pulseMax = Math.max(1, donePulse + outLeft.length + (doses.length - doneMeds) + finOver);
-  const careOrbitalHero = flt === 'all' ? miniOrbitalCard({
-    value: donePulse || (totalPulse === 0 ? 1 : 0),
-    max: totalPulse === 0 ? 1 : pulseMax,
-    centerText: totalPulse === 0 ? '100%' : `${donePulse}/${pulseMax}`,
-    eyebrow: t('Home Equilibrium'),
-    title: totalPulse === 0 ? t('Everything is in balance') : t('{n} items active today', { n: (doses.length - doneMeds) + outLeft.length + finOver }),
-    subtitle: [doses.length ? t('{a}/{b} doses', { a: doneMeds, b: doses.length }) : '', finSum.dueThisMonth ? t('{x} due', { x: C.money(finSum.dueThisMonth) }) : '', soonFood ? t('{n} food expiring', { n: soonFood }) : ''].filter(Boolean).join(' · ') || t('Medicines, bills, groceries & home upkeep'),
-    tone: finOver > 0 ? 'amber' : (doses.length - doneMeds) > 0 ? 'rose' : 'green',
-  }) : '';
-
   return {
     variant: 'care', nav: 'k', title: t('Care'), keepScroll: true,
-    html: `<div class="tr"><div><div class="h1 s">${esc(t('Care'))}</div><div class="cp" style="margin-top:2px">${esc(t('Zero-gravity home hub'))}</div></div><button class="gb gl" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 20, 1.9)}</button></div>`
-      + careOrbitalHero + filterBar + soonCard + gridHtml + utilsCard,
+    html: `<div class="tr"><div><div class="h1 s">${esc(t('Care'))}</div><div class="cp" style="margin-top:2px">${esc(t('Everything that keeps the house running.'))}</div></div><button class="gb gl" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 20, 1.9)}</button></div>`
+      + glanceStrip + filterBar + soonCard + gridHtml + utilsCard,
   };
 };

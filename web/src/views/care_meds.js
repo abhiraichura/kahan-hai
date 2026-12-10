@@ -3,7 +3,7 @@ import { A, views, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeShe
 import { t } from '../i18n.js';
 import { esc, clock } from '../util.js';
 import * as C from '../care.js';
-import { miniOrbitalCard } from '../art/orbital.js';
+import { progressHeroCard } from '../art/orbital.js';
 
 views.meds = () => {
   const tab = F('md_tab', 'today'), scopeFilter = F('md_scope', 'all'), ds = C.todayStr();
@@ -39,16 +39,21 @@ views.meds = () => {
         : '';
       dRows = upHtml + doneHtml;
     }
-    const medOrbital = doses.length ? miniOrbitalCard({
-      value: doneDoses.length,
-      max: doses.length,
-      centerText: `${doneDoses.length}/${doses.length}`,
-      eyebrow: t('Today’s doses'),
-      title: pendingDoses.length ? t('Next: {tm} · {n}', { tm: pendingDoses[0].time, n: pendingDoses[0].med.name }) : t('All doses completed!'),
-      subtitle: pendingDoses.length ? t('{n} remaining today · tap Taken when done', { n: pendingDoses.length }) : t('Great consistency today'),
-      tone: pendingDoses.length ? 'rose' : 'green',
+    const nextD = pendingDoses[0];
+    const medHero = doses.length ? progressHeroCard({
+      eyebrow: nextD ? t('Next up · {tm}', { tm: nextD.time }) : t('Today’s schedule'),
+      title: nextD ? `${nextD.med.name}${nextD.med.strength ? ' ' + nextD.med.strength : ''}` : t('All doses completed!'),
+      subtitle: nextD
+        ? [C.medWhoName(nextD.med), C.medQty(nextD.qty, nextD.med.form), nextD.meal ? t(C.MED_MEALS.find((x) => x[0] === nextD.meal)?.[1] || '') : ''].filter(Boolean).join(' · ')
+        : t('{n} of {n} doses taken today', { n: doses.length }),
+      pct: Math.round((doneDoses.length / Math.max(1, doses.length)) * 100),
+      badge: `${doneDoses.length}/${doses.length}`,
+      tone: nextD ? 'rose' : 'green',
+      footerHtml: nextD
+        ? `<div class="row" style="gap:8px;margin-top:12px"><button class="btn s ac" data-a="mdMark" data-id="${nextD.med.id}" data-tm="${nextD.time}" data-s="taken" type="button" style="flex:1">${icon('check', 15, 2.4)}${esc(t('Mark taken'))}</button><button class="btn s g" data-a="mdMark" data-id="${nextD.med.id}" data-tm="${nextD.time}" data-s="skipped" type="button">${esc(t('Skip'))}</button></div>`
+        : '',
     }) : '';
-    body = `${medOrbital}${scopeBar}${lowBanner}${dRows}${wk.total ? `<div class="px stat3" style="margin-top:14px"><div class="gl stat"><b>${wk.taken}</b><span>${esc(t('Taken (7d)'))}</span></div><div class="gl stat"><b>${wk.skipped}</b><span>${esc(t('Skipped'))}</span></div><div class="gl stat"><b>${wk.missed}</b><span>${esc(t('Missed'))}</span></div></div>` : ''}`;
+    body = `${medHero}${scopeBar}${lowBanner}${dRows}${wk.total ? `<div class="px stat3" style="margin-top:14px"><div class="gl stat"><b>${wk.taken}</b><span>${esc(t('Taken (7d)'))}</span></div><div class="gl stat"><b>${wk.skipped}</b><span>${esc(t('Skipped'))}</span></div><div class="gl stat"><b>${wk.missed}</b><span>${esc(t('Missed'))}</span></div></div>` : ''}`;
   } else if (tab === 'list') {
     const nextPendingByMed = new Map();
     for (const d of allDoses) {

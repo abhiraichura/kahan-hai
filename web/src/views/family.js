@@ -5,7 +5,6 @@ import { t } from '../i18n.js';
 import { esc, ago, clock, clockShort, dayKey, startOfDay, fmtDist, dist, relDay, toLocalInput, fromLocalInput, longDate } from '../util.js';
 import { lanes, laneAxis } from '../art/draw.js';
 import { mountLiveMap, setMapCenter } from '../art/map.js';
-import { homeOrbitalRing } from '../art/orbital.js';
 import * as D from '../data.js';
 import * as L from '../loc.js';
 import * as C from '../care.js';
@@ -89,17 +88,17 @@ views.family = () => {
         </div>
       </div>`;
     }).join('');
-    const orbData = ms.map((m) => {
-      const p = S.live.get(m.id), c = colorOf(m), st = statusOf(m);
-      return { id: m.id, name: m.name, shortName: m.id === S.me.id ? t('You') : m.name.split(' ')[0], bg: c.bg, fg: c.fg, online: st.dot, status: st.text.length > 14 ? st.text.slice(0, 13) + '…' : st.text };
-    });
-    const famOrbit = homeOrbitalRing({
-      homeTitle: S.homes.find((h) => h.id === S.hid)?.name || t('Home'),
-      safeSubtitle: home ? t('200m safe') : t('{n} members', { n: ms.length }),
-      members: orbData,
-      onCoreAction: 'famGoMap',
-    });
-    tabBody = famOrbit + `<div class="px" style="margin-top:6px;display:flex;flex-direction:column;gap:11px">${cards}</div>`;
+    const presenceStrip = `<div class="kh-pill-strip" style="padding-top:12px">
+      ${ms.map((m) => {
+        const st = statusOf(m), c = colorOf(m);
+        return `<button type="button" class="kh-pill-stat" data-a="famCardView" data-id="${m.id}" style="padding:5px 12px 5px 6px">
+          <span style="position:relative;width:28px;height:28px;border-radius:50%;background:${c.bg};color:${c.fg};display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800">${esc((m.name || '?')[0].toUpperCase())}<i style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:50%;border:1.5px solid #fff;background:${st.dot ? '#10B981' : '#94A3B8'}"></i></span>
+          <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.15"><span style="font-size:12.5px;font-weight:700">${esc(m.id === S.me.id ? t('You') : m.name.split(' ')[0])}</span><span style="font-size:10.5px;font-weight:600;color:var(--kh-ink2)">${esc(st.text)}</span></span>
+        </button>`;
+      }).join('')}
+      <button type="button" class="kh-pill-stat" data-a="famGoMap" style="color:var(--kh-ac)">${icon('pin', 15, 2.1)}<span>${esc(t('Live Map'))}</span></button>
+    </div>`;
+    tabBody = presenceStrip + `<div class="px" style="margin-top:10px;display:flex;flex-direction:column;gap:11px">${cards}</div>`;
   } else if (ftab === 'map') {
     headerRight = `<button class="btn s ac" data-a="lrAddOpen" type="button">${icon('plus', 15, 2.3)}${esc(t('Place alert'))}</button>`;
     const mapCard = `<div class="gl card" style="margin:14px 22px 0;padding:0;overflow:hidden;border-radius:28px">

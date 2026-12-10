@@ -3,7 +3,7 @@ import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, clos
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import * as C from '../care.js';
-import { miniOrbitalCard } from '../art/orbital.js';
+import { progressHeroCard } from '../art/orbital.js';
 
 const bPill = (b) => { const s = C.billState(b); return s === 'paid' ? pill(t('Paid'), 'ok') : s === 'overdue' ? pill(t('Overdue'), 'bad') : s === 'today' ? pill(t('Today'), 'bad') : s === 'soon' ? pill(C.relDate(b.due), 'mg') : pill(C.fmtDate(b.due)); };
 
@@ -15,16 +15,15 @@ views.bills = () => {
 
   if (tab === 'bills') {
     const paidBillsCnt = bills.filter((b) => b.done || (b.paid || []).some((p) => (p.at || '').slice(0, 7) === ym)).length;
-    const billsOrb = bills.length ? miniOrbitalCard({
-      value: paidBillsCnt,
-      max: Math.max(1, bills.length),
-      centerText: `${paidBillsCnt}/${bills.length}`,
+    const billsHero = bills.length ? progressHeroCard({
       eyebrow: t('Bills this month'),
       title: dueThisMonth ? t('{x} left to pay', { x: C.money(dueThisMonth) }) : t('All bills settled'),
-      subtitle: t('{n} recurring & utility bills tracked', { n: bills.length }),
+      subtitle: t('{a} of {b} recurring bills marked paid', { a: paidBillsCnt, b: bills.length }),
+      pct: Math.round((paidBillsCnt / Math.max(1, bills.length)) * 100),
+      badge: `${paidBillsCnt}/${bills.length}`,
       tone: dueThisMonth ? 'amber' : 'green',
     }) : '';
-    body = `${billsOrb}
+    body = `${billsHero}
       <div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${bills.length ? bills.map((b) => `<div class="gl card s"><div class="row2"><button style="flex:1;text-align:left;min-width:0" data-a="blEdit" data-id="${b.id}" type="button"><div class="t2">${esc(b.name)}</div><div class="cp">${esc([b.amount != null ? C.money(b.amount) : '', t(C.BILL_EVERY[b.every] || 'Monthly'), b.note].filter(Boolean).join(' · '))}</div></button>${bPill(b)}</div>
         <div class="row" style="gap:8px;margin-top:10px">${!b.done ? `<button class="btn s ac" data-a="blPay" data-id="${b.id}" type="button">${icon('check', 15, 2.4)}${esc(t('Mark paid'))}</button>` : ''}${(b.paid?.length || b.done) ? `<button class="btn s g" data-a="blUndo" data-id="${b.id}" type="button">${esc(t('Undo paid'))}</button>` : ''}<button class="btn s g" data-a="blEdit" data-id="${b.id}" type="button">${esc(t('Edit'))}</button></div></div>`).join('') : empty('card', t('No bills added yet'), t('Electricity, Wi-Fi, rent, society maintenance, insurance — with automatic reminders.'), btn(t('Add a bill'), 'blAdd', { cls: 'ac' }))}</div>`;
   } else if (tab === 'occasions') {
