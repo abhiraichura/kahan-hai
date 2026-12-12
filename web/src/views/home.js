@@ -62,6 +62,7 @@ function remTheme(r) {
     misc:     { ...(PAL[r?.d?.miscTone] || PAL.lav), label: t('Quick reminder'), ic: 'bell', goTo: 'misc', act: t('Done') },
     pet:      { ...PAL.teal,  label: t('Pet care'), ic: 'heart', goTo: 'pets', act: t('Done') },
     baby:     { ...PAL.rose,  label: t('Maternity & baby'), ic: 'star', goTo: 'baby', act: t('Done') },
+    emergency:{ ...PAL.rose,  label: t('Emergency SOS'), ic: 'heart', goTo: 'emergency', act: t('Open SOS') },
   };
   return map[cat] || { ...PAL.lav, label: t('Reminder'), ic: 'bell', goTo: '', act: t('Done') };
 }
@@ -174,7 +175,27 @@ views.home = () => {
   } else {
     const extra = rs.slice(4), emptyHouse = rs.length === 0;
     let liveBanner = '';
-    if (S.ui.geoAlert) {
+    const activeSos = C.sosActive();
+    if (activeSos) {
+      const ti = C.sosTypeInfo(activeSos.kind);
+      const mapUrl = activeSos.lat != null && activeSos.lng != null ? L.directionsUrl(activeSos.lat, activeSos.lng) : '';
+      const respCnt = Object.keys(activeSos.responses || {}).length;
+      liveBanner = `<div class="kh-sos-bar">
+        <div class="row2" style="align-items:flex-start;gap:10px">
+          <div style="min-width:0;flex:1">
+            <div style="font-size:11px;font-weight:900;letter-spacing:.05em;color:#BE123C;text-transform:uppercase">🚨 ${esc(t('LIVE EMERGENCY SOS · {t}', { t: ago(activeSos.triggeredAt) }))}</div>
+            <div class="t2" style="font-size:15.5px;margin-top:2px">${ti[2]} ${esc(t(ti[1]))} · ${esc(activeSos.whoName)}</div>
+            <div class="cp" style="font-size:12px;margin-top:2px;color:#881337">${esc([activeSos.place || activeSos.area, respCnt ? t('{n} responding', { n: respCnt }) : t('Tap to respond & help')].filter(Boolean).join(' · '))}</div>
+          </div>
+          <button class="btn s" data-a="goto" data-to="emergency" type="button" style="background:linear-gradient(135deg,#F43F5E,#BE123C) !important;color:#fff !important;height:33px;padding:0 13px;font-size:12.5px">${esc(t('Respond'))}</button>
+        </div>
+        <div class="row" style="gap:7px;margin-top:9px;flex-wrap:wrap">
+          ${mapUrl ? `<a class="btn s g" href="${esc(mapUrl)}" target="_blank" rel="noopener" style="${softChipBtn}">${icon('nav', 13, 2)}${esc(t('Open Maps'))}</a>` : ''}
+          <button class="btn s g" data-a="goto" data-to="chat" type="button" style="${softChipBtn}">${icon('chat', 13, 2)}${esc(t('Family Chat'))}</button>
+          <button class="btn s g" data-a="sosResp" data-st="omw" type="button" style="${softChipBtn}">🚗 ${esc(t('On my way'))}</button>
+        </div>
+      </div>`;
+    } else if (S.ui.geoAlert) {
       const g = S.ui.geoAlert, dir = L.directionsUrl(g.lat, g.lng), th = { ...PAL.amber, label: g.title, ic: 'pin' };
       liveBanner = `<div class="gl gs card s" style="margin:8px 22px 0;padding:12px 14px;${glassSurface(th)}"><div class="row2" style="align-items:center;margin-bottom:5px">${catCapsule(th)}<button class="gb" data-a="dismissGeo" type="button" style="width:28px;height:28px">${icon('x', 14, 2)}</button></div><div style="font-size:14.5px;font-weight:700;line-height:1.3">${esc(g.body)}</div><div class="row" style="gap:7px;margin-top:9px">${g.locRemId ? `<button class="btn s" data-a="lrDoneDismiss" data-id="${esc(g.locRemId)}" type="button" style="${glassBtn(th)}">${icon('check', 13, 2.5)}${esc(t('Bought / Done'))}</button>` : ''}${dir ? `<a class="btn s g" href="${esc(dir)}" target="_blank" rel="noopener" style="${softChipBtn}">${icon('nav', 13, 2)}${esc(t('Directions'))}</a>` : ''}</div></div>`;
     } else if (C.outingActive()) {
@@ -267,7 +288,9 @@ function attentionCard(att) {
     const snoozePill = a.k === 'done'
       ? (a.snoozedUntil
           ? `<button class="kh-sat-snooze" data-a="bellUnsnooze" data-id="${a.r.id}" type="button">${esc(t('Wake now'))}</button>`
-          : `<button class="kh-sat-snooze" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button">${esc(t('Snooze 10m'))}</button>`)
+          : a.checkin
+            ? `<button class="kh-sat-snooze" data-a="checkinOpen" data-id="${a.r.id}" type="button" style="color:#4338CA">💬 ${esc(t('What happened?'))}</button>`
+            : `<button class="kh-sat-snooze" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button">${esc(t('Snooze 10m'))}</button>`)
       : '';
     return `<div class="kh-sat-wrap ${single ? 'single' : ''}">
       <div class="kh-sat-card" style="${glassSurface(th)}">
@@ -301,8 +324,8 @@ function attItem(a, themeOverride, isOrbitalSat = false) {
         : `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">
             <button class="btn s" data-a="bellAct" data-id="${a.r.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(th.act)}</button>
             ${su ? `<button class="btn s g" data-a="bellUnsnooze" data-id="${a.r.id}" type="button" style="${softChipBtn}">${esc(t('Wake'))}</button>` : ''}
+            <button class="btn s g" data-a="checkinOpen" data-id="${a.r.id}" type="button" style="${softChipBtn};color:#4338CA;font-weight:800">💬 ${esc(t('What happened?'))}</button>
             <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button" style="${softChipBtn}">${esc(su ? '+10m' : t('10m'))}</button>
-            <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="60" type="button" style="${softChipBtn}">${esc(t('1h'))}</button>
             ${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}
           </div>`}`;
   }
@@ -366,6 +389,65 @@ sheets.bell = () => {
     ${att.length ? activeHtml : (!hist.length && !liveCards.length ? empty('check', t('All quiet'), t('Nothing needs you right now.')) : `<div class="cp" style="padding:4px 4px 8px">${esc(t('All caught up. Past reminders stay below.'))}</div>`)}
     ${histHtml}`);
 };
+
+sheets.checkin = (sh) => {
+  const r = S.rec.get(sh.id);
+  if (!r) return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Task check-in'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div><div class="cp" style="margin-top:10px">${esc(t('This reminder is already completed or removed.'))}</div>`);
+  const th = remTheme(r), { who, text } = splitRemText(r);
+  const isMed = !!(r.d?.medId || remCategory(r) === 'medicine');
+  const isDaily = r.meta?.repeat === 'daily' || isMed;
+  const others = activeMembers().filter((m) => m.id !== S.me?.id);
+  const firedInfo = r.firedAt ? t('Unanswered since {t} ({a})', { t: clock(r.firedAt), a: ago(r.firedAt) }) : t('Scheduled task');
+
+  return sheetFrame(`<div class="row2"><div class="t1">${esc(t('What happened?'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
+    <div class="kh-hero kh-hero-${th.goTo === 'meds' ? 'rose' : th.goTo === 'finances' || th.goTo === 'bills' ? 'amber' : th.goTo === 'errands' ? 'teal' : 'lav'}" style="margin:12px 0 0;padding:13px 14px">
+      <div style="margin-bottom:5px">${catCapsule(th)}</div>
+      <div class="t2" style="font-size:16px">${esc(text)}</div>
+      <div class="cp" style="margin-top:2px;font-size:12px">${esc([who, firedInfo].filter(Boolean).join(' · '))}</div>
+    </div>
+
+    <div style="margin-top:12px"><button class="btn w ac" data-a="ciDone" data-id="${r.id}" type="button">${icon('check', 16, 2.6)}${esc(th.act || t('Task done'))}</button></div>
+
+    <div class="lbl" style="margin-top:14px">${esc(t('Reschedule or adjust'))}</div>
+    <div class="kh-ci-grid">
+      <button type="button" class="kh-ci-opt" data-a="ciSnooze" data-id="${r.id}" data-m="60">
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">🕒 ${esc(t('Later (+1 hr)'))}</span>
+        <span class="cp" style="font-size:11.5px">${esc(t('Nudge me in 1 hour'))}</span>
+      </button>
+      <button type="button" class="kh-ci-opt" data-a="ciTonight" data-id="${r.id}">
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">🌙 ${esc(t('Tonight 8 PM'))}</span>
+        <span class="cp" style="font-size:11.5px">${esc(t('Handle it this evening'))}</span>
+      </button>
+      <button type="button" class="kh-ci-opt" data-a="ciDelay" data-id="${r.id}" data-days="1">
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">📅 ${esc(t('Delay 1 day'))}</span>
+        <span class="cp" style="font-size:11.5px">${esc(t('Move to tomorrow'))}</span>
+      </button>
+      <button type="button" class="kh-ci-opt" data-a="ciDelay" data-id="${r.id}" data-days="2">
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">📆 ${esc(t('Delay 2 days'))}</span>
+        <span class="cp" style="font-size:11.5px">${esc(t('Move +2 days'))}</span>
+      </button>
+      ${isMed ? `<button type="button" class="kh-ci-opt" data-a="ciRefill" data-id="${r.id}">
+        <span style="font-size:14px;font-weight:800;color:#BE123C">💊 ${esc(t('Ran out'))}</span>
+        <span class="cp" style="font-size:11.5px">${esc(t('Add refill to Outing'))}</span>
+      </button>` : ''}
+      ${isDaily ? `<button type="button" class="kh-ci-opt" data-a="ciSkipToday" data-id="${r.id}">
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">⏭️ ${esc(t('Skip today'))}</span>
+        <span class="cp" style="font-size:11.5px">${esc(t('Keep tomorrow intact'))}</span>
+      </button>` : ''}
+      <button type="button" class="kh-ci-opt" data-a="ciNotUrgent" data-id="${r.id}">
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">🪶 ${esc(t('Not urgent'))}</span>
+        <span class="cp" style="font-size:11.5px">${esc(t('Stop follow-up nudges'))}</span>
+      </button>
+      <button type="button" class="kh-ci-opt" data-a="ciDrop" data-id="${r.id}">
+        <span style="font-size:14px;font-weight:800;color:#BE123C">🗑️ ${esc(t('Changed my mind'))}</span>
+        <span class="cp" style="font-size:11.5px">${esc(t('Drop this reminder'))}</span>
+      </button>
+    </div>
+
+    ${others.length ? `<div class="lbl" style="margin-top:14px">${esc(t('Pass to family member'))}</div>
+      <div class="stripe" style="margin-top:8px">${others.map((m) => `<button type="button" class="chip" data-a="ciDelegate" data-id="${r.id}" data-to="${m.id}">🤝 ${esc(t('Pass to {n}', { n: m.name.split(' ')[0] }))}</button>`).join('')}</div>` : ''}`);
+};
+
 sheets.homes = () => `${sheetFrame(`<div class="t1" style="margin-bottom:12px">${esc(t('Your homes'))}</div>${S.homes.filter((h) => h.status === 'active').map((h) => `<button class="thing gl" data-a="pickHome" data-id="${h.id}" type="button" style="margin-bottom:10px"><span class="ib">${icon('home', 21, 1.9)}</span><span class="tt"><div class="t2">${esc(h.name || t('Home'))}</div><div class="cp">${esc(t(h.role === 'owner' ? 'Owner' : h.role === 'adult' ? 'Adult' : h.role === 'elder' ? 'Elder' : 'Child'))} · ${esc(h.plan === 'plus' ? 'Plus' : 'Free')}</div></span>${h.id === S.hid ? icon('check', 20, 2.4) : ''}</button>`).join('')}
   <div class="grid2" style="margin-top:6px"><button class="btn g s" data-a="goto" data-to="invite" type="button">${icon('people', 17, 2)}${esc(t('Add family'))}</button><button class="btn g s" data-a="goto" data-to="plans" type="button">${icon('card', 17, 2)}${esc(t('Plans'))}</button><button class="btn g s" data-a="goto" data-to="settings" type="button">${icon('user', 17, 2)}${esc(t('Settings'))}</button><button class="btn g s" data-a="addHome" type="button">${icon('plus', 17, 2)}${esc(t('Another home'))}</button></div>`)}`;
 
@@ -569,6 +651,54 @@ Object.assign(A, {
     emit();
     toast(t('Snooze cancelled'));
     await api('POST', `/api/homes/${S.hid}/records/${d.id}/snooze`, { unsnooze: true }).catch(() => {});
+  },
+  checkinOpen: (d) => { openSheet('checkin', { id: d.id }); },
+  ciDone: async (d) => { closeSheet(); await A.bellAct(d); },
+  ciSnooze: async (d) => { closeSheet(); await A.bellSnooze(d); },
+  ciTonight: async (d) => {
+    const dt = new Date();
+    dt.setHours(20, 0, 0, 0);
+    if (dt.getTime() <= Date.now() + 15 * 60e3) dt.setDate(dt.getDate() + 1);
+    const mins = Math.max(15, Math.round((dt.getTime() - Date.now()) / 60e3));
+    closeSheet();
+    await A.bellSnooze({ id: d.id, m: String(mins) });
+  },
+  ciDelay: async (d) => {
+    const days = Math.max(1, parseInt(d.days || '1', 10) || 1);
+    closeSheet();
+    const targetDs = await C.delayReminderWithLink(d.id, days);
+    undoToast(t('Delayed to {d}', { d: C.fmtDate(targetDs) }), () => A.bellUnsnooze(d));
+  },
+  ciSkipToday: async (d) => {
+    closeSheet();
+    const r = S.rec.get(d.id);
+    if (r?.d?.medId && r?.d?.medTime) {
+      await C.doseMark(r.d.medId, r.d.medTime, C.todayStr(), 'skipped');
+      undoToast(t('Skipped today · tomorrow stays scheduled'), () => C.doseMark(r.d.medId, r.d.medTime, C.todayStr(), ''));
+    } else {
+      await C.ackCarePushById(d.id, { advanceBefore: new Date(`${C.todayStr()}T23:59:59`).getTime() });
+      undoToast(t('Skipped for today'), () => C.unackRecord(d.id));
+    }
+  },
+  ciRefill: async (d) => {
+    closeSheet();
+    const eid = await C.refillMedFromReminder(d.id);
+    undoToast(t('Added medicine refill to Heading Out'), async () => { if (eid) await C.delCare(eid); await C.unackRecord(d.id); });
+  },
+  ciNotUrgent: async (d) => {
+    closeSheet();
+    await C.lowPriorityReminderWithLink(d.id);
+    toast(t('Marked not urgent — follow-up nudges paused'));
+  },
+  ciDrop: async (d) => {
+    closeSheet();
+    await C.dropReminderWithLink(d.id);
+    undoToast(t('Dropped — changed your mind'), () => A.bellUndo(d));
+  },
+  ciDelegate: async (d) => {
+    closeSheet();
+    await C.delegateReminderTo(d.id, d.to);
+    toast(t('Passed to {n} & notified them!', { n: firstName(d.to) }));
   },
   dismissGeo: () => { S.ui.geoAlert = null; emit(); },
   lrDoneDismiss: async (d) => {

@@ -139,6 +139,6 @@ views.care = () => {
   return {
     variant: 'care', nav: 'k', title: t('Care'), keepScroll: true,
     html: `<div class="tr"><div><div class="h1 s">${esc(t('Care'))}</div><div class="cp" style="margin-top:2px">${esc(t('Everything that keeps the house running.'))}</div></div><div class="row" style="gap:8px"><button class="gb gl" data-a="smartScanOpen" aria-label="${esc(t('Scan bill or photo'))}" type="button">${icon('cam', 18, 2)}</button><button class="gb gl" data-a="smartAddOpen" aria-label="${esc(t('Smart Add'))}" type="button">${icon('plus', 19, 2.2)}</button><button class="gb gl" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 19, 1.9)}</button></div></div>`
-      + renderDynamicIslandPill() + pulseBanner + glanceStrip + filterBar + soonCard + gridHtml + utilsCard,
+      + (C.sosActive() ? `<button type="button" data-a="goto" data-to="emergency" class="kh-sos-bar" style="width:calc(100% - 44px);text-align:left;border:0;display:block;cursor:pointer"><div class="row2"><div><div style="font-size:11px;font-weight:900;color:#BE123C;text-transform:uppercase">🚨 ${esc(t('LIVE EMERGENCY SOS ACTIVE'))}</div><div class="t2" style="font-size:15px;margin-top:2px">${esc(C.sosActive().whoName)} · ${esc(t('Tap to open War Room & Map'))}</div></div><span class="pill bad">${esc(t('Open'))}</span></div></button>` : renderDynamicIslandPill()) + pulseBanner + glanceStrip + filterBar + soonCard + gridHtml + utilsCard,
   };
 };

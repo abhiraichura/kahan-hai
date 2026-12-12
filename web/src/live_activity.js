@@ -66,9 +66,9 @@ export function getActiveLiveCards() {
         cta: t('Taken'),
         act: 'bpMarkMed',
         data: { id: d.med.id, tm: d.time },
-        secCta: su && linkedRem ? t('Wake') : linkedRem ? t('10m') : t('Skip'),
-        secAct: su && linkedRem ? 'bellUnsnooze' : linkedRem ? 'bellSnooze' : 'mdMark',
-        secData: su && linkedRem ? { id: linkedRem.id } : linkedRem ? { id: linkedRem.id, m: '10' } : { id: d.med.id, tm: d.time, s: 'skipped' },
+        secCta: su && linkedRem ? t('Wake') : (linkedRem && (overdue || D.needsCheckin(linkedRem, now))) ? t('Options') : linkedRem ? t('10m') : t('Skip'),
+        secAct: su && linkedRem ? 'bellUnsnooze' : (linkedRem && (overdue || D.needsCheckin(linkedRem, now))) ? 'checkinOpen' : linkedRem ? 'bellSnooze' : 'mdMark',
+        secData: su && linkedRem ? { id: linkedRem.id } : (linkedRem && (overdue || D.needsCheckin(linkedRem, now))) ? { id: linkedRem.id } : linkedRem ? { id: linkedRem.id, m: '10' } : { id: d.med.id, tm: d.time, s: 'skipped' },
       });
     }
   }
@@ -149,9 +149,9 @@ export function getActiveLiveCards() {
       cta: t('Done'),
       act: 'bellAct',
       data: { id: r.id },
-      secCta: su ? t('Wake') : t('10m'),
-      secAct: su ? 'bellUnsnooze' : 'bellSnooze',
-      secData: su ? { id: r.id } : { id: r.id, m: '10' },
+      secCta: su ? t('Wake') : a.checkin ? t('Options') : t('10m'),
+      secAct: su ? 'bellUnsnooze' : a.checkin ? 'checkinOpen' : 'bellSnooze',
+      secData: su ? { id: r.id } : a.checkin ? { id: r.id } : { id: r.id, m: '10' },
     });
   }
 
@@ -185,6 +185,14 @@ export function renderSwiggyLiveDeck(cards = getActiveLiveCards()) {
 }
 
 export function renderDynamicIslandPill() {
+  const sos = C.sosActive();
+  if (sos) {
+    return `<button type="button" class="kh-island-pill" data-a="goto" data-to="emergency" style="--la-ac:#E11D48;--la-ring:rgba(225,29,72,.45);--la-aura:rgba(244,63,94,.22);--la-txt:#BE123C">
+      <span class="kh-island-dot" style="background:#E11D48"></span>
+      <span class="kh-island-txt">🚨 ${esc(t('LIVE SOS · {n}', { n: sos.whoName || t('Family') }))}</span>
+      <span class="kh-island-tag">${esc(t('Respond'))}</span>
+    </button>`;
+  }
   const top = getActiveLiveCards()[0];
   if (!top) return '';
   const th = TONES[top.kind] || TONES.misc;

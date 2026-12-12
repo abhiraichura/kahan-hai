@@ -105,7 +105,12 @@ async function start() {
     if (Cmod.isCaregiverActive()) go('caregiver', true);
     syncPrefs(); ensurePushSynced();
     await flushQueuedNotifActions();
-    if ((location.hash || '').includes('notif=')) {
+    const curHash = location.hash || '';
+    if (curHash.includes('checkin=')) {
+      const cid = decodeURIComponent((curHash.split('checkin=')[1] || '').split('&')[0]);
+      const { openSheet } = await import('./ui.js');
+      if (cid) openSheet('checkin', { id: cid });
+    } else if (curHash.includes('notif=')) {
       const { openSheet } = await import('./ui.js');
       openSheet('bell');
     }
@@ -164,7 +169,11 @@ navigator.serviceWorker?.addEventListener('message', async (e) => {
   const target = e.data.go;
   await refreshAll(true).catch(() => {});
   go(target);
-  if (target.includes('notif=')) {
+  if (target.includes('checkin=')) {
+    const cid = decodeURIComponent((target.split('checkin=')[1] || '').split('&')[0]);
+    const { openSheet } = await import('./ui.js');
+    if (cid) openSheet('checkin', { id: cid });
+  } else if (target.includes('notif=')) {
     const { openSheet } = await import('./ui.js');
     openSheet('bell');
   }

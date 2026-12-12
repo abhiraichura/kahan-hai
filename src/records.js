@@ -35,6 +35,7 @@ const cleanMeta = (m = {}) => {
   }
   if (typeof m.to_users === 'string' && m.to_users.trim()) o.to_users = m.to_users.trim().slice(0, 400);
   if (typeof m.cat === 'string' && /^[a-z_]{2,20}$/.test(m.cat)) o.cat = m.cat;
+  if (Number.isFinite(Number(m.nudgeMin))) o.nudgeMin = Math.max(5, Math.min(180, Math.round(Number(m.nudgeMin))));
   if (m.ask) o.ask = 1; if (m.stopOnAck) o.stopOnAck = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem' || m.pk === 'care') o.pk = m.pk;
   return o;
 };
@@ -85,7 +86,7 @@ export async function putRecord(c) {
           const wantNag = !!(meta.ask && meta.repeat !== 'interval');
           const fireRev = await nextSeq(env, hid);
           const claim = await env.DB.prepare('UPDATE records SET due = ?, fired_at = ?, acked_at = NULL, nag_left = ?, nag_at = ?, rev = ?, updated_at = ? WHERE home_id = ? AND id = ? AND due = ?')
-            .bind(next, t, wantNag ? 2 : 0, wantNag ? t + 10 * 60e3 : null, fireRev, t, hid, id, due).run();
+            .bind(next, t, wantNag ? 2 : 0, wantNag ? t + (meta.nudgeMin || 15) * 60e3 : null, fireRev, t, hid, id, due).run();
           if (claim.meta.changes) {
             for (const uidTarget of targets) {
               await pushToUser(env, uidTarget, { t: 'due', h: hid, id, k: b.kind, ct: b.ct, ver, w: wObj ? wObj[uidTarget] : undefined, o: user.id, a: aud, ask: meta.ask ? 1 : 0, c: meta.cat || '', int: meta.repeat === 'interval' ? 1 : 0, at: due }, { urgency: 'high', ttl: 6 * 3600 });
@@ -208,6 +209,53 @@ export async function snooze(c) {
       .bind(JSON.stringify(meta), t, rev, t, hid, r.id).run();
     await notifyHub(env, hid, { t: 'unsnooze', id: r.id, u: user.id, firedAt: t, rev }, c.ctx);
     return json({ ok: true, unsnoozed: true, firedAt: t });
+  }
+  if (b.drop) {
+    delete meta.snoozedUntil;
+    delete meta.snoozedBy;
+    meta.dropped = 1;
+    await env.DB.batch([
+      env.DB.prepare('UPDATE records SET meta = ?, due = NULL, acked_at = ?, nag_at = NULL, nag_left = 0, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?').bind(JSON.stringify(meta), t, rev, t, hid, r.id),
+      env.DB.prepare('INSERT OR REPLACE INTO acks(home_id, rec_id, user_id, at) VALUES (?, ?, ?, ?)').bind(hid, r.id, user.id, t),
+    ]);
+    await notifyHub(env, hid, { t: 'ack', id: r.id, u: user.id, at: t, due: null, rev }, c.ctx);
+    return json({ ok: true, dropped: true, at: t });
+  }
+  if (b.lowPriority) {
+    delete meta.snoozedUntil;
+    delete meta.snoozedBy;
+    meta.notUrgent = 1;
+    await env.DB.prepare('UPDATE records SET meta = ?, nag_at = NULL, nag_left = 0, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?')
+      .bind(JSON.stringify(meta), rev, t, hid, r.id).run();
+    await notifyHub(env, hid, { t: 'rev', rev, kind: r.kind, by: user.id }, c.ctx);
+    return json({ ok: true, lowPriority: true });
+  }
+  if (Number(b.delayDays) > 0) {
+    const days = Math.max(1, Math.min(30, Math.round(Number(b.delayDays))));
+    const baseTs = Number(b.targetAt) > t ? Number(b.targetAt) : (t + days * 86400e3);
+    meta.snoozedUntil = baseTs;
+    meta.snoozedBy = user.id;
+    meta.delayedDays = days;
+    await env.DB.prepare('UPDATE records SET meta = ?, due = ?, fired_at = NULL, acked_at = NULL, nag_at = NULL, nag_left = 0, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?')
+      .bind(JSON.stringify(meta), baseTs, rev, t, hid, r.id).run();
+    await notifyHub(env, hid, { t: 'snooze', id: r.id, u: user.id, until: baseTs, rev }, c.ctx);
+    return json({ ok: true, due: baseTs, until: baseTs, delayedDays: days });
+  }
+  if (b.delegateTo) {
+    const targetUid = String(b.delegateTo);
+    const tm = await env.DB.prepare("SELECT 1 x FROM members WHERE home_id = ? AND user_id = ? AND status = 'active'").bind(hid, targetUid).first();
+    if (!tm) throw bad('That person is not in this home');
+    delete meta.snoozedUntil;
+    delete meta.snoozedBy;
+    meta.delegatedBy = user.id;
+    meta.delegatedAt = t;
+    const wraps = r.wraps ? JSON.parse(r.wraps) : null;
+    await env.DB.prepare('UPDATE records SET meta = ?, to_user = ?, fired_at = ?, acked_at = NULL, nag_left = 1, nag_at = ?, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?')
+      .bind(JSON.stringify(meta), targetUid, t, t + (meta.nudgeMin || 15) * 60e3, rev, t, hid, r.id).run();
+    await notifyHub(env, hid, { t: 'rev', rev, kind: r.kind, by: user.id }, c.ctx);
+    const pJob = pushToUser(env, targetUid, { t: 'due', h: hid, id: r.id, k: r.kind, ct: r.ct, ver: r.ver, w: wraps ? wraps[targetUid] : undefined, o: user.id, a: r.aud, ask: 1, c: meta.cat || '', delegated: 1, at: t }, { urgency: 'high', ttl: 3600 }).catch(() => {});
+    if (c.ctx?.waitUntil) c.ctx.waitUntil(pJob); else await pJob;
+    return json({ ok: true, delegatedTo: targetUid });
   }
   const min = Math.max(1, Math.min(1440, parseInt(b.minutes, 10) || 10));
   const until = t + min * 60e3;

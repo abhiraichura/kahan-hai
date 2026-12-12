@@ -51,6 +51,7 @@ function inferCategory(p, d) {
   if (id.startsWith('crem_care_ms_')) return 'misc';
   if (id.startsWith('crem_care_pc_')) return 'pet';
   if (id.startsWith('crem_care_bm_') || id.startsWith('crem_care_bv_')) return 'baby';
+  if (id.startsWith('crem_sos_')) return 'emergency';
   if (p.k === 'memory') return 'memory';
   return 'own';
 }
@@ -68,6 +69,7 @@ function targetRoute(p, d) {
   if (cat === 'misc') return '/#/misc';
   if (cat === 'pet') return '/#/pets';
   if (cat === 'baby') return '/#/baby';
+  if (cat === 'emergency') return '/#/emergency';
   if (p.t === 'due' && p.k === 'memory') return '/#/mem/' + p.id;
   if (p.k === 'care') return '/#/care';
   if (p.t === 'due' || p.t === 'rem_set') return '/#/home?notif=' + encodeURIComponent(p.id || '1');
@@ -78,6 +80,16 @@ function actionsFor(p, d) {
   if (p.t === 'msg') return [{ action: 'open_chat', title: 'Reply' }];
   if (p.t !== 'due') return [];
   const cat = inferCategory(p, d);
+  if (cat === 'emergency') {
+    const acts = [];
+    if (d?.lat != null && d?.lng != null) acts.push({ action: 'directions', title: 'Open Maps' });
+    acts.push({ action: 'open_sos', title: 'Respond Now' });
+    return acts;
+  }
+  if (p.checkin) {
+    const primary = (cat === 'medicine' || d?.medId) ? { action: 'med_taken', title: 'Taken' } : (cat === 'finance' || cat === 'bill' || d?.finId || d?.billId) ? { action: 'bill_paid', title: 'Paid' } : { action: 'done', title: 'Done' };
+    return [primary, { action: 'open_checkin', title: 'What happened?' }];
+  }
   if (cat === 'medicine' || d?.medId) {
     return [{ action: 'med_taken', title: 'Taken' }, { action: 'snooze_10', title: 'Snooze 10m' }];
   }
@@ -100,6 +112,7 @@ function bannerForCat(cat) {
   if (cat === 'food' || cat === 'grocery') return '/notif/grocery.png';
   if (cat === 'pet') return '/notif/pet.png';
   if (cat === 'baby') return '/notif/baby.png';
+  if (cat === 'emergency') return '/notif/sos.png';
   return '/notif/misc.png';
 }
 
@@ -127,6 +140,7 @@ function formatReminder(cat, d, p, sender, names = {}) {
     misc: 'Quick reminder',
     pet: 'Pet care reminder',
     baby: 'Maternity & baby care',
+    emergency: '🚨 EMERGENCY SOS',
     water: 'Water reminder',
     call: sender ? `Call ${sender}` : 'Call reminder',
   };
@@ -144,10 +158,17 @@ function formatReminder(cat, d, p, sender, names = {}) {
     misc: 'Open Quick reminders to view or mark done.',
     pet: 'Open Pet care to mark completed.',
     baby: 'Open Maternity & baby care to view details.',
+    emergency: 'Tap immediately to open live map, chat & ER details.',
   };
-  const title = titleByCat[cat] || (sender && p.o !== p._me ? `Reminder from ${sender}` : 'Loci · Live');
+  let title = titleByCat[cat] || (sender && p.o !== p._me ? `Reminder from ${sender}` : 'Loci · Live');
   const baseBody = text || fallbackBodyByCat[cat] || (sender ? `From ${sender} — tap to view.` : 'Tap to view details.');
-  const body = asgName && !baseBody.includes(asgName) ? `${baseBody} · Assigned to ${asgName} (Family backup)` : baseBody;
+  let body = asgName && !baseBody.includes(asgName) ? `${baseBody} · Assigned to ${asgName} (Family backup)` : baseBody;
+  if (p.checkin && cat !== 'emergency') {
+    title = `What happened? · ${title}`;
+    body = `Still undone: ${baseBody}. Tap to delay 1–2d, pass to family, drop, or mark done.`;
+  } else if (p.delegated && sender) {
+    title = `🤝 ${sender} passed this to you`;
+  }
   return { title, body, image: bannerForCat(cat) };
 }
 
@@ -217,7 +238,7 @@ async function describe(p) {
   if (p.t === 'due' || p.t === 'rem_set') {
     const d = await openPayloadRecord(k, p);
     const cat = inferCategory(p, d);
-    const route = targetRoute(p, d);
+    const route = p.checkin && cat !== 'emergency' ? '/#/home?checkin=' + encodeURIComponent(p.id || '') : targetRoute(p, d);
     const actions = actionsFor(p, d);
     const meta = {
       _medId: d?.medId || '',
@@ -227,6 +248,8 @@ async function describe(p) {
       _finId: d?.finId || '',
       _miscId: d?.miscId || '',
       _petCareId: d?.petCareId || '',
+      _lat: d?.lat ?? null,
+      _lng: d?.lng ?? null,
       _tpl: cat,
     };
 
@@ -331,7 +354,7 @@ self.addEventListener('notificationclick', (e) => {
       return;
     }
 
-    const url = act === 'open_chat' ? '/#/chat' : act === 'open_list' ? '/#/errands' : (p._route || targetRoute(p, null));
+    const url = act === 'open_sos' ? '/#/emergency' : act === 'open_checkin' ? ('/#/home?checkin=' + encodeURIComponent(p.id || '')) : act === 'open_chat' ? '/#/chat' : act === 'open_list' ? '/#/errands' : (p._route || targetRoute(p, null));
     await openApp(url);
   })());
 });

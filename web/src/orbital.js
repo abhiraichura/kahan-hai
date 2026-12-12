@@ -539,6 +539,39 @@ body {
   padding: 2px 8px;
   border-radius: 999px;
 }
+
+/* ===== Live Emergency SOS Pulsing Banner & Interactive Check-In Sheet ===== */
+@keyframes khSosPulse {
+  0%, 100% { box-shadow: 0 10px 26px rgba(225, 29, 72, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1.5px rgba(225, 29, 72, 0.45); }
+  50% { box-shadow: 0 12px 32px rgba(225, 29, 72, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 2px rgba(225, 29, 72, 0.78); }
+}
+.kh-sos-bar {
+  margin: 8px 22px 0;
+  padding: 12px 14px;
+  border-radius: 22px;
+  background: radial-gradient(110% 100% at 0% 0%, rgba(244, 63, 94, 0.24) 0%, rgba(255, 241, 244, 0.96) 65%);
+  animation: khSosPulse 2.2s ease-in-out infinite;
+}
+.kh-ci-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.kh-ci-opt {
+  padding: 11px 12px;
+  border-radius: 18px;
+  text-align: left;
+  border: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(247,249,254,.86));
+  box-shadow: 0 5px 14px rgba(22,32,68,.055), inset 0 1px 0 #fff, inset 0 0 0 1px rgba(126,142,186,.20);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kh-ci-opt:active { transform: scale(0.975); }
+
 `;
 
 export function mountOrbitalTheme() {

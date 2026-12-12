@@ -90,7 +90,8 @@ export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = f
   const isFamily = notify === 'family';
   const aud = isFamily ? 'home' : (to === me ? 'me' : `${me},${to || me}`);
   const cat = String(tpl || 'own').toLowerCase().replace(/[^a-z_]/g, '').slice(0, 20) || 'own';
-  const meta = { repeat, cat, ask: ask ? 1 : 0, ...(stopOnAck ? { stopOnAck: 1 } : {}), tz: -new Date().getTimezoneOffset() };
+  const nudgeMin = Math.max(5, Math.min(180, Number(S.prefs?.nudgeMin) || 15));
+  const meta = { repeat, cat, ask: ask ? 1 : 0, ...(ask ? { nudgeMin } : {}), ...(stopOnAck ? { stopOnAck: 1 } : {}), tz: -new Date().getTimezoneOffset() };
   if (repeat === 'interval') { meta.every = Math.max(1, Math.min(1440, Math.round(+every || 15))); if (until) meta.until = Math.floor(+until); }
   const targetList = Array.isArray(toUsers) && toUsers.length ? toUsers : (isFamily ? (activeIds.length ? activeIds : [me]) : [to || me]);
   if (isFamily && targetList.length) meta.to_users = targetList.join(',');
@@ -106,6 +107,12 @@ export const snoozedUntil = (r, nowTs = Date.now()) => {
   if (!r || ackOf(r)) return null;
   const su = Number(r.meta?.snoozedUntil || 0);
   return su > nowTs ? su : null;
+};
+export const needsCheckin = (r, nowTs = Date.now()) => {
+  if (!r || !r.firedAt || ackOf(r) || snoozedUntil(r, nowTs) || r.meta?.notUrgent || r.meta?.dropped) return false;
+  if (r.meta?.checkinAt) return true;
+  const nudgeMs = Math.max(5, Math.min(180, Number(r.meta?.nudgeMin || S.prefs?.nudgeMin) || 15)) * 60e3;
+  return (nowTs - r.firedAt) >= nudgeMs;
 };
 
 // ---------- Memory Bank
@@ -194,7 +201,7 @@ export function attention() {
       if (as !== bs) return as - bs;
       return (b.firedAt || 0) - (a.firedAt || 0);
     })) {
-    out.push({ k: 'done', r, text: r.d.text, snoozedUntil: snoozedUntil(r, nowTs) });
+    out.push({ k: 'done', r, text: r.d.text, snoozedUntil: snoozedUntil(r, nowTs), checkin: needsCheckin(r, nowTs), notUrgent: !!r.meta?.notUrgent });
   }
   const firedMiscIds = new Set(out.filter((x) => x.k === 'done' && x.r?.d?.miscId).map((x) => x.r.d.miscId));
   for (const r of [...S.rec.values()].filter((x) => x.kind === 'care' && x.d?.mod === 'misc' && x.d.pinned && !x.d.done && !firedMiscIds.has(x.id))) {

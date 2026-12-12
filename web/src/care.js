@@ -1,5 +1,5 @@
 // Care Hub data & logic (end-to-end encrypted in `records` with kind='care')
-import { S, emit, putRecord, deleteRecord, homeName, activeMembers, memberById } from './state.js';
+import { S, emit, putRecord, deleteRecord, homeName, activeMembers, memberById, sendMsg, firstName, setPref } from './state.js';
 import { api } from './api.js';
 import { t, getLang } from './i18n.js';
 import { uid, clamp, te, td, b64u, rnd } from './util.js';
@@ -2034,4 +2034,290 @@ export function exitCaregiverPass(pin) {
   if (String(pin || '').trim() !== String(s.pin || '')) return false;
   try { localStorage.removeItem('kh.cg'); } catch {}
   return true;
+}
+
+// =========================================================================
+// 22. REAL-TIME EMERGENCY SOS SYSTEM (War Room + Family Chat + Live GPS + Responders)
+// =========================================================================
+export const SOS_TYPES = [
+  ['medical', 'Medical', '🏥'],
+  ['road', 'Road / Accident', '🚗'],
+  ['home', 'Home Emergency', '🏠'],
+  ['help', 'Need Help Now', '🆘'],
+];
+export const sosTypeInfo = (k) => SOS_TYPES.find((x) => x[0] === k) || SOS_TYPES[0];
+export const sosDoc = () => careById('care_sos_active')?.d || null;
+export const sosActive = () => {
+  const s = sosDoc();
+  return s && s.active ? s : null;
+};
+
+async function grabFreshGps(L) {
+  let pos = L.myPos();
+  if (typeof navigator !== 'undefined' && navigator.geolocation) {
+    try {
+      const p = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 3500, maximumAge: 15000 });
+      });
+      if (p?.coords) {
+        const lat = +p.coords.latitude.toFixed(5), lng = +p.coords.longitude.toFixed(5);
+        const geo = await L.reverseGeocode(lat, lng).catch(() => null);
+        pos = { lat, lng, place: geo?.place || pos?.place || '', area: geo?.area || pos?.area || '' };
+      }
+    } catch {}
+  }
+  if ((!pos || pos.lat == null) && L.homePlace()?.d?.lat != null) {
+    const hd = L.homePlace().d;
+    pos = { lat: hd.lat, lng: hd.lng, place: hd.name || t('Home'), area: '' };
+  }
+  return pos || { lat: null, lng: null, place: '', area: '' };
+}
+
+export function sosShareText(s = sosActive()) {
+  if (!s) return '';
+  const ti = sosTypeInfo(s.kind);
+  const mapUrl = s.lat != null && s.lng != null ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}` : '';
+  const lines = [
+    `🚨 EMERGENCY SOS — ${ti[1]} (${s.whoName || homeName()})`,
+    `Triggered by ${s.triggeredByName || firstName(s.triggeredBy)}`,
+    s.note ? `Note: ${s.note}` : '',
+    s.place || s.area ? `📍 Location: ${[s.place, s.area].filter(Boolean).join(', ')}` : (s.lat != null ? `📍 GPS: ${s.lat}, ${s.lng}` : ''),
+    mapUrl ? `🗺️ Open Google Maps: ${mapUrl}` : '',
+    s.blood || s.allergies ? `🩸 Blood: ${s.blood || 'Unknown'}${s.allergies ? ' · Allergies: ' + s.allergies : ''}` : '',
+    s.conditions ? `📋 Conditions: ${s.conditions}` : '',
+    s.takenToday?.length ? `💊 Taken today: ${s.takenToday.map((x) => `${x.name} (${x.at})`).join(', ')}` : '',
+    s.doctor || s.doctorPhone ? `🩺 Doctor: ${[s.doctor, s.doctorPhone].filter(Boolean).join(' · ')}` : '',
+  ].filter(Boolean);
+  return lines.join('\n');
+}
+
+export async function triggerEmergencySos({ kind = 'medical', whoId = '', whoName = '', note = '' } = {}) {
+  const L = await import('./loc.js');
+  // 1. Auto-enable live location sharing so family can track on Live Map
+  try {
+    if (!S.prefs.share) await L.setSharing(true);
+    else L.start();
+  } catch {}
+
+  // 2. Capture fresh high-accuracy GPS
+  const pos = await grabFreshGps(L);
+  const h = healthOf(whoId || S.me?.id || 'me');
+  const cleanName = String(whoName || S.me?.name || t('Family member')).replace(/\s*\(You\)$/i, '').trim();
+  const dosesToday = dosesOn().filter((d) => {
+    const nm = medWhoName(d.med).toLowerCase();
+    return d.state === 'taken' && (d.med.who === whoId || nm === cleanName.toLowerCase());
+  }).map((d) => ({ name: `${d.med.name}${d.med.strength ? ' ' + d.med.strength : ''}`, at: new Date(d.doneAt || d.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }));
+
+  const sos = {
+    mod: 'sos',
+    active: true,
+    id: uid('sos_'),
+    kind: sosTypeInfo(kind)[0],
+    whoId: whoId || S.me?.id || 'me',
+    whoName: cleanName,
+    triggeredBy: S.me?.id || '',
+    triggeredByName: S.me?.name?.split(' ')[0] || t('Someone'),
+    triggeredAt: Date.now(),
+    lat: pos.lat,
+    lng: pos.lng,
+    place: pos.place || '',
+    area: pos.area || '',
+    note: String(note || '').trim().slice(0, 140),
+    blood: h.blood || '',
+    allergies: h.allergies || '',
+    conditions: h.conditions || '',
+    doctor: h.doctor || '',
+    doctorPhone: h.doctorPhone || '',
+    emergencyContact: h.emergency || '',
+    takenToday: dosesToday,
+    responses: {},
+  };
+
+  // 3. Save shared live SOS state across all family phones
+  await saveCare('care_sos_active', sos, 'home');
+
+  // 4. Send rich SOS message directly into Family Chat (with Google Maps navigation link!)
+  const chatText = sosShareText(sos) + '\n\n' + t('Open the red SOS bar in Loci to respond ("On my way" / "Calling").');
+  await sendMsg({ k: 'text', t: chatText }).catch(() => {});
+
+  // 5. Fire immediate high-urgency push alert to ALL family members (with encrypted lat/lng for lock-screen Maps button!)
+  const ti = sosTypeInfo(sos.kind);
+  const locShort = [sos.place, sos.area].filter(Boolean).join(', ') || (sos.lat != null ? `${sos.lat}, ${sos.lng}` : t('Open Loci for live details'));
+  await D.sendReminder({
+    id: 'crem_sos_' + Date.now().toString(36),
+    to: S.me.id,
+    notify: 'family',
+    toUsers: activeMembers().map((m) => m.id),
+    text: `🚨 ${ti[1]} SOS (${cleanName}) · ${locShort}${sos.note ? ' — ' + sos.note : ''}`,
+    tpl: 'emergency',
+    at: Date.now() + 1000,
+    ask: true,
+    extra: { sosId: sos.id, lat: sos.lat, lng: sos.lng },
+  }).catch(() => {});
+
+  emit();
+  return sos;
+}
+
+export async function respondToSos(status) {
+  const cur = sosActive(); if (!cur) return null;
+  const L = await import('./loc.js');
+  const myPos = L.myPos();
+  let distText = '';
+  if (myPos?.lat != null && cur.lat != null) {
+    const { dist } = await import('./util.js');
+    const m = Math.round(dist(myPos, cur));
+    distText = m < 1000 ? `${m}m away` : `${(m / 1000).toFixed(1)} km away`;
+  }
+  const labels = {
+    omw: t('🚗 On my way'),
+    calling: t('📞 Calling now'),
+    doctor: t('🏥 Contacting Doctor / Hospital'),
+  };
+  const label = labels[status] || status;
+  const next = structuredClone(cur);
+  next.responses = next.responses || {};
+  next.responses[S.me?.id || 'me'] = {
+    uid: S.me?.id || '',
+    name: S.me?.name?.split(' ')[0] || t('Family'),
+    status,
+    label,
+    distText,
+    at: Date.now(),
+  };
+  await saveCare('care_sos_active', next, 'home');
+  await sendMsg({ k: 'text', t: `${label}${distText ? ' (' + distText + ')' : ''} — ${S.me?.name?.split(' ')[0] || t('Family')}` }).catch(() => {});
+  emit();
+  return next;
+}
+
+export async function updateSosLocation() {
+  const cur = sosActive(); if (!cur) return null;
+  const L = await import('./loc.js');
+  const pos = await grabFreshGps(L);
+  if (pos.lat == null) return cur;
+  const next = { ...cur, lat: pos.lat, lng: pos.lng, place: pos.place || cur.place, area: pos.area || cur.area, updatedLocAt: Date.now() };
+  await saveCare('care_sos_active', next, 'home');
+  const mapUrl = `https://www.google.com/maps/dir/?api=1&destination=${pos.lat},${pos.lng}`;
+  await sendMsg({ k: 'text', t: `📍 Live SOS location updated: ${[pos.place, pos.area].filter(Boolean).join(', ') || `${pos.lat}, ${pos.lng}`}\n🗺️ ${mapUrl}` }).catch(() => {});
+  emit();
+  return next;
+}
+
+export async function resolveEmergencySos() {
+  const cur = sosActive(); if (!cur) return;
+  const resolved = { ...cur, active: false, resolvedAt: Date.now(), resolvedBy: S.me?.id || '', resolvedByName: S.me?.name?.split(' ')[0] || '' };
+  await saveCare('care_sos_active', resolved, 'home');
+  // Ack any active SOS push reminders so nobody gets further emergency nags
+  for (const r of D.reminders()) {
+    if (r.d?.tpl === 'emergency' && !D.ackOf(r)) {
+      await ackCarePushById(r.id).catch(() => {});
+    }
+  }
+  await sendMsg({ k: 'text', t: `✅ EMERGENCY RESOLVED — ${cur.whoName || t('Everyone')} is safe (marked by ${resolved.resolvedByName || t('Family')}).` }).catch(() => {});
+  emit();
+}
+
+// =========================================================================
+// 23. INTERACTIVE CHECK-IN ("WHAT HAPPENED?") ACTIONS FOR ALL REMINDER TYPES
+// =========================================================================
+export async function delayReminderWithLink(rid, days = 1) {
+  const r = S.rec.get(rid); if (!r) return null;
+  const d = r.d || {};
+  const targetDs = addDays(todayStr(), days);
+  // Preserve original hour/minute when available, else 09:00
+  const baseDate = r.firedAt ? new Date(r.firedAt) : new Date();
+  const hh = d.medTime ? d.medTime.slice(0, 2) : pad2(baseDate.getHours() || 9);
+  const mm = d.medTime ? d.medTime.slice(3, 5) : pad2(baseDate.getMinutes() || 0);
+  const targetAt = new Date(`${targetDs}T${hh}:${mm}:00`).getTime();
+
+  // Also update linked Care record due date so Care views match!
+  if (d.billId) {
+    const b = careById(d.billId)?.d;
+    if (b) await saveBill(d.billId, { ...b, due: targetDs });
+  } else if (d.finId) {
+    const f = careById(d.finId)?.d;
+    if (f) await saveFinance(d.finId, { ...f, due: targetDs });
+  } else if (d.todoId) {
+    const td = careById(d.todoId)?.d;
+    if (td) await saveTodo(d.todoId, { ...td, date: targetDs });
+  } else if (d.miscId) {
+    const ms = miscById(d.miscId);
+    if (ms) await saveMisc(d.miscId, { ...ms, date: targetDs });
+  } else if (d.petCareId) {
+    const pc = careById(d.petCareId)?.d;
+    if (pc) await savePetCareItem(d.petCareId, { ...pc, due: targetDs });
+  }
+
+  r.ackedAt = null;
+  r.firedAt = null;
+  r.due = targetAt;
+  r.nagAt = null;
+  r.meta = { ...(r.meta || {}), snoozedUntil: targetAt, delayedDays: days };
+  emit();
+  if (S.hid) {
+    await api('POST', `/api/homes/${S.hid}/records/${rid}/snooze`, { delayDays: days, targetAt }).catch(() => {});
+  }
+  return targetDs;
+}
+
+export async function dropReminderWithLink(rid) {
+  const r = S.rec.get(rid); if (!r) return;
+  const d = r.d || {};
+  if (d.medId && d.medTime) {
+    await doseMark(d.medId, d.medTime, todayStr(), 'skipped', { skipPushSync: true }).catch(() => {});
+    await ackCarePushById(rid, { advanceBefore: new Date(`${todayStr()}T23:59:59`).getTime() }).catch(() => {});
+    return;
+  }
+  if (d.miscId) {
+    const ms = miscById(d.miscId);
+    if (ms) await saveMisc(d.miscId, { ...ms, done: true, doneAt: Date.now(), doneBy: S.me?.id || '' });
+  } else if (d.todoId) {
+    const td = careById(d.todoId)?.d;
+    if (td) await saveTodo(d.todoId, { ...td, done: true });
+  }
+  r.ackedAt = Date.now();
+  r.nagAt = null;
+  r.meta = { ...(r.meta || {}), dropped: 1 };
+  emit();
+  if (S.hid) {
+    await api('POST', `/api/homes/${S.hid}/records/${rid}/snooze`, { drop: true }).catch(() => {});
+  }
+}
+
+export async function lowPriorityReminderWithLink(rid) {
+  const r = S.rec.get(rid); if (!r) return;
+  r.nagAt = null;
+  r.nagLeft = 0;
+  r.meta = { ...(r.meta || {}), notUrgent: 1 };
+  emit();
+  if (S.hid) {
+    await api('POST', `/api/homes/${S.hid}/records/${rid}/snooze`, { lowPriority: true }).catch(() => {});
+  }
+}
+
+export async function delegateReminderTo(rid, targetUid) {
+  const r = S.rec.get(rid); if (!r || !targetUid) return;
+  const d = r.d || {};
+  const targetName = firstName(targetUid);
+  if (d.billId) { const b = careById(d.billId)?.d; if (b) await saveBill(d.billId, { ...b, assignedTo: targetUid, notify: 'family' }); }
+  else if (d.finId) { const f = careById(d.finId)?.d; if (f) await saveFinance(d.finId, { ...f, assignedTo: targetUid, notify: 'family' }); }
+  else if (d.miscId) { const ms = miscById(d.miscId); if (ms) await saveMisc(d.miscId, { ...ms, assignedTo: targetUid, notify: 'family' }); }
+  r.to = targetUid;
+  r.meta = { ...(r.meta || {}), delegatedBy: S.me?.id || '' };
+  emit();
+  if (S.hid) {
+    await api('POST', `/api/homes/${S.hid}/records/${rid}/snooze`, { delegateTo: targetUid }).catch(() => {});
+  }
+  await sendMsg({ k: 'text', t: `🤝 Passed to ${targetName}: ${d.text || t('Reminder')}` }).catch(() => {});
+}
+
+export async function refillMedFromReminder(rid) {
+  const r = S.rec.get(rid); if (!r?.d?.medId) return null;
+  const med = medById(r.d.medId);
+  const title = med ? `${med.name}${med.strength ? ' ' + med.strength : ''} (refill)` : t('Medicine refill');
+  const eid = await saveErrand(null, { title, kind: 'buy', urgency: 3, place: t('Pharmacy'), note: t('Ran out — flagged from check-in') });
+  if (r.d.medTime) await doseMark(r.d.medId, r.d.medTime, todayStr(), 'skipped', { skipPushSync: true }).catch(() => {});
+  await ackCarePushById(rid, { advanceBefore: new Date(`${todayStr()}T23:59:59`).getTime() }).catch(() => {});
+  return eid;
 }
