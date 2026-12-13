@@ -7,6 +7,8 @@ import { syncPrefs, ensurePushSynced } from './push.js';
 import './views/auth.js'; import './views/home.js'; import './views/rooms.js'; import './views/family.js'; import './views/chat.js'; import './views/memory.js'; import './views/plans.js'; import './views/invite.js'; import './views/settings.js';
 import './views/care.js'; import './views/care_finance.js'; import './views/care_staff.js'; import './views/care_meds.js'; import './views/care_errands.js'; import './views/care_bills.js'; import './views/care_more.js';
 import './views/care_misc.js'; import './views/care_pets.js'; import './views/care_baby.js'; import './views/care_pulse.js'; import './views/care_autopilot.js'; import './views/smart_add.js'; import './views/family_journeys.js';
+import { installLinkButtons, stripUrlsForPreview } from './chat_links.js';
+installLinkButtons();
 
 const handledAids = new Set();
 
@@ -142,7 +144,7 @@ window.addEventListener('online', () => { S.offline = false; emit(); refreshAll(
 window.addEventListener('offline', () => { S.offline = true; emit(); });
 window.addEventListener('kh:msg', (e) => {
   const m = e.detail; if (m.u === S.me?.id || document.visibilityState !== 'visible' || (location.hash || '').startsWith('#/chat')) return;
-  const d = m.d || {}, txt = d.k === 'text' ? d.t : d.k === 'voice' ? t('Voice note') : d.k === 'photo' ? t('Photo') : d.k === 'poll' ? d.q : '';
+  const d = m.d || {}, txt = d.k === 'text' ? stripUrlsForPreview(d.t) : d.k === 'voice' ? t('Voice note') : d.k === 'photo' ? t('Photo') : d.k === 'poll' ? d.q : '';
   if (txt) toast(`${firstName(m.u)}: ${txt.slice(0, 80)}`, 4200);
 });
 window.addEventListener('kh:due', async (e) => {

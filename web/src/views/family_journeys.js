@@ -322,7 +322,7 @@ views.journey = (p) => {
             <button class="btn s ${jCache.speaking === hc.title ? 'ac' : 'g'}" data-a="jSpeakHist" data-title="${esc(hc.title)}" data-txt="${esc(hc.extract)}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${jCache.speaking === hc.title ? '⏹ ' + esc(t('Stop')) : '🔊 ' + esc(t('Listen'))}</button>
           </div>
           <div class="cp" style="margin-top:6px;line-height:1.45">${esc(hc.extract)}</div>
-          ${hc.url ? `<a class="link cp" href="${esc(hc.url)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:11.5px">${esc(t('Read on Wikipedia ↗'))}</a>` : ''}
+          ${hc.url ? `<div style="margin-top:8px"><a class="btn s g" href="${esc(hc.url)}" target="_blank" rel="noopener" style="height:29px;padding:0 11px;font-size:11.5px">📖 ${esc(t('Read Article'))}</a></div>` : ''}
         </div>`).join('') : `<div class="gl card s"><div class="cp">${esc(t('Tap “Load stories” for <1-minute local history cards & car audio narration about places along this journey.'))}</div></div>`}
       </div>`;
   } else if (tab === 'group') {
@@ -359,9 +359,9 @@ views.journey = (p) => {
     const batEst = J.estimateBatteryCost(trip);
     body = `<div class="gl card" style="margin:12px 22px 0;padding:14px 16px">
         <div class="row2"><div><div class="lbl">${esc(t('No-install watcher web link'))}</div><div class="cp" style="margin-top:2px">${esc(trip.watchUrl ? t('Anyone with this private link can follow this trip only — no app or account required.') : t('Generate a secure link to share via WhatsApp or SMS.'))}</div></div>${trip.watchUrl ? pill(t('Active'), 'ok') : ''}</div>
-        ${trip.watchUrl ? `<div class="cp mono" style="margin-top:8px;padding:8px 10px;background:rgba(245,248,254,.95);border-radius:12px;word-break:break-all;font-size:11.5px">${esc(trip.watchUrl)}</div>` : ''}
-        <div class="row" style="gap:7px;margin-top:10px;flex-wrap:wrap">
-          <button class="btn s ac" data-a="jShareOpen" data-id="${trip.id}" type="button">${icon('send', 13, 2)}${esc(t('WhatsApp / SMS / Copy'))}</button>
+        <div class="row" style="gap:7px;margin-top:11px;flex-wrap:wrap">
+          ${trip.watchUrl ? `<a class="btn s ac" href="${esc(trip.watchUrl)}" target="_blank" rel="noopener">🧭 ${esc(t('Live Link'))}</a>` : ''}
+          <button class="btn s ${trip.watchUrl ? 'g' : 'ac'}" data-a="jShareOpen" data-id="${trip.id}" type="button">${icon('send', 13, 2)}${esc(t('Share'))}</button>
           ${trip.watchUrl ? `<button class="btn s warn" data-a="jRevokeWatch" data-id="${trip.id}" type="button">${esc(t('Revoke link'))}</button>` : ''}
         </div>
       </div>
@@ -489,9 +489,10 @@ sheets.jShare = (sh) => {
   const f = J.fuseJourneyState(trip);
   return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Share live journey'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
     <div class="cp" style="margin-top:4px">${esc(t('Watchers open a live page in any browser — no app install or login needed. Sharing ends automatically on arrival.'))}</div>
-    <div class="gl card s" style="margin-top:12px;padding:12px 14px"><div class="t2" style="font-size:14.5px">${esc(f.storySentence)}</div>${trip.watchUrl ? `<div class="cp mono" style="margin-top:6px;font-size:11.5px;word-break:break-all">${esc(trip.watchUrl)}</div>` : ''}</div>
+    <div class="gl card s" style="margin-top:12px;padding:12px 14px"><div class="t2" style="font-size:14.5px">${esc(f.storySentence)}</div></div>
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
-      <a class="btn ac w" href="${esc(J.whatsappShareUrl(trip))}" target="_blank" rel="noopener">💬 ${esc(t('Share via WhatsApp'))}</a>
+      ${trip.watchUrl ? `<a class="btn ac w" href="${esc(trip.watchUrl)}" target="_blank" rel="noopener">🧭 ${esc(t('Open Live Link'))}</a>` : ''}
+      <a class="btn ${trip.watchUrl ? 'g' : 'ac'} w" href="${esc(J.whatsappShareUrl(trip))}" target="_blank" rel="noopener">💬 ${esc(t('Share via WhatsApp'))}</a>
       <a class="btn g w" href="${esc(J.smsShareUrl(trip))}">✉️ ${esc(t('Send SMS update (no smartphone needed)'))}</a>
       <button class="btn g w" data-a="jCopyShare" data-id="${trip.id}" type="button">${icon('copy', 15, 2)}${esc(t('Copy live link & status'))}</button>
     </div>`);

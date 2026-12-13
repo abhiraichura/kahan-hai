@@ -228,7 +228,12 @@ async function describe(p) {
         const d = p.ver && k.kr.homeKey(p.h, p.ver)
           ? await k.kr.openHome(p.h, p.ver, p.ct, 'msg', p.id)
           : await k.kr.openHomeAny(p.h, p.ct, 'msg', p.id);
-        const body = d.k === 'text' ? d.t : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Sent a photo' : d.k === 'poll' ? `Poll: ${d.q}` : 'New message';
+        const cleanMsg = (s) => String(s || '')
+          .replace(/(?:🗺️\s*)?(?:Open\s+Google\s+Maps\s*:?\s*)?https?:\/\/(?:www\.)?(?:google\.com\/maps|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps)\S*/gi, '🗺️ Open Google Maps')
+          .replace(/(?:🧭\s*)?(?:Live\s+(?:link|map(?:\s*&\s*ETA)?(?:\s*\(no app needed\))?)\s*:?\s*)?https?:\/\/\S*\/w\/[A-Za-z0-9_-]+\S*/gi, '🧭 Live Link')
+          .replace(/https?:\/\/\S+/gi, 'Open Link')
+          .replace(/\s+/g, ' ').trim();
+        const body = d.k === 'text' ? cleanMsg(d.t) : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Sent a photo' : d.k === 'poll' ? `Poll: ${d.q}` : 'New message';
         return { title, body, tag, route: '/#/chat', actions: actionsFor(p, d) };
       }
     } catch {}

@@ -614,6 +614,55 @@ body {
   box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0.30);
 }
 
+
+/* ===== Universal Link-to-Button Pills (Chat, SOS, Live Link, Maps) ===== */
+.kh-url-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 6px 6px 2px 0;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 0;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-decoration: none !important;
+  cursor: pointer;
+  vertical-align: middle;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(244, 247, 255, 0.92));
+  color: #14182B !important;
+  box-shadow: 0 4px 12px rgba(22, 32, 68, 0.10), inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgba(91, 108, 246, 0.24);
+  transition: transform 0.15s ease;
+}
+.kh-url-btn:active { transform: scale(0.96); }
+.kh-url-btn.kh-url-map {
+  background: linear-gradient(135deg, #0F766E, #14B8A6);
+  color: #FFFFFF !important;
+  box-shadow: 0 5px 14px rgba(15, 118, 110, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+.kh-url-btn.kh-url-live {
+  background: linear-gradient(135deg, #5A6EF8, #8668F6);
+  color: #FFFFFF !important;
+  box-shadow: 0 5px 14px rgba(91, 108, 246, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+.kh-url-btn.kh-url-sos {
+  background: linear-gradient(135deg, #F43F5E, #BE123C);
+  color: #FFFFFF !important;
+  box-shadow: 0 5px 14px rgba(225, 29, 72, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.me .kh-url-btn, .bubble.me .kh-url-btn {
+  background: rgba(255, 255, 255, 0.95) !important;
+  color: #14182B !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 60, 0.18), inset 0 1px 0 #FFFFFF !important;
+}
+.me .kh-url-btn.kh-url-sos, .bubble.me .kh-url-btn.kh-url-sos {
+  background: #FFF1F3 !important;
+  color: #BE123C !important;
+}
+
 `;
 
 export function mountOrbitalTheme() {
