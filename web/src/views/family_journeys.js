@@ -1,6 +1,7 @@
 // Family Journey Tracker UI — Complete multi-leg journeys, Pick-up Mode, Traveler Discovery + Audio History,
 // Group Trips (Wallet Tickets, Polls, Shared Photo Album), Elder Mode, Watcher Transparency & Safety Controls.
 import { S, emit, toast, undoToast, activeMembers, memberById, firstName, colorOf, blobUrl } from '../state.js';
+import { api } from '../api.js';
 import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, go, backBar, field, input, textarea, select, seg, chips, toggle, empty, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc, ago, clock, uid, toLocalInput, fromLocalInput } from '../util.js';
@@ -447,7 +448,7 @@ sheets.jQuick = () => {
     <div class="row" style="gap:6px;margin-top:6px"><button class="btn s g" data-a="jQuickGeo" type="button">${icon('search', 13, 2)}${esc(t('Locate destination'))}</button>${F('jq_lat', '') ? pill('📍 GPS locked', 'ok') : ''}</div>
     ${jCache.geoPick.length ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:5px">${jCache.geoPick.slice(0, 4).map((g, idx) => `<button type="button" class="gl card s" data-a="jQuickPickGeo" data-idx="${idx}" style="padding:8px 11px;text-align:left"><div style="font-size:13.5px;font-weight:700">${esc(g.name)}</div><div class="cp" style="font-size:11px">${esc(g.area)}</div></button>`).join('')}</div>` : ''}
     <div class="fld"><span class="lbl">${esc(t('Transport mode'))}</span><div class="stripe" style="margin-top:6px">${J.MODES.map(([k, l, em]) => `<button type="button" class="chip ${mode === k ? 'on' : ''}" data-a="pick" data-k="jq_mode" data-v="${k}">${em} ${esc(t(l))}</button>`).join('')}</div></div>
-    <div class="grid2">${field(t('Flight / Train # (optional)'), input('jq_num', { ph: '6E 204, 12951…' }))}${field(t('Who is travelling?'), select('jq_who', [...ms.map((m) => [m.id, m.name]), ['ext', t('Elder / Other')]], S.me?.id || ''))}</div>
+    <div class="grid2">${field(t('Flight / Train # (optional)'), input('jq_num', { ph: '6E 204, 12951…' }))}${field(t('Who is travelling?'), select('jq_who', [...ms.map((m) => [m.id, m.name]), ['ext', t('Elder / Other')]], S.me?.id || '').replace('<select', '<select data-change="refresh"'))}</div>
     ${F('jq_who', '') === 'ext' ? field(t('Traveler name'), input('jq_wname', { ph: t('Dadi, Papa, Sara…') })) : ''}
     <div class="row2 gl card s" style="margin-top:10px;padding:10px 13px"><div><div class="t2" style="font-size:14px">${esc(t('Ticket-only / Elder mode'))}</div><div class="cp" style="font-size:11.5px">${esc(t('No GPS permission needed; simple 2-button screen'))}</div></div>${toggle('jq_elder', elder)}</div>
     <div style="margin-top:14px">${btn(t('Start sharing trip'), 'jQuickSave', { cls: 'w ac' })}</div>`);
@@ -535,8 +536,9 @@ Object.assign(A, {
   },
   jQuickGeo: async () => {
     const q = F('jq_to', '').trim();
-    if (q.length < 2) return;
+    if (q.length < 2) { toast(t('Type a place or city name first')); return; }
     jCache.geoPick = await L.searchPlaces(q).catch(() => []);
+    if (!jCache.geoPick.length) toast(t('No places found — you can still start the trip directly'));
     emit();
   },
   jQuickPickGeo: (d) => {
