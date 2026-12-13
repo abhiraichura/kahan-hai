@@ -36,7 +36,7 @@ const cleanMeta = (m = {}) => {
   if (typeof m.to_users === 'string' && m.to_users.trim()) o.to_users = m.to_users.trim().slice(0, 400);
   if (typeof m.cat === 'string' && /^[a-z_]{2,20}$/.test(m.cat)) o.cat = m.cat;
   if (Number.isFinite(Number(m.nudgeMin))) o.nudgeMin = Math.max(5, Math.min(180, Math.round(Number(m.nudgeMin))));
-  if (m.ask) o.ask = 1; if (m.stopOnAck) o.stopOnAck = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem' || m.pk === 'care') o.pk = m.pk;
+  if (m.ask) o.ask = 1; if (m.stopOnAck) o.stopOnAck = 1; if (m.infoOnly) o.infoOnly = 1; if (m.custom) o.custom = 1; if (m.pk === 'mem' || m.pk === 'care') o.pk = m.pk;
   return o;
 };
 
@@ -83,10 +83,11 @@ export async function putRecord(c) {
         if (isNow) {
           const { nextDue } = await import('./cron.js');
           const next = nextDue(due, meta, t);
-          const wantNag = !!(meta.ask && meta.repeat !== 'interval');
+          const isInfo = !!meta.infoOnly;
+          const wantNag = !!(meta.ask && !isInfo && meta.repeat !== 'interval');
           const fireRev = await nextSeq(env, hid);
-          const claim = await env.DB.prepare('UPDATE records SET due = ?, fired_at = ?, acked_at = NULL, nag_left = ?, nag_at = ?, rev = ?, updated_at = ? WHERE home_id = ? AND id = ? AND due = ?')
-            .bind(next, t, wantNag ? 2 : 0, wantNag ? t + (meta.nudgeMin || 15) * 60e3 : null, fireRev, t, hid, id, due).run();
+          const claim = await env.DB.prepare('UPDATE records SET due = ?, fired_at = ?, acked_at = ?, nag_left = ?, nag_at = ?, rev = ?, updated_at = ? WHERE home_id = ? AND id = ? AND due = ?')
+            .bind(isInfo ? null : next, t, isInfo ? t : null, wantNag ? 2 : 0, wantNag ? t + (meta.nudgeMin || 15) * 60e3 : null, fireRev, t, hid, id, due).run();
           if (claim.meta.changes) {
             for (const uidTarget of targets) {
               await pushToUser(env, uidTarget, { t: 'due', h: hid, id, k: b.kind, ct: b.ct, ver, w: wObj ? wObj[uidTarget] : undefined, o: user.id, a: aud, ask: meta.ask ? 1 : 0, c: meta.cat || '', int: meta.repeat === 'interval' ? 1 : 0, at: due }, { urgency: 'high', ttl: 6 * 3600 });

@@ -523,10 +523,11 @@ export async function emitStoryAlert(trip, { kind = 'update', legId = '', text =
       notify: 'family',
       toUsers: targets,
       text: `🧭 ${text}`,
-      tpl: 'outing',
+      tpl: 'journey',
       at: nowTs + 1000,
       ask: false,
-      extra: { journeyId: updated.id },
+      infoOnly: true,
+      extra: { journeyId: updated.id, journeyEvent: kind, infoOnly: true },
     }).catch(() => {});
   }
   if (postChat) {
@@ -572,11 +573,23 @@ export async function saveJourney(id, d) {
   return recId;
 }
 
+async function clearJourneyReminders(tripId) {
+  const suffix = String(tripId || '').slice(-8);
+  for (const r of D.reminders()) {
+    const match = r.d?.journeyId === tripId || (suffix && String(r.id || '').startsWith(`crem_jrn_${suffix}`));
+    if (match && !D.ackOf(r)) {
+      await C.ackCarePushById(r.id).catch(() => {});
+    }
+  }
+}
+
 export async function deleteJourney(id) {
   if (S.hid) await api('DELETE', `/api/homes/${S.hid}/watch/${id}`).catch(() => {});
   const j = journeyById(id);
   for (const ph of j?.group?.photos || []) if (ph.blobId) delBlob(ph.blobId);
+  await clearJourneyReminders(id);
   await C.delCare(id);
+  emit();
 }
 
 // Auto-written Trip Story on arrival (saved permanently + optional Memory Bank entry!)
@@ -609,6 +622,8 @@ export async function finishJourney(tripId, saveMemory = true) {
     updatedAt: Date.now(),
   };
   await C.saveCare(tripId, updated, 'home');
+  await clearJourneyReminders(tripId);
+  emit();
   await emitStoryAlert(updated, { kind: 'arrived', text: t('{n} arrived safely at {d}. Sharing has ended.', { n: trip.travelerName, d: destName }), severity: 'high', postChat: true });
   await recordLearnedArrival(updated);
   if (saveMemory) {

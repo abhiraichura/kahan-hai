@@ -161,7 +161,7 @@ export function getActiveLiveCards() {
   for (const a of D.attention()) {
     if (a.k !== 'done') continue;
     const r = a.r;
-    if (r.d?.medId || r.d?.finId || r.d?.billId) continue;
+    if (r.d?.medId || r.d?.finId || r.d?.billId || r.d?.journeyId || r.d?.infoOnly || r.meta?.infoOnly || String(r.id || '').startsWith('crem_jrn_')) continue;
     const su = a.snoozedUntil;
     const snzMins = su ? Math.max(1, Math.ceil((su - now) / 60e3)) : 0;
     const minsAgo = r.firedAt ? Math.max(0, Math.round((now - r.firedAt) / 60e3)) : 0;

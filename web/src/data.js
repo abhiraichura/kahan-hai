@@ -84,18 +84,18 @@ export const REMIND_TPL = [
   { k: 'medicine', ic: 'pill', text: 'Time to take your medicine' }, { k: 'water', ic: 'drop', text: 'Drink some water' },
   { k: 'call', ic: 'chat', text: 'Please call me when you are free' }, { k: 'own', ic: 'plus', text: '' },
 ];
-export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = false, stopOnAck = false, id, every, until, extra = {}, notify = 'me', toUsers = null }) {
+export async function sendReminder({ to, text, tpl, at, repeat = 'once', ask = false, stopOnAck = false, infoOnly = false, id, every, until, extra = {}, notify = 'me', toUsers = null }) {
   const me = S.me.id;
   const activeIds = (S.members || []).filter((m) => m.status === 'active').map((m) => m.id);
   const isFamily = notify === 'family';
   const aud = isFamily ? 'home' : (to === me ? 'me' : `${me},${to || me}`);
   const cat = String(tpl || 'own').toLowerCase().replace(/[^a-z_]/g, '').slice(0, 20) || 'own';
   const nudgeMin = Math.max(5, Math.min(180, Number(S.prefs?.nudgeMin) || 15));
-  const meta = { repeat, cat, ask: ask ? 1 : 0, ...(ask ? { nudgeMin } : {}), ...(stopOnAck ? { stopOnAck: 1 } : {}), tz: -new Date().getTimezoneOffset() };
+  const meta = { repeat, cat, ask: ask ? 1 : 0, ...(ask ? { nudgeMin } : {}), ...(stopOnAck ? { stopOnAck: 1 } : {}), ...(infoOnly ? { infoOnly: 1 } : {}), tz: -new Date().getTimezoneOffset() };
   if (repeat === 'interval') { meta.every = Math.max(1, Math.min(1440, Math.round(+every || 15))); if (until) meta.until = Math.floor(+until); }
   const targetList = Array.isArray(toUsers) && toUsers.length ? toUsers : (isFamily ? (activeIds.length ? activeIds : [me]) : [to || me]);
   if (isFamily && targetList.length) meta.to_users = targetList.join(',');
-  await putRecord('reminder', id || uid('rem'), { ...extra, notify: isFamily ? 'family' : 'me', text, tpl, at, repeat, every: meta.every, until: meta.until, ask, from: me }, { aud, to: to || me, due: at, meta });
+  await putRecord('reminder', id || uid('rem'), { ...extra, notify: isFamily ? 'family' : 'me', text, tpl, at, repeat, every: meta.every, until: meta.until, ask, ...(infoOnly ? { infoOnly: true } : {}), from: me }, { aud, to: to || me, due: at, meta });
 }
 // the latest note one person left for another, for the sticky notes on the Family screen
 export const noteFor = (userId) => {
@@ -179,12 +179,20 @@ function careDoneStateForReminder(r) {
     const pc = S.rec.get(r.d.petCareId);
     if (pc?.d?.done) return { at: pc.updated || Date.now(), by: pc.owner || '' };
   }
+  // Journey story updates & infoOnly pushes are informational (live journey card handles active trips; once ended, nothing lingers!)
+  if (r.d?.infoOnly || r.meta?.infoOnly || r.d?.journeyId || String(r.id || '').startsWith('crem_jrn_')) {
+    return { at: r.firedAt || r.updated || Date.now(), by: r.owner || '' };
+  }
   return null;
 }
 function isFamilyRem(r) {
   return r.d?.notify === 'family' || r.aud === 'home' || !!(r.meta?.to_users && r.meta.to_users.trim());
 }
 function isRemForMe(r) {
+  if (r.d?.journeyId || String(r.id || '').startsWith('crem_jrn_')) {
+    if (r.meta?.to_users && r.meta.to_users.trim()) return r.meta.to_users.split(',').includes(S.me.id);
+    return r.to === S.me.id && r.owner !== S.me.id;
+  }
   return r.to === S.me.id || isFamilyRem(r) || (r.meta?.to_users && r.meta.to_users.split(',').includes(S.me.id));
 }
 export function attention() {
@@ -238,6 +246,7 @@ export function receivedHistory() {
 export function dayItems(day = Date.now()) {
   const s = startOfDay(day), e = s + 864e5, items = [];
   for (const r of reminders()) {
+    if (r.d?.infoOnly || r.meta?.infoOnly || r.d?.journeyId || String(r.id || '').startsWith('crem_jrn_')) continue;
     const t0 = r.firedAt && r.firedAt >= s && r.firedAt < e ? r.firedAt : r.due && r.due >= s && r.due < e ? r.due : null;
     if (!t0) continue;
     const toMe = r.to === S.me.id, cDone = careDoneStateForReminder(r), ack = (ackOf(r) && ackOf(r) >= s ? ackOf(r) : null) || (cDone && cDone.at >= s ? cDone.at : null);

@@ -167,7 +167,7 @@ views.home = () => {
     <div class="row" style="gap:8px;margin-top:2px">${gb('plus', 'smartAddOpen', { label: t('Smart Add') })}${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}</div>
   </div>`;
 
-  const searchBar = `<div class="px" style="margin-top:10px"><div class="sr gl" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Ask Loci… “Where is the passport?”'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--kh-ink,#14182B);outline:none"><button class="gb" data-a="smartScanOpen" aria-label="${esc(t('Scan bill or photo'))}" type="button" style="width:32px;height:32px;margin-right:4px">${icon('cam', 15, 2)}</button><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 17, 2)}</button></div></div>`;
+  const searchBar = `<div class="px" style="margin-top:10px"><div class="sr gl" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Ask Loci anything…'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--kh-ink,#14182B);outline:none"><button class="gb" data-a="smartScanOpen" aria-label="${esc(t('Scan bill or photo'))}" type="button" style="width:32px;height:32px;margin-right:4px">${icon('cam', 15, 2)}</button><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 17, 2)}</button></div></div>`;
 
   let body;
   if (q) {
@@ -272,7 +272,7 @@ views.home = () => {
         })()
       : '';
 
-    body = liveBanner + swiggyDeck + orbitalRing + satDeck + progArc + searchBar + stepStrip + housePod;
+    body = liveBanner + swiggyDeck + orbitalRing + satDeck + progArc + searchBar + stepStrip + housePod + '<div style="height:96px" aria-hidden="true"></div>';
   }
   return { html: head + body, nav: 'h', variant: '', title: homeName(), keepScroll: true };
 };

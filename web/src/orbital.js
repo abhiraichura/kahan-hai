@@ -40,6 +40,7 @@ const CSS = `
 }
 
 /* ===== Luminous Alabaster Daylight Canvas across EVERY route & variant ===== */
+.pg { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important; }
 html, body, #root, .app, .pg {
   background-color: #F7F9FD;
   color: var(--kh-ink);

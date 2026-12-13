@@ -52,6 +52,7 @@ function inferCategory(p, d) {
   if (id.startsWith('crem_care_pc_')) return 'pet';
   if (id.startsWith('crem_care_bm_') || id.startsWith('crem_care_bv_')) return 'baby';
   if (id.startsWith('crem_sos_')) return 'emergency';
+  if (id.startsWith('crem_jrn_')) return 'journey';
   if (p.k === 'memory') return 'memory';
   return 'own';
 }
@@ -70,6 +71,7 @@ function targetRoute(p, d) {
   if (cat === 'pet') return '/#/pets';
   if (cat === 'baby') return '/#/baby';
   if (cat === 'emergency') return '/#/emergency';
+  if (cat === 'journey') return d?.journeyId ? '/#/journey/' + d.journeyId : '/#/family';
   if (p.t === 'due' && p.k === 'memory') return '/#/mem/' + p.id;
   if (p.k === 'care') return '/#/care';
   if (p.t === 'due' || p.t === 'rem_set') return '/#/home?notif=' + encodeURIComponent(p.id || '1');
@@ -86,6 +88,7 @@ function actionsFor(p, d) {
     acts.push({ action: 'open_sos', title: 'Respond Now' });
     return acts;
   }
+  if (cat === 'journey' || d?.infoOnly) return [];
   if (p.checkin) {
     const primary = (cat === 'medicine' || d?.medId) ? { action: 'med_taken', title: 'Taken' } : (cat === 'finance' || cat === 'bill' || d?.finId || d?.billId) ? { action: 'bill_paid', title: 'Paid' } : { action: 'done', title: 'Done' };
     return [primary, { action: 'open_checkin', title: 'What happened?' }];
@@ -141,6 +144,7 @@ function formatReminder(cat, d, p, sender, names = {}) {
     pet: 'Pet care reminder',
     baby: 'Maternity & baby care',
     emergency: '🚨 EMERGENCY SOS',
+    journey: 'Family Journey update',
     water: 'Water reminder',
     call: sender ? `Call ${sender}` : 'Call reminder',
   };
@@ -159,6 +163,7 @@ function formatReminder(cat, d, p, sender, names = {}) {
     pet: 'Open Pet care to mark completed.',
     baby: 'Open Maternity & baby care to view details.',
     emergency: 'Tap immediately to open live map, chat & ER details.',
+    journey: 'Open Loci to view the live journey timeline.',
   };
   let title = titleByCat[cat] || (sender && p.o !== p._me ? `Reminder from ${sender}` : 'Loci · Live');
   const baseBody = text || fallbackBodyByCat[cat] || (sender ? `From ${sender} — tap to view.` : 'Tap to view details.');
