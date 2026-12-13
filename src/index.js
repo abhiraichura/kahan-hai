@@ -3,6 +3,7 @@ import { authenticate, requestCode, verifyCode, logout, me, putKeys, putPrefs, a
 import * as H from './homes.js';
 import * as R from './records.js';
 import * as B from './billing.js';
+import * as J from './journey.js';
 import { tick } from './cron.js';
 import { providerName } from './otp.js';
 import { PLANS } from './plans.js';
@@ -54,6 +55,20 @@ add('GET', '/api/homes/:h/visits', R.listVisits);
 add('POST', '/api/homes/:h/trial', B.startTrial);
 add('POST', '/api/homes/:h/checkout', B.checkout);
 add('POST', '/api/billing/razorpay', B.razorpayWebhook, true);
+
+// Family Journey Tracker: Public Watcher Links, Corridor Discovery, Routing, History & Safety
+add('PUT', '/api/homes/:h/watch/:tripId', J.upsertWatchShare);
+add('DELETE', '/api/homes/:h/watch/:tripId', J.revokeWatchShare);
+add('GET', '/api/homes/:h/watch/:tripId/logs', J.listWatchLogs);
+add('POST', '/api/homes/:h/abuse', J.reportAbuse);
+add('GET', '/api/watch/:token', J.getPublicWatch, true);
+add('POST', '/api/watch/:token/ack', J.postPublicWatchAck, true);
+add('GET', '/api/watch/:token/pickup', J.getPublicWatchPickup, true);
+add('GET', '/api/journey/route', J.apiRoute);
+add('GET', '/api/journey/discover', J.apiDiscover);
+add('GET', '/api/journey/history', J.apiHistory);
+add('GET', '/api/journey/live-leg', J.apiLiveLeg);
+
 add('GET', '/api/homes/:h/ws', async (c) => {
   if (c.req.headers.get('upgrade') !== 'websocket') throw new HttpError(426, 'Expected a WebSocket');
   await H.getMember(c.env, c.params.h, c.user.id);
@@ -78,6 +93,11 @@ const withCors = (res, req, env) => {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    // Standalone zero-install public Watcher Web Page (/w/<token>)
+    if (req.method === 'GET' && url.pathname.startsWith('/w/')) {
+      const token = url.pathname.slice(3).split('/')[0];
+      if (token) return J.servePublicWatchPage({ req, env, ctx, url, params: { token } });
+    }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     if (req.method === 'OPTIONS') return withCors(new Response(null, { status: 204, headers: { 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS', 'access-control-allow-headers': 'authorization, content-type, x-aud', 'access-control-max-age': '86400' } }), req, env);
     let res;

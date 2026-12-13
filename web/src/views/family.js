@@ -8,6 +8,8 @@ import { mountLiveMap, setMapCenter } from '../art/map.js';
 import * as D from '../data.js';
 import * as L from '../loc.js';
 import * as C from '../care.js';
+import * as J from '../journey.js';
+import { renderJourneysTab } from './family_journeys.js';
 
 const ROLE = () => ({ owner: t('Owner'), adult: t('Adult'), child: t('Child'), elder: t('Elder') });
 const TOPICS = () => [
@@ -33,7 +35,8 @@ function statusOf(m) {
 }
 
 views.family = () => {
-  const ftab = F('fam_tab', 'people');
+  const ftab = F('fam_tab', 'journeys');
+  const actJourneys = J.activeJourneys();
   const ms = activeMembers(), pl = L.places(), home = pl.find((x) => x.d.kind === 'home'), mine = S.live.get(S.me.id);
   const center = home?.d || mine || ms.map((m) => S.live.get(m.id)).find(Boolean) || null;
   const sharing = S.prefs.share;
@@ -57,7 +60,10 @@ views.family = () => {
   let tabBody = '';
   let headerRight = `<span class="cp">${esc(t('{n} people', { n: ms.length }))}</span>`;
 
-  if (ftab === 'people') {
+  if (ftab === 'journeys') {
+    headerRight = `<button class="btn s ac" data-a="jQuickOpen" type="button">${icon('plus', 15, 2.3)}${esc(t('Trip'))}</button>`;
+    tabBody = renderJourneysTab();
+  } else if (ftab === 'people') {
     if (isManager()) headerRight = `<button class="btn s g" data-a="goto" data-to="invite" type="button">${icon('plus', 15, 2.2)}${esc(t('Invite'))}</button>`;
     const cards = ms.map((m) => {
       const st = statusOf(m), note = m.id === S.me.id ? null : D.noteFor(m.id), p = S.live.get(m.id), d = center && p?.lat != null && m.id !== S.me.id ? fmtDist(dist(center, p)) : '';
@@ -152,7 +158,7 @@ views.family = () => {
   return {
     variant: 'fam', nav: 'f', title: t('Family'), keepScroll: true,
     html: `<div class="tr"><div><div class="h1 s">${esc(t('Family'))}</div></div>${headerRight}</div>`
-      + `<div class="px" style="margin-top:12px">${seg('fam_tab', [['people', t('People')], ['map', activeLocRems.length ? `${t('Live Map')} (${activeLocRems.length})` : t('Live Map')], ['history', t('History')]], 'people')}</div>`
+      + `<div class="px" style="margin-top:12px">${seg('fam_tab', [['journeys', actJourneys.length ? `${t('Journeys')} (${actJourneys.length})` : t('Journeys')], ['people', t('People')], ['map', activeLocRems.length ? `${t('Live Map')} (${activeLocRems.length})` : t('Live Map')], ['history', t('History')]], 'journeys')}</div>`
       + tabBody,
     mounted: (el) => {
       const box = el.querySelector('#kh_live_map');
@@ -161,7 +167,13 @@ views.family = () => {
           home: home?.d || null,
           members: mapPins,
           trail: L.getRidePolyline(),
-          reminders: activeLocRems,
+          reminders: [
+            ...activeLocRems,
+            ...actJourneys.flatMap((j) => {
+              const f = J.fuseJourneyState(j);
+              return f.finalLeg?.toLat != null ? [{ id: 'jrn_' + j.id, lat: f.finalLeg.toLat, lng: f.finalLeg.toLng, placeName: `🧭 ${j.travelerName} → ${f.finalLeg.to}`, title: f.storySentence }] : [];
+            }),
+          ],
           onSelect: (key) => {
             if (key.startsWith('rem:')) {
               const r = activeLocRems.find((x) => x.id === key.slice(4));

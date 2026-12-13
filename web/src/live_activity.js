@@ -2,9 +2,10 @@
 import { S, firstName } from './state.js';
 import { icon } from './ui.js';
 import { t } from './i18n.js';
-import { esc, clockShort, clock } from './util.js';
+import { esc, clockShort, clock, ago } from './util.js';
 import * as D from './data.js';
 import * as C from './care.js';
+import * as J from './journey.js';
 
 const TONES = {
   med:    { ic: 'pill',   tone: 'rose',  ac: '#E11D48', ac2: '#FB7185', aura: 'rgba(244,63,94,.16)',  ring: 'rgba(244,63,94,.24)',  txt: '#BE123C' },
@@ -12,10 +13,39 @@ const TONES = {
   bill:   { ic: 'wallet', tone: 'amber', ac: '#D97706', ac2: '#FBBF24', aura: 'rgba(245,158,11,.17)', ring: 'rgba(245,158,11,.25)', txt: '#B45309' },
   pet:    { ic: 'heart',  tone: 'green', ac: '#059669', ac2: '#34D399', aura: 'rgba(16,185,129,.16)', ring: 'rgba(16,185,129,.24)', txt: '#047857' },
   misc:   { ic: 'bell',   tone: 'lav',   ac: '#5B6CF6', ac2: '#8A6BF6', aura: 'rgba(91,108,246,.16)', ring: 'rgba(91,108,246,.24)', txt: '#4338CA' },
+  journey:{ ic: 'plane',  tone: 'lav',   ac: '#5B6CF6', ac2: '#60A5FA', aura: 'rgba(96,165,250,.18)', ring: 'rgba(91,108,246,.26)', txt: '#3730A3' },
 };
 
 export function getActiveLiveCards() {
   const now = Date.now(), today = C.todayStr(), out = [];
+
+  // 0. Active Family Journeys (sentence-first live card on Home & Lock Screen bridge!)
+  for (const trip of J.activeJourneys().slice(0, 2)) {
+    const f = J.fuseJourneyState(trip, now);
+    const doneLegs = f.legs.filter((l) => l.state === 'arrived').length;
+    const pct = f.legs.length ? Math.max(18, Math.round(((doneLegs + 0.45) / f.legs.length) * 100)) : 45;
+    const etaTxt = f.eta ? J.fmtLocalTime(f.eta) : '';
+    out.push({
+      id: 'la_jrn_' + trip.id,
+      recId: trip.id,
+      kind: 'journey',
+      islandText: `${trip.travelerName} → ${f.finalLeg?.to || trip.title}${etaTxt ? ' · ~' + etaTxt : ''}`,
+      eyebrow: f.connectionAlert?.severity === 'missed'
+        ? t('Missed connection · Journey')
+        : trip.status === 'paused'
+          ? t('Sharing paused · Journey')
+          : `${t('Live Journey')}${etaTxt ? ` · ETA ~${etaTxt}` : ''}`,
+      title: f.storySentence,
+      sub: [f.confidence + ' ' + t('confidence'), trip.telemetry?.updatedAt ? t('Updated {a}', { a: ago(trip.telemetry.updatedAt) }) : ''].filter(Boolean).join(' · '),
+      pct: Math.min(96, pct),
+      cta: t('Open'),
+      act: 'jOpen',
+      data: { id: trip.id },
+      secCta: t('Share'),
+      secAct: 'jShareOpen',
+      secData: { id: trip.id },
+    });
+  }
 
   // 1. Active Heading Out trip
   if (C.outingActive()) {

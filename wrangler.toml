@@ -2,12 +2,12 @@ name = "kahan-hai"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
 
-# The web app (built into web/dist) and the API are one Worker, one address, no CORS to fight with.
+# The web app (built into web/dist) and the API + /w/* public watcher pages are one Worker.
 [assets]
 directory = "./web/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/w/*"]
 
 [[d1_databases]]
 binding = "DB"
@@ -39,3 +39,7 @@ PRICE_MONTH = "99"
 PRICE_YEAR = "799"
 PRICE_HOME_MONTH = "49"
 PUSH_SUBJECT = "mailto:notify@kahanhai.app"
+# Optional free-tier live operator keys (works keyless with OSM/OSRM/Wikipedia/OpenSky out of the box):
+# AVIATIONSTACK_KEY = ""
+# AIRLABS_KEY = ""
+# TRANSITLAND_KEY = ""

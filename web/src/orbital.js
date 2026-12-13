@@ -572,6 +572,48 @@ body {
 }
 .kh-ci-opt:active { transform: scale(0.975); }
 
+
+/* ===== Family Journey Leg Rail ===== */
+.kh-leg-rail {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 9px 0 2px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.kh-leg-rail::-webkit-scrollbar { display: none; }
+.kh-leg-arr { color: var(--kh-ink3, #8D96AE); font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.kh-leg-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--kh-ink, #14182B);
+  box-shadow: 0 3px 10px rgba(22, 32, 68, 0.05), inset 0 0 0 1px rgba(126, 142, 186, 0.22);
+}
+.kh-leg-chip.cur {
+  background: linear-gradient(135deg, #5A6EF8, #8668F6);
+  color: #FFFFFF;
+  box-shadow: 0 6px 14px rgba(91, 108, 246, 0.28);
+}
+.kh-leg-chip.done {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.28);
+}
+.kh-leg-chip.bad {
+  background: rgba(244, 63, 94, 0.14);
+  color: #BE123C;
+  box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0.30);
+}
+
 `;
 
 export function mountOrbitalTheme() {
