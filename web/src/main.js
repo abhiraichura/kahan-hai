@@ -142,9 +142,20 @@ window.addEventListener('focus', () => refreshAll());
 window.addEventListener('pageshow', () => refreshAll());
 window.addEventListener('online', () => { S.offline = false; emit(); refreshAll(true); });
 window.addEventListener('offline', () => { S.offline = true; emit(); });
-window.addEventListener('kh:msg', (e) => {
+window.addEventListener('kh:msg', async (e) => {
   const m = e.detail; if (m.u === S.me?.id || document.visibilityState !== 'visible' || (location.hash || '').startsWith('#/chat')) return;
-  const d = m.d || {}, txt = d.k === 'text' ? stripUrlsForPreview(d.t) : d.k === 'voice' ? t('Voice note') : d.k === 'photo' ? t('Photo') : d.k === 'poll' ? d.q : '';
+  const CS = await import('./chat_store.js').catch(() => null);
+  if (CS?.isMuted('family')) return;
+  const d = m.d || {};
+  const txt = d.k === 'text' ? stripUrlsForPreview(d.t)
+    : d.k === 'voice' ? '🎤 ' + t('Voice note')
+    : d.k === 'photo' ? (d.viewOnce ? '① ' + t('View once photo') : '📷 ' + (d.cap || t('Photo')))
+    : d.k === 'file' ? '📄 ' + (d.name || t('Document'))
+    : d.k === 'poll' ? '📊 ' + (d.q || t('Poll'))
+    : d.k === 'loc' ? '📍 ' + (d.place || t('Location'))
+    : d.k === 'sticker' ? `${d.emoji || '✨'} ${d.label || ''}`
+    : d.k === 'call' ? `${d.video ? '📹' : '📞'} ${d.label || t('Family Call')}`
+    : '';
   if (txt) toast(`${firstName(m.u)}: ${txt.slice(0, 80)}`, 4200);
 });
 window.addEventListener('kh:due', async (e) => {

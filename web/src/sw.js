@@ -238,7 +238,17 @@ async function describe(p) {
           .replace(/(?:🧭\s*)?(?:Live\s+(?:link|map(?:\s*&\s*ETA)?(?:\s*\(no app needed\))?)\s*:?\s*)?https?:\/\/\S*\/w\/[A-Za-z0-9_-]+\S*/gi, '🧭 Live Link')
           .replace(/https?:\/\/\S+/gi, 'Open Link')
           .replace(/\s+/g, ' ').trim();
-        const body = d.k === 'text' ? cleanMsg(d.t) : d.k === 'voice' ? 'Voice note' : d.k === 'photo' ? 'Sent a photo' : d.k === 'poll' ? `Poll: ${d.q}` : 'New message';
+        const body = d.k === 'text' ? cleanMsg(d.t)
+          : d.k === 'voice' ? '🎤 Voice note'
+          : d.k === 'photo' ? (d.viewOnce ? '① View once photo' : (d.cap ? `📷 ${cleanMsg(d.cap)}` : '📷 Sent a photo'))
+          : d.k === 'file' ? `📄 ${d.name || 'Document'}`
+          : d.k === 'poll' ? `📊 Poll: ${d.q || ''}`
+          : d.k === 'loc' ? `📍 ${d.place || 'Shared a location'}`
+          : d.k === 'contact' ? `👤 Contact: ${d.name || ''}`
+          : d.k === 'thing' ? `📦 ${d.name || 'Home item'}`
+          : d.k === 'sticker' ? `${d.emoji || '✨'} ${d.label || 'Sticker'}`
+          : d.k === 'call' ? `${d.video ? '📹' : '📞'} ${d.label || 'Family Call'}`
+          : 'New message';
         return { title, body, tag, route: '/#/chat', actions: actionsFor(p, d) };
       }
     } catch {}
