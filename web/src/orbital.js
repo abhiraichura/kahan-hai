@@ -262,40 +262,73 @@ html::before, html::after,
   backdrop-filter: blur(5px) !important;
   -webkit-backdrop-filter: blur(5px) !important;
 }
-.toast {
+body .toast, #root .toast, .app .toast, .toast, .toast.gl, .toast.gl.gs {
   background: #111111 !important;
   color: #FFFFFF !important;
   border-radius: 999px !important;
-  box-shadow: 0 14px 36px rgba(17, 17, 17, 0.28) !important;
+  padding: 11px 18px !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  box-shadow: 0 14px 36px rgba(17, 17, 17, 0.30), inset 0 0 0 1.5px rgba(255, 90, 31, 0.55) !important;
+  z-index: 99999 !important;
 }
-.toast button { color: #FF8238 !important; font-weight: 800 !important; }
+body .toast *, #root .toast *, .toast *, .toast.gl *, .toast.gl.gs * {
+  color: #FFFFFF !important;
+}
+body .toast button, #root .toast button, .toast button, .toast.gl button, .toast.gl.gs button {
+  color: #FF8238 !important;
+  font-weight: 800 !important;
+}
+.kh-island-pill {
+  margin: 8px 20px 0;
+  width: calc(100% - 40px);
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #111111 !important;
+  color: #FFFFFF !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 8px 22px rgba(17, 17, 17, 0.16);
+  cursor: pointer;
+}
+.kh-island-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #FF5A1F !important; }
+.kh-island-txt { flex: 1; text-align: left; font-size: 12.5px; font-weight: 700; color: #FFFFFF !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kh-island-tag { background: #FF5A1F !important; color: #FFFFFF !important; font-size: 10.5px; font-weight: 800; padding: 2px 9px; border-radius: 999px; }
 
-/* ===== Floating White Pill Bottom Navigation Bar — Zero Clipping + Tight Neighbor Slide-In ===== */
+/* ===== Floating White Pill Bottom Navigation Bar — Compact Centered Dock with Even Tight Spacing ===== */
 .nav, nav.nav, .bnav {
   position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(312px, calc(100vw - 28px)) !important;
   display: flex !important;
   align-items: center !important;
-  justify-content: flex-start !important;
+  justify-content: space-between !important;
   gap: 2px !important;
-  height: 60px !important;
-  min-height: 60px !important;
-  max-height: 60px !important;
+  height: 58px !important;
+  min-height: 58px !important;
+  max-height: 58px !important;
   background: rgba(255, 255, 255, 0.98) !important;
   backdrop-filter: blur(22px) !important;
   -webkit-backdrop-filter: blur(22px) !important;
   border-radius: 999px !important;
   padding: 6px 8px !important;
   box-sizing: border-box !important;
-  box-shadow: 0 16px 40px rgba(17, 17, 17, 0.12), inset 0 0 0 1px rgba(17, 17, 17, 0.08) !important;
+  box-shadow: 0 16px 40px rgba(17, 17, 17, 0.13), inset 0 0 0 1px rgba(17, 17, 17, 0.08) !important;
   overflow: visible !important;
 }
 .kh-nav-glider {
   position: absolute !important;
-  top: 8px !important;
-  bottom: 8px !important;
+  top: 7px !important;
+  bottom: 7px !important;
   height: 44px !important;
   left: 8px;
-  width: 112px;
+  width: 108px;
   border-radius: 999px !important;
   background: var(--kh-ac-grad) !important;
   box-shadow: 0 6px 18px rgba(255, 90, 31, 0.34) !important;
@@ -329,7 +362,7 @@ nav.nav.kh-nav-morph > button, nav.nav.kh-nav-morph > a,
   background: transparent !important;
   box-shadow: none !important;
   color: #111111 !important;
-  opacity: 0.56 !important;
+  opacity: 0.60 !important;
   overflow: visible !important;
   will-change: transform;
 }
@@ -347,7 +380,6 @@ nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
   letter-spacing: -0.01em !important;
   line-height: 1 !important;
 }
-/* Active tab expands into a clean horizontal pill; sibling icons slide tightly together to left/right */
 .nav.kh-nav-morph > .kh-nav-active,
 .nav.kh-nav-morph > .kh-nav-active.on,
 .nav.kh-nav-morph > .kh-nav-active.mic,
@@ -355,27 +387,18 @@ nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
 .nav.kh-nav-morph > .kh-nav-active.orb-btn {
   flex: 0 0 auto !important;
   width: auto !important;
-  min-width: 108px !important;
-  max-width: 158px !important;
+  min-width: 104px !important;
+  max-width: 146px !important;
   height: 44px !important;
-  padding: 0 20px !important;
-  gap: 8px !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
+  padding: 0 18px !important;
+  gap: 7px !important;
+  margin: 0 !important;
   color: #FFFFFF !important;
   opacity: 1 !important;
   background: transparent !important;
   box-shadow: none !important;
   border-radius: 999px !important;
   overflow: visible !important;
-}
-.nav.kh-nav-morph > .kh-nav-active[data-kh-tab="home"] {
-  margin-left: 0 !important;
-  margin-right: auto !important;
-}
-.nav.kh-nav-morph > .kh-nav-active[data-kh-tab="family"] {
-  margin-left: auto !important;
-  margin-right: 0 !important;
 }
 .nav.kh-nav-morph > .kh-nav-active .kh-nav-lbl {
   display: inline-block !important;
