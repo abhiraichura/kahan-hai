@@ -796,7 +796,11 @@ nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
 .note { border-radius: 18px !important; background: #F7F5F3 !important; border: 0 !important; }
 
 /* Chat */
-.kh-chat-shell { display: flex; flex-direction: column; height: calc(100dvh - 82px - env(safe-area-inset-bottom, 0px)); min-height: 480px; position: relative; overflow: hidden; background: transparent !important; }
+.kh-chat-shell { display: flex; flex-direction: column; height: var(--kh-vvh, calc(100dvh - 82px - env(safe-area-inset-bottom, 0px))); min-height: 0; position: relative; overflow: hidden; background: transparent !important; }
+body.kh-kb-open .nav, body.kh-kb-open nav.nav, body.kh-kb-open .bnav { display: none !important; }
+body.kh-kb-open .pg { padding-bottom: 12px !important; }
+body.kh-kb-open .kh-chat-shell { height: var(--kh-vvh, 100dvh); }
+.inp, textarea.inp, select.inp, .sr input, .kh-c-pill-inp input { font-size: 16px !important; }
 .kh-chat-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px 6px; flex-shrink: 0; z-index: 4; }
 .kh-av-stack { display: inline-flex; align-items: center; }
 .kh-av-stack span { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; border: 2px solid #FFFFFF; margin-left: -7px; background: #111111 !important; color: #FFFFFF !important; box-shadow: 0 3px 10px rgba(17, 17, 17, 0.12); }

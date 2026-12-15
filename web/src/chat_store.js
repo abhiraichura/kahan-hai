@@ -135,11 +135,11 @@ export function chatMeta(tk = 'family') {
     disappearSec: 0,
   };
 }
-async function saveChatMeta(tk, doc) {
-  await C.saveCare(metaRecId(tk), { ...doc, mod: 'chat_meta', thread: tk }, threadAud(tk));
+async function saveChatMeta(tk, doc, opts = {}) {
+  await C.saveCare(metaRecId(tk), { ...doc, mod: 'chat_meta', thread: tk }, threadAud(tk), opts);
 }
 
-// ---------- Per-User Read Receipts & Typing State ----------
+// ---------- Per-User Read Receipts & Typing State (Silent + Clock-Skew-Proof) ----------
 export function userPresenceDoc(uidVal) {
   return C.careById('care_chat_u_' + uidVal)?.d || { mod: 'chat_u', read: {}, typing: null };
 }
@@ -151,51 +151,103 @@ export async function markThreadRead(tk = 'family') {
   const msgs = threadMessages(tk);
   const latestTs = msgs.length ? msgs[msgs.length - 1].ts : Date.now();
   const prev = userPresenceDoc(me);
-  if ((prev.read?.[tk] || 0) >= latestTs) return;
+  if (tk === 'family' && (prev.read?.family || 0) >= latestTs) return;
+  if (tk.startsWith('dm:') && (Number(chatMeta(tk).readBy?.[me] || 0)) >= latestTs) return;
   const nowTs = Date.now();
   if (nowTs - (lastReadSync[tk] || 0) < 2500) return;
   lastReadSync[tk] = nowTs;
-  const next = structuredClone(prev);
-  next.mod = 'chat_u';
   if (tk === 'family') {
+    const next = structuredClone(prev);
+    next.mod = 'chat_u';
     next.read = { ...(next.read || {}), family: Math.max(latestTs, nowTs) };
-    await C.saveCare('care_chat_u_' + me, next, 'home').catch(() => {});
+    await C.saveCare('care_chat_u_' + me, next, 'home', { silent: true }).catch(() => {});
   } else if (tk.startsWith('dm:')) {
-    // Store DM read receipt inside the pairwise E2EE DM meta record — NEVER broadcast private DM activity to the whole home!
     const mdoc = structuredClone(chatMeta(tk));
     mdoc.readBy = { ...(mdoc.readBy || {}), [me]: Math.max(latestTs, nowTs) };
-    await saveChatMeta(tk, mdoc).catch(() => {});
+    await saveChatMeta(tk, mdoc, { silent: true }).catch(() => {});
   }
 }
 
-let lastTypeSent = 0, clearTypeTimer = null;
+let lastTypeSent = 0, lastTypeThread = '', clearTypeTimer = null;
 export function notifyTyping(tk = 'family', active = true) {
   const me = S.me?.id;
-  if (!me || !S.hid) return;
+  if (!me || !S.hid || tk === 'self') return;
   const nowTs = Date.now();
-  if (active && nowTs - lastTypeSent < 3500) return;
+  if (active && tk === lastTypeThread && nowTs - lastTypeSent < 3500) return;
   lastTypeSent = active ? nowTs : 0;
+  lastTypeThread = tk;
   clearTimeout(clearTypeTimer);
-  const prev = userPresenceDoc(me);
-  const next = structuredClone(prev);
-  next.mod = 'chat_u';
+
   if (tk === 'family') {
+    const prev = userPresenceDoc(me);
+    const next = structuredClone(prev);
+    next.mod = 'chat_u';
     next.typing = active ? { thread: 'family', at: nowTs } : null;
-    C.saveCare('care_chat_u_' + me, next, 'home').catch(() => {});
+    C.saveCare('care_chat_u_' + me, next, 'home', { silent: true }).catch(() => {});
+  } else if (tk.startsWith('dm:')) {
+    const mdoc = structuredClone(chatMeta(tk));
+    mdoc.typingBy = { ...(mdoc.typingBy || {}) };
+    if (active) mdoc.typingBy[me] = nowTs;
+    else delete mdoc.typingBy[me];
+    saveChatMeta(tk, mdoc, { silent: true }).catch(() => {});
   }
   if (active) {
     clearTypeTimer = setTimeout(() => notifyTyping(tk, false), 5500);
   }
 }
 
+// Receiver-local arrival tracking so clock skew between phones NEVER breaks typing indicators!
+const seenTypingLocal = new Map(); // `${tk}:${uid}` -> { sig, seenAt }
+let typingExpireTimer = null;
+function scheduleTypingClear() {
+  clearTimeout(typingExpireTimer);
+  typingExpireTimer = setTimeout(() => {
+    window.dispatchEvent(new CustomEvent('kh:presence'));
+  }, 8200);
+}
+
 export function whoIsTyping(tk = 'family') {
+  if (tk === 'self') return [];
   const nowTs = Date.now();
   const names = [];
+  const dmMeta = tk.startsWith('dm:') ? chatMeta(tk) : null;
+
   for (const m of activeMembers()) {
     if (m.id === S.me?.id) continue;
     if (tk.startsWith('dm:') && m.id !== tk.slice(3)) continue;
-    const p = userPresenceDoc(m.id);
-    if (p.typing && p.typing.thread === tk && nowTs - p.typing.at < 7000) {
+
+    let remoteAt = 0;
+    if (tk.startsWith('dm:')) {
+      remoteAt = Number(dmMeta?.typingBy?.[m.id] || 0);
+    } else {
+      const p = userPresenceDoc(m.id);
+      if (p.typing && p.typing.thread === 'family') remoteAt = Number(p.typing.at || 0);
+    }
+
+    const key = `${tk}:${m.id}`;
+    if (!remoteAt) {
+      seenTypingLocal.delete(key);
+      continue;
+    }
+
+    const prev = seenTypingLocal.get(key);
+    // Accept either fresh local arrival (clock-skew proof!) or recent timestamp within 8s
+    let seenAt;
+    if (!prev || prev.sig !== remoteAt) {
+      // Ignore very stale records loaded from history (> 90s old) unless clocks are skewed within reason
+      const skewDiff = Math.abs(nowTs - remoteAt);
+      if (!prev && skewDiff > 90000) {
+        seenTypingLocal.set(key, { sig: remoteAt, seenAt: 0 });
+        continue;
+      }
+      seenAt = nowTs;
+      seenTypingLocal.set(key, { sig: remoteAt, seenAt });
+      scheduleTypingClear();
+    } else {
+      seenAt = prev.seenAt;
+    }
+
+    if (seenAt > 0 && nowTs - seenAt < 8000) {
       names.push(m.name.split(' ')[0]);
     }
   }

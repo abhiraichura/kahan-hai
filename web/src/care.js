@@ -46,7 +46,7 @@ const DATE_OK = /^\d{4}-\d{2}-\d{2}$/, YM_OK = /^\d{4}-\d{2}$/, TIME_OK = /^([01
 
 export const careRecs = (mod) => [...S.rec.values()].filter((r) => r.kind === 'care' && r.d?.mod === mod);
 export const careById = (id) => { const r = S.rec.get(id); return r?.kind === 'care' ? r : null; };
-export const saveCare = (id, d, aud = 'home') => putRecord('care', id, d, { aud });
+export const saveCare = (id, d, aud = 'home', opts = {}) => putRecord('care', id, d, { aud, ...opts });
 export const delCare = (id) => deleteRecord(id);
 
 export const carePushId = (keyId) => 'crem_' + String(keyId).replace(/[^\w-]/g, '_').slice(0, 40);

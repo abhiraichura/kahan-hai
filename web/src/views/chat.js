@@ -214,7 +214,7 @@ views.chat = () => {
   const header = `<div class="kh-chat-hdr">
     <button type="button" data-a="cInfoOpen" style="min-width:0;flex:1;text-align:left;background:none;border:0;padding:0;cursor:pointer">
       <div class="h1 s" style="font-size:26px;line-height:1.1">${esc(tk === 'family' ? t('Family') : threadTitle(tk))}${mutedTxt ? ' 🔕' : ''}</div>
-      <div class="cp" style="font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${typingNames.length ? subLine : esc(memberSubtitle)}</div>
+      <div id="kh_chat_sub" class="cp" style="font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${typingNames.length ? subLine : esc(memberSubtitle)}</div>
     </button>
     <div class="row" style="gap:6px;flex-shrink:0">
       <button type="button" data-a="cInfoOpen" style="background:none;border:0;padding:0;cursor:pointer">${avStack}</button>
@@ -359,9 +359,9 @@ views.chat = () => {
     : `<div class="kh-c-comp-row">
         <button class="gb" data-a="cAttachOpen" type="button" aria-label="${esc(t('Attach'))}" style="width:42px;height:42px;flex-shrink:0">${svgIcon('clip', 18, 2)}</button>
         <div class="kh-c-pill-inp">
-          <input id="f_c_txt" data-f="c_txt" data-live="cDraftLive" value="${esc(draft)}" placeholder="${esc(t('Message…'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;color:var(--kh-ink);outline:none;padding:6px 0">
+          <input id="f_c_txt" data-f="c_txt" data-live="cDraftLive" value="${esc(draft)}" placeholder="${esc(t('Message…'))}" autocomplete="off" enterkeyhint="send" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:16px;color:var(--kh-ink);outline:none;padding:6px 0">
           <button type="button" data-a="cToggleEmoji" aria-label="${esc(t('Emoji'))}" style="background:none;border:0;font-size:17px;padding:4px;cursor:pointer">😊</button>
-          ${!draft.trim() ? `<button type="button" data-a="cRecStart" aria-label="${esc(t('Voice note'))}" style="background:none;border:0;color:var(--kh-ink2);padding:4px 6px;cursor:pointer;display:inline-flex">${icon('mic', 17, 2)}</button>` : ''}
+          <button id="kh_c_mic" type="button" data-a="cRecStart" aria-label="${esc(t('Voice note'))}" style="background:none;border:0;color:var(--kh-ink2);padding:4px 6px;cursor:pointer;display:${draft.trim() ? 'none' : 'inline-flex'}">${icon('mic', 17, 2)}</button>
         </div>
         <button class="kh-c-send" data-a="cSendText" type="button" aria-label="${esc(t('Send'))}">${icon('send', 17, 2.3)}</button>
       </div>`;
@@ -614,21 +614,32 @@ Object.assign(A, {
     emit();
   },
   cDraftLive: () => {
-    const val = F('c_txt', '');
-    const prevHad = !!rt._draftHasText;
+    const inp = document.getElementById('f_c_txt');
+    const val = inp ? inp.value : F('c_txt', '');
+    setF('c_txt', val);
     const nowHas = val.trim().length > 0;
     const prevMent = !!rt._draftMent;
     const nowMent = /(?:^|\s)@[A-Za-z0-9_]*$/.test(val);
     rt._draftHasText = nowHas;
     rt._draftMent = nowMent;
+    const micBtn = document.getElementById('kh_c_mic');
+    if (micBtn) micBtn.style.display = nowHas ? 'none' : 'inline-flex';
     CS.setDraft(rt.thread, val);
     CS.notifyTyping(rt.thread, nowHas);
-    // Only re-render when send/mic button swaps or @mention tray toggles — keeps typing 100% 60fps & preserves focus!
-    if (prevHad !== nowHas || prevMent !== nowMent || nowMent) emit();
+    // Never destroy focused input on regular typing — only re-render when @mention popup toggles!
+    if (prevMent !== nowMent || nowMent) {
+      emit();
+      setTimeout(() => {
+        const el = document.getElementById('f_c_txt');
+        if (el) { el.focus(); try { el.setSelectionRange(val.length, val.length); } catch {} }
+      }, 20);
+    }
   },
   cSendText: async () => {
-    const txt = F('c_txt', '').trim();
+    const inp = document.getElementById('f_c_txt');
+    const txt = String(inp ? inp.value : F('c_txt', '')).trim();
     if (!txt) return;
+    if (inp) inp.value = '';
     const tk = rt.thread || 'family';
     if (rt.editId) {
       const eid = rt.editId;
@@ -985,4 +996,52 @@ Object.assign(A, {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('hashchange', () => { if (rt.recOn && !(location.hash || '').startsWith('#/chat')) A.cRecCancel(); });
+}
+
+if (typeof window !== 'undefined' && !window.__khChatHooks) {
+  window.__khChatHooks = true;
+  window.addEventListener('kh:presence', () => {
+    if (!(location.hash || '').startsWith('#/chat')) return;
+    const sub = document.getElementById('kh_chat_sub');
+    if (!sub) return;
+    const tk = rt.thread || 'family';
+    const names = CS.whoIsTyping(tk);
+    if (names.length) {
+      sub.innerHTML = `<span style="color:#FF5A1F;font-weight:800">${esc(names.join(', '))} ${esc(t('typing'))}<span class="kh-typing-dots"><i></i><i></i><i></i></span></span>`;
+    } else if (tk === 'family') {
+      sub.textContent = activeMembers().map((m) => m.name.split(' ')[0]).join(', ');
+    } else if (tk === 'self') {
+      sub.textContent = t('Private notes · Only you');
+    } else if (tk.startsWith('dm:')) {
+      const dm = memberById(tk.slice(3));
+      sub.innerHTML = dm && S.online.has(dm.id)
+        ? `<span style="color:#FF5A1F;font-weight:700">● ${esc(t('Online'))}</span> · ${esc(t('Private E2EE'))}`
+        : esc(t('Private 1-on-1 E2EE'));
+    }
+  });
+
+  // Mobile keyboard-aware viewport sizing (fixes input hidden behind keyboard/nav on iPhone & Android!)
+  const syncKbViewport = () => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const kbOpen = (window.innerHeight - vv.height) > 130;
+    document.body.classList.toggle('kh-kb-open', kbOpen);
+    const shell = document.querySelector('.kh-chat-shell');
+    if (shell) {
+      if (kbOpen) {
+        shell.style.setProperty('--kh-vvh', `${Math.max(260, Math.round(vv.height))}px`);
+        const feed = document.getElementById('kh_chat_feed');
+        if (feed) feed.scrollTop = feed.scrollHeight;
+      } else {
+        shell.style.removeProperty('--kh-vvh');
+      }
+    }
+  };
+  window.visualViewport?.addEventListener('resize', syncKbViewport, { passive: true });
+  document.addEventListener('focusin', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+      setTimeout(syncKbViewport, 120);
+    }
+  });
+  document.addEventListener('focusout', () => setTimeout(syncKbViewport, 120));
 }

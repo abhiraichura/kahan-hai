@@ -36,7 +36,7 @@ function rebrandDomNode(root) {
   let n;
   while ((n = w.nextNode())) {
     const p = n.parentElement;
-    if (!p || p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.tagName === 'TEXTAREA') continue;
+    if (!p || p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.tagName === 'TEXTAREA' || p.tagName === 'INPUT' || p.isContentEditable) continue;
     if (BRAND_RE.test(n.nodeValue || '')) {
       BRAND_RE.lastIndex = 0;
       n.nodeValue = n.nodeValue.replace(BRAND_RE, 'Loci');
@@ -286,10 +286,12 @@ setInterval(() => {
       hasActive = true;
     }
   }
+  const ae = document.activeElement;
+  const typingNow = !!(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable));
   if (wokeAny) {
-    emit();
+    if (!typingNow) emit();
     syncRecords().catch(() => {});
-  } else if (hasActive) {
+  } else if (hasActive && !typingNow) {
     emit();
   }
 }, 15000);

@@ -233,13 +233,25 @@ export function syncRecords() {
   const hid = S.hid;
   return syncing = (async () => {
     try {
-      let changed = false;
+      let changed = false, syncChangedNonPresence = false;
       for (let guard = 0; guard < 40; guard++) {
         const r = await api('GET', `/api/homes/${hid}/records?since=${S.rev}`); if (hid !== S.hid) return;
-        if (r.items.length) { await ingest(r.items); changed = true; }
+        if (r.items.length) {
+          if (r.items.some((it) => !String(it.id || '').startsWith('care_chat_u_'))) syncChangedNonPresence = true;
+          await ingest(r.items);
+          changed = true;
+        }
         S.rev = r.rev; if (!r.more) break;
       }
-      if (changed) { saveCache(); emit(); }
+      if (changed) {
+        saveCache();
+        const ae = typeof document !== 'undefined' ? document.activeElement : null;
+        if (ae && ae.id === 'f_c_txt' && !syncChangedNonPresence) {
+          window.dispatchEvent(new CustomEvent('kh:presence'));
+        } else {
+          emit();
+        }
+      }
     } finally { syncing = null; }
   })();
 }
@@ -249,7 +261,7 @@ export async function putRecord(kind, id, obj, o = {}) {
   const prev = S.rec.get(id), nowTs = Date.now();
   const localRec = { id, kind, owner: prev?.owner || S.me.id, aud, ver: sealed.ver, meta: o.meta || {}, due: o.due ?? null, to: o.to || null, firedAt: null, ackedAt: null, nagAt: null, nagLeft: 0, rev: prev?.rev || 0, created: prev?.created || nowTs, updated: nowTs, d: obj };
   S.rec.set(id, localRec);
-  emit();
+  if (!o.silent) emit();
   try {
     const r = await api('PUT', `/api/homes/${hid}/records/${id}`, { kind, aud, ct: sealed.ct, wraps: sealed.wraps, ver: sealed.ver, meta: o.meta || {}, due: o.due ?? null, to_user: o.to || null });
     localRec.rev = r.rev;
@@ -260,7 +272,7 @@ export async function putRecord(kind, id, obj, o = {}) {
     }
     if (r.rev > S.rev + 1) syncRecords().catch(() => {});
     else { S.rev = Math.max(S.rev, r.rev); saveCache(); }
-  } catch (e) { if (prev) S.rec.set(id, prev); else S.rec.delete(id); emit(); throw e; }
+  } catch (e) { if (prev) S.rec.set(id, prev); else S.rec.delete(id); if (!o.silent) emit(); throw e; }
 }
 export async function deleteRecord(id) {
   const prev = S.rec.get(id); S.rec.delete(id); emit();
