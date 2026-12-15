@@ -238,30 +238,91 @@ body {
   -webkit-backdrop-filter: blur(6px) !important;
 }
 
-/* ===== Floating White Pill Bottom Navigation Bar (Matches Soft_look_three_screens.png) ===== */
+/* ===== Floating White Pill Bottom Navigation Bar with Color-Morphing Expanding Active Pill ===== */
 .nav, nav.nav, .bnav {
+  position: fixed !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 4px !important;
   background: rgba(255, 255, 255, 0.96) !important;
-  backdrop-filter: blur(24px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+  backdrop-filter: blur(26px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(165%) !important;
   border-radius: 999px !important;
-  padding: 6px 8px !important;
-  box-shadow: 0 14px 36px rgba(28, 32, 68, 0.10), inset 0 0 0 1px rgba(90, 82, 242, 0.08) !important;
+  padding: 6px 7px !important;
+  box-shadow: 0 16px 40px rgba(34, 38, 86, 0.12), 0 3px 10px rgba(34, 38, 86, 0.045), inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgba(90, 82, 242, 0.09) !important;
+  overflow: visible !important;
 }
-.nav a, .nav button, nav.nav a, nav.nav button, .bnav a, .bnav button {
+.kh-nav-glider {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 7px;
+  width: 86px;
+  border-radius: 999px;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform, width, left;
+}
+.nav.kh-nav-morph > button, .nav.kh-nav-morph > a,
+nav.nav.kh-nav-morph > button, nav.nav.kh-nav-morph > a,
+.bnav.kh-nav-morph > button, .bnav.kh-nav-morph > a {
+  position: relative !important;
+  z-index: 1 !important;
+  flex: 0 1 auto !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  border: 0 !important;
   border-radius: 999px !important;
-  color: var(--kh-ink2) !important;
-  transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #6B7088 !important;
+  transform: none !important;
+  transition: color 0.24s ease, padding 0.34s cubic-bezier(0.22, 1.18, 0.36, 1), gap 0.30s cubic-bezier(0.22, 1.18, 0.36, 1) !important;
 }
-.nav .on, nav.nav .on, .bnav .on, .nav a[aria-current="page"], nav.nav a[aria-current="page"] {
-  background: var(--kh-ac-soft) !important;
-  color: var(--kh-ac) !important;
+.nav.kh-nav-morph > button svg, .nav.kh-nav-morph > a svg,
+nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
+  flex-shrink: 0 !important;
+  width: 20px !important;
+  height: 20px !important;
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+.nav.kh-nav-morph .kh-nav-lbl {
+  display: inline-block !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  max-width: 0px !important;
+  opacity: 0 !important;
+  font-size: 13.5px !important;
   font-weight: 800 !important;
-  padding: 8px 15px !important;
+  letter-spacing: -0.01em !important;
+  transition: max-width 0.34s cubic-bezier(0.22, 1.18, 0.36, 1), opacity 0.22s ease !important;
 }
-.nav .mic, .nav .ask, .nav .orb-btn, .bnav .mic, .orb {
-  background: var(--kh-amber-soft) !important;
-  color: var(--kh-amber-ink) !important;
-  box-shadow: 0 6px 16px rgba(217, 119, 6, 0.18), inset 0 0 0 1px rgba(217, 119, 6, 0.16) !important;
+.nav.kh-nav-morph > .kh-nav-active {
+  gap: 7px !important;
+  padding: 0 17px !important;
+  color: var(--nav-fg, #5A52F2) !important;
+  background: transparent !important;
+}
+.nav.kh-nav-morph > .kh-nav-active .kh-nav-lbl {
+  max-width: 78px !important;
+  opacity: 1 !important;
+}
+.nav.kh-nav-morph > .kh-nav-item:active svg {
+  transform: scale(0.86) !important;
+}
+/* Keep standalone Ask voice orb outside nav styled cleanly */
+.orb {
+  background: linear-gradient(135deg, #655DF7, #5A52F2) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 12px 28px rgba(90, 82, 242, 0.32), 0 0 0 6px rgba(236, 235, 255, 0.90) !important;
 }
 
 /* ===== Screen 1: Soft-Look Home Pastel Pills, Concentric Radar & Bottom Action Card ===== */
@@ -958,6 +1019,21 @@ body {
     transition: none !important;
   }
 }
+
+
+@keyframes khBellChime {
+  0%, 78%, 100% { transform: rotate(0deg); }
+  82% { transform: rotate(12deg); }
+  86% { transform: rotate(-10deg); }
+  90% { transform: rotate(7deg); }
+  94% { transform: rotate(-4deg); }
+}
+.gb.dot svg, .gb[data-dot="1"] svg, .gb:has(.dot) svg {
+  transform-origin: 50% 18%;
+  animation: khBellChime 4.8s ease-in-out infinite;
+}
+.seg { position: relative; }
+.seg .on { will-change: transform; }
 
 `;
 
