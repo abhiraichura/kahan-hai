@@ -270,32 +270,37 @@ html::before, html::after,
 }
 .toast button { color: #FF8238 !important; font-weight: 800 !important; }
 
-/* ===== Floating White Pill Bottom Navigation Bar with Pull-In Neighbor Animation ===== */
+/* ===== Floating White Pill Bottom Navigation Bar — Zero Clipping + Tight Neighbor Slide-In ===== */
 .nav, nav.nav, .bnav {
   position: fixed !important;
   display: flex !important;
   align-items: center !important;
-  justify-content: space-between !important;
+  justify-content: flex-start !important;
   gap: 2px !important;
-  background: rgba(255, 255, 255, 0.97) !important;
+  height: 60px !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+  background: rgba(255, 255, 255, 0.98) !important;
   backdrop-filter: blur(22px) !important;
   -webkit-backdrop-filter: blur(22px) !important;
   border-radius: 999px !important;
-  padding: 6px 7px !important;
+  padding: 6px 8px !important;
+  box-sizing: border-box !important;
   box-shadow: 0 16px 40px rgba(17, 17, 17, 0.12), inset 0 0 0 1px rgba(17, 17, 17, 0.08) !important;
   overflow: visible !important;
 }
 .kh-nav-glider {
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: 7px;
-  width: 96px;
-  border-radius: 999px;
-  background: var(--kh-ac-grad);
-  box-shadow: 0 6px 18px rgba(255, 90, 31, 0.34);
-  z-index: 0;
-  pointer-events: none;
+  position: absolute !important;
+  top: 8px !important;
+  bottom: 8px !important;
+  height: 44px !important;
+  left: 8px;
+  width: 112px;
+  border-radius: 999px !important;
+  background: var(--kh-ac-grad) !important;
+  box-shadow: 0 6px 18px rgba(255, 90, 31, 0.34) !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
   will-change: left, width, transform;
 }
 .nav.kh-nav-morph > button, .nav.kh-nav-morph > a,
@@ -303,15 +308,21 @@ nav.nav.kh-nav-morph > button, nav.nav.kh-nav-morph > a,
 .bnav.kh-nav-morph > button, .bnav.kh-nav-morph > a {
   position: relative !important;
   z-index: 1 !important;
-  flex: 0 0 auto !important;
+  flex: 0 0 40px !important;
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  top: auto !important;
+  bottom: auto !important;
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
   justify-content: center !important;
   gap: 0px !important;
-  height: 44px !important;
-  min-width: 40px !important;
-  padding: 0 10px !important;
+  padding: 0 !important;
   margin: 0 !important;
   border: 0 !important;
   border-radius: 999px !important;
@@ -319,6 +330,7 @@ nav.nav.kh-nav-morph > button, nav.nav.kh-nav-morph > a,
   box-shadow: none !important;
   color: #111111 !important;
   opacity: 0.56 !important;
+  overflow: visible !important;
   will-change: transform;
 }
 .nav.kh-nav-morph > button svg, .nav.kh-nav-morph > a svg,
@@ -333,12 +345,37 @@ nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
   font-size: 14px !important;
   font-weight: 800 !important;
   letter-spacing: -0.01em !important;
+  line-height: 1 !important;
 }
-.nav.kh-nav-morph > .kh-nav-active {
-  gap: 7px !important;
-  padding: 0 18px !important;
+/* Active tab expands into a clean horizontal pill; sibling icons slide tightly together to left/right */
+.nav.kh-nav-morph > .kh-nav-active,
+.nav.kh-nav-morph > .kh-nav-active.on,
+.nav.kh-nav-morph > .kh-nav-active.mic,
+.nav.kh-nav-morph > .kh-nav-active.ask,
+.nav.kh-nav-morph > .kh-nav-active.orb-btn {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 108px !important;
+  max-width: 158px !important;
+  height: 44px !important;
+  padding: 0 20px !important;
+  gap: 8px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
   color: #FFFFFF !important;
   opacity: 1 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 999px !important;
+  overflow: visible !important;
+}
+.nav.kh-nav-morph > .kh-nav-active[data-kh-tab="home"] {
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+.nav.kh-nav-morph > .kh-nav-active[data-kh-tab="family"] {
+  margin-left: auto !important;
+  margin-right: 0 !important;
 }
 .nav.kh-nav-morph > .kh-nav-active .kh-nav-lbl {
   display: inline-block !important;
@@ -785,13 +822,62 @@ nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
 .kh-c-img { width: 100%; max-width: 240px; max-height: 240px; object-fit: cover; border-radius: 14px; display: block; }
 .kh-c-vo { border: 0; border-radius: 14px; padding: 8px 12px; font: inherit; font-size: 13.5px; font-weight: 700; background: rgba(255, 255, 255, 0.22); color: inherit; cursor: pointer; }
 .kh-c-bub.them .kh-c-vo { background: var(--kh-ac-soft); color: var(--kh-ac-dark); }
-.kh-c-voice { display: flex; align-items: center; gap: 10px; min-width: 205px; }
-.kh-vplay { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.26); color: inherit; font-size: 13px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
-.kh-c-bub.them .kh-vplay { background: var(--kh-ac); color: #FFFFFF; }
-.kh-vbars { display: flex; align-items: center; gap: 2.5px; height: 24px; }
-.kh-vbars i { flex: 1; border-radius: 999px; min-height: 4px; display: block; }
-.kh-vspd { border: 0; border-radius: 999px; padding: 1px 6px; font-size: 10px; font-weight: 800; background: rgba(255, 255, 255, 0.24); color: inherit; cursor: pointer; }
-.kh-c-bub.them .kh-vspd { background: var(--kh-ac-soft); color: var(--kh-ac-dark); }
+.kh-c-voice {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 222px;
+  padding: 2px 0;
+}
+.kh-vplay {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 0;
+  background: #FFFFFF;
+  color: #FF5A1F;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(17, 17, 17, 0.14);
+}
+.kh-c-bub.them .kh-vplay {
+  background: var(--kh-ac-grad);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(255, 90, 31, 0.28);
+}
+.kh-vbars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+}
+.kh-vbars i {
+  flex: 1;
+  border-radius: 999px;
+  min-height: 4px;
+  display: block;
+}
+.kh-vbar-on { background: #FFFFFF; }
+.kh-vbar-off { background: rgba(255, 255, 255, 0.40); }
+.kh-c-bub.them .kh-vbar-on { background: #FF5A1F; }
+.kh-c-bub.them .kh-vbar-off { background: #FFD6B8; }
+.kh-vspd {
+  border: 0;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: #111111;
+  color: #FFFFFF;
+  cursor: pointer;
+}
+.kh-c-bub.them .kh-vspd {
+  background: #FFF1E6;
+  color: #E0440D;
+}
 .kh-c-file { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 195px; border: 0; border-radius: 14px; padding: 8px 10px; background: rgba(255, 255, 255, 0.18); color: inherit; cursor: pointer; }
 .kh-c-bub.them .kh-c-file { background: #F7F5F3; }
 .kh-fext { width: 34px; height: 34px; border-radius: 10px; background: var(--kh-ac); color: #FFFFFF; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -849,6 +935,62 @@ nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
     transition: none !important;
   }
 }
+
+/* ===== Care Tab High-Contrast Spotlight Bento & Active Tile Pop ===== */
+.kh-care-bento {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 10px;
+  padding: 12px 20px 2px;
+}
+.kh-care-spot-dark {
+  position: relative;
+  border: 0;
+  border-radius: 24px;
+  padding: 14px 14px 13px;
+  text-align: left;
+  cursor: pointer;
+  background: #111111;
+  color: #FFFFFF;
+  box-shadow: 0 14px 32px rgba(17, 17, 17, 0.16);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 126px;
+}
+.kh-care-spot-or {
+  position: relative;
+  border: 0;
+  border-radius: 24px;
+  padding: 14px 14px 13px;
+  text-align: left;
+  cursor: pointer;
+  background: linear-gradient(135deg, #FF5A1F 0%, #FF8238 100%);
+  color: #FFFFFF;
+  box-shadow: 0 14px 32px rgba(255, 90, 31, 0.28);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 126px;
+}
+.kh-care-tile.active {
+  box-shadow: var(--kh-shadow), inset 0 0 0 1.5px rgba(255, 90, 31, 0.28);
+  background: linear-gradient(180deg, #FFF7F0 0%, #FFFFFF 100%);
+}
+.kh-care-tile.active .kh-care-tile-ic {
+  background: var(--kh-ac-grad);
+  color: #FFFFFF;
+  box-shadow: 0 6px 14px rgba(255, 90, 31, 0.28);
+}
+
+/* ===== Find Screen Custom Illustration Container ===== */
+.kh-find-illus {
+  width: 100%;
+  max-width: 344px;
+  height: 214px;
+  margin: 8px auto 0;
+}
+
 `;
 
 export function mountOrbitalTheme() {

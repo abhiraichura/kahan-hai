@@ -27,7 +27,7 @@ const ROUTE_TO_TAB = {
   misc: 'care', pets: 'care', baby: 'care', pulse: 'care', autopilot: 'care',
   scenes: 'care', emergency: 'care', caregiver: 'care', leave: 'care', handover: 'care', stillthere: 'care', memory: 'care',
   projects: 'care', habits: 'care', games: 'care', calendar: 'care', warranty: 'care', splits: 'care', vehicles: 'care', lent: 'care',
-  ask: 'find', thing: 'find', room: 'find',
+  ask: 'find', thing: 'find', room: 'find', myhome: 'find',
   chat: 'chat',
   family: 'family', journey: 'family', elderJourney: 'family', remind: 'family',
 };
@@ -123,7 +123,7 @@ function syncBottomNav(animate = false) {
   }
 
   const targetLeft = activeBtn.offsetLeft;
-  const targetWidth = activeBtn.offsetWidth;
+  const targetWidth = Math.max(activeBtn.offsetWidth, activeBtn.scrollWidth, 108);
   if (!targetWidth) return;
 
   const newLefts = {};

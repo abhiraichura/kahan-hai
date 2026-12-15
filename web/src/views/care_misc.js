@@ -9,9 +9,10 @@ import * as C from '../care.js';
 
 views.misc = () => {
   const flt = F('ms_flt', 'active');
+  const today = C.todayStr();
   const all = C.miscList();
-  const active = all.filter((x) => !x.done);
-  const done = all.filter((x) => x.done);
+  const active = all.filter((x) => !C.isMiscDoneToday(x, today));
+  const done = all.filter((x) => C.isMiscDoneToday(x, today));
   const shown = flt === 'done' ? done : flt === 'pinned' ? active.filter((x) => x.pinned) : flt === 'family' ? active.filter((x) => x.notify === 'family') : active;
 
   const hero = all.length ? progressHeroCard({
@@ -30,32 +31,34 @@ views.misc = () => {
   ].map(([k, l]) => `<button type="button" class="chip ${flt === k ? 'on' : ''}" data-a="pick" data-k="ms_flt" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
 
   const row = (m) => {
+    const isDone = C.isMiscDoneToday(m, today);
     const claimedMe = m.claimedBy && m.claimedBy === S.me?.id;
     const claimedTxt = m.claimedBy ? (claimedMe ? t('You are handling this') : t('{n} {l}', { n: firstName(m.claimedBy), l: m.claimedLabel || t('is handling this') })) : '';
     const meta = [
-      m.date ? C.relDate(m.date) : '',
+      isDone && m.repeat && m.repeat !== 'once' && m.date ? `${t('Next')}: ${C.relDate(m.date)}` : (m.date ? C.relDate(m.date) : ''),
       m.time || '',
       m.repeat && m.repeat !== 'once' ? C.remindLabel(m) : '',
       m.assignedTo ? t('For {n}', { n: firstName(m.assignedTo) }) : '',
       m.notify === 'family' ? t('Family') : t('Only you'),
-      m.pinned ? t('Pinned') : '',
     ].filter(Boolean).join(' · ');
-    const doneMeta = m.done && m.doneAt
-      ? (m.doneBy && m.doneBy !== S.me?.id ? t('Done by {n} · {t}', { n: firstName(m.doneBy), t: clock(m.doneAt) }) : t('Done {t}', { t: clock(m.doneAt) }))
+    const doneMeta = isDone
+      ? (m.doneAt
+          ? (m.doneBy && m.doneBy !== S.me?.id ? t('Completed by {n} · {t}', { n: firstName(m.doneBy), t: clock(m.doneAt) }) : t('Completed · {t}', { t: clock(m.doneAt) }))
+          : t('Completed today'))
       : '';
-    return `<div class="gl card s" style="padding:13px 15px;${m.done ? 'opacity:.65' : ''}">
+    return `<div class="gl card s" style="padding:13px 15px;${isDone ? 'opacity:.72' : ''}">
       <div class="row2" style="align-items:flex-start;gap:10px">
-        <button type="button" class="tick ${m.done ? 'on' : ''}" data-a="msToggle" data-id="${m.id}" aria-label="${esc(t('Complete'))}" style="margin-top:2px">${svgIcon('check', 14, 2.7)}</button>
+        <button type="button" class="tick ${isDone ? 'on' : ''}" data-a="msToggle" data-id="${m.id}" aria-label="${esc(t('Complete'))}" style="margin-top:2px">${svgIcon('check', 14, 2.7)}</button>
         <button type="button" data-a="msEdit" data-id="${m.id}" style="flex:1;text-align:left;min-width:0;background:none;border:0;padding:0;cursor:pointer">
-          <div class="t2" style="display:flex;align-items:center;gap:6px;${m.done ? 'text-decoration:line-through' : ''}"><span style="color:#FF5A1F">${svgIcon(m.iconName || 'misc', 15, 2.1)}</span><span>${esc(m.title)}</span></div>
+          <div class="t2" style="display:flex;align-items:center;gap:6px;${isDone ? 'text-decoration:line-through' : ''}"><span style="color:#FF5A1F">${svgIcon(m.iconName || 'misc', 15, 2.1)}</span><span>${esc(m.title)}</span></div>
           ${meta ? `<div class="cp" style="margin-top:2px;font-size:12px">${esc(meta)}</div>` : ''}
-          ${claimedTxt ? `<div class="cp" style="margin-top:3px;color:#FF5A1F !important;font-weight:700;font-size:12px">${esc(claimedTxt)}</div>` : ''}
+          ${claimedTxt && !isDone ? `<div class="cp" style="margin-top:3px;color:#FF5A1F !important;font-weight:700;font-size:12px">${esc(claimedTxt)}</div>` : ''}
           ${m.note ? `<div class="cp" style="margin-top:3px;font-size:12px">${esc(m.note)}</div>` : ''}
-          ${doneMeta ? `<div class="cp" style="margin-top:4px;color:#FF5A1F !important;font-weight:700;font-size:11.5px">${esc(doneMeta)}</div>` : ''}
+          ${doneMeta ? `<div class="cp" style="margin-top:4px;color:#FF5A1F !important;font-weight:800;font-size:12px">${esc(doneMeta)}</div>` : ''}
         </button>
         <div class="row" style="gap:5px">
-          ${!m.done && m.notify === 'family' ? `<button class="btn s ${claimedMe ? 'ac' : 'g'}" data-a="takeInit" data-id="${m.id}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${esc(claimedMe ? t('Handling') : t('I’ll handle'))}</button>` : ''}
-          ${(m.done || m.prevDate) ? `<button class="btn s g" data-a="msUndo" data-id="${m.id}" type="button" style="padding:0 10px;height:30px;font-size:12px">${esc(t('Undo'))}</button>` : ''}
+          ${!isDone && m.notify === 'family' ? `<button class="btn s ${claimedMe ? 'ac' : 'g'}" data-a="takeInit" data-id="${m.id}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${esc(claimedMe ? t('Handling') : t('I’ll handle'))}</button>` : ''}
+          ${isDone ? `<button class="btn s g" data-a="msUndo" data-id="${m.id}" type="button" style="padding:0 10px;height:30px;font-size:12px">${esc(t('Undo'))}</button>` : ''}
           <button class="gb" data-a="msDel" data-id="${m.id}" aria-label="${esc(t('Delete'))}" type="button" style="width:32px;height:32px">${svgIcon('trash', 15, 2)}</button>
         </div>
       </div>
@@ -121,10 +124,10 @@ Object.assign(A, {
   msToggle: async (d) => {
     const m = C.miscById(d.id);
     if (!m) return;
-    const wasDone = !!m.done;
+    const wasDone = C.isMiscDoneToday(m);
     await C.completeMisc(d.id);
     if (!wasDone) undoToast(t('Marked done'), () => C.undoMisc(d.id));
-    else toast(t('Restored'));
+    else toast(t('Restored to active'));
   },
   msUndo: async (d) => { if (await C.undoMisc(d.id)) toast(t('Reverted')); },
   msDel: async (d) => {

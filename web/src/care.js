@@ -1392,24 +1392,32 @@ export async function saveMisc(id, d) {
   return recId;
 }
 
+export function isMiscDoneToday(m, ds = todayStr()) {
+  if (!m) return false;
+  if (m.done) return true;
+  if (m.lastDoneDay === ds) return true;
+  if (m.repeat && m.repeat !== 'once' && m.prevDate && m.date && m.date > ds) return true;
+  return false;
+}
+
 export async function completeMisc(id) {
   const m = miscById(id); if (!m) return;
   const ds = todayStr();
-  if (m.done) {
-    await saveMisc(id, { ...m, done: false, doneAt: 0, doneBy: '', lastDoneDay: '' });
+  // If already completed (or already completed today for a repeating reminder), toggle back to undone cleanly!
+  if (isMiscDoneToday(m, ds)) {
+    await undoMisc(id);
     return;
   }
   const endOfToday = new Date(`${ds}T23:59:59`).getTime();
   await ackCarePushById(carePushId(id), { advanceBefore: endOfToday }).catch(() => {});
-  const step = m.date
-    ? (m.repeat === 'daily' ? addDays(m.date, 1)
-      : m.repeat === 'weekly' ? addDays(m.date, 7)
-      : m.repeat === 'monthly' ? addMonths(m.date, 1, +m.date.slice(8))
-      : m.repeat === 'yearly' ? addMonths(m.date, 12, +m.date.slice(8))
-      : null)
-    : null;
+  const baseDate = m.date && m.date >= ds ? m.date : ds;
+  const step = (m.repeat === 'daily' ? addDays(baseDate, 1)
+    : m.repeat === 'weekly' ? addDays(baseDate, 7)
+    : m.repeat === 'monthly' ? addMonths(baseDate, 1, +baseDate.slice(8))
+    : m.repeat === 'yearly' ? addMonths(baseDate, 12, +baseDate.slice(8))
+    : null);
   if (step) {
-    await saveMisc(id, { ...m, prevDate: m.date, date: step, done: false, doneAt: Date.now(), doneBy: S.me?.id || '', lastDoneDay: ds });
+    await saveMisc(id, { ...m, prevDate: m.date || ds, date: step, done: false, doneAt: Date.now(), doneBy: S.me?.id || '', lastDoneDay: ds });
   } else {
     await saveMisc(id, { ...m, done: true, doneAt: Date.now(), doneBy: S.me?.id || '', lastDoneDay: ds });
   }
@@ -1424,8 +1432,8 @@ export async function undoMisc(id) {
     emit();
     return true;
   }
-  if (m.prevDate) {
-    await saveMisc(id, { ...m, date: m.prevDate, prevDate: '', done: false, lastDoneDay: '' });
+  if (m.prevDate || m.lastDoneDay) {
+    await saveMisc(id, { ...m, date: m.prevDate || todayStr(), prevDate: '', done: false, doneAt: 0, doneBy: '', lastDoneDay: '' });
     await unackRecord(carePushId(id)).catch(() => {});
     emit();
     return true;

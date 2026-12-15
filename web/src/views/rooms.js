@@ -4,7 +4,8 @@ import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, clos
 import { t } from '../i18n.js';
 import { esc, uid, ago, relDay, clockShort, shortDate, toLocalInput } from '../util.js';
 import { cupboard, objSvg } from '../art/draw.js';
-import { isometricFindDiorama } from '../art/orbital.js';
+import { isometricFindDiorama, isometricHouseSvg } from '../art/orbital.js';
+import { svgIcon } from '../art/loci_icons.js';
 import * as D from '../data.js';
 import { blobUrl, putBlob, delBlob, deleteRecord, putRecord } from '../state.js';
 import { shrinkImage, pickFile } from '../media.js';
@@ -18,6 +19,54 @@ const meter = (kind) => {
 const roomOpts = () => D.rooms().map((r) => [r.id, D.roomName(r)]);
 const shelfOpts = (roomId) => D.shelvesOf(D.roomById(roomId)).map((s) => [s, D.shelfName(s)]);
 const canDelete = (rec) => isManager() || rec.owner === S.me.id;
+
+// ---------- dedicated full-screen My Home & Rooms (#/myhome)
+views.myhome = () => {
+  const q = F('mh_q', '').trim();
+  const rs = D.rooms().map((r) => ({ id: r.id, name: D.roomName(r), n: D.thingsIn(r.id).length }));
+  const allThings = D.things();
+  const shown = q ? D.search(q).filter((x) => x.kind === 'thing') : allThings.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+
+  const searchBox = `<div class="px" style="margin-top:12px">
+    <div class="sr" style="margin:0">
+      ${icon('search', 18, 2)}
+      <input id="f_mh_q" data-f="mh_q" data-live="refresh" value="${esc(q)}" placeholder="${esc(t('Search passport, keys, chargers…'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--kh-ink);outline:none">
+      <button class="mk" data-a="ask" aria-label="${esc(t('Voice find'))}" type="button" style="border:0">${svgIcon('mic', 17, 2)}</button>
+    </div>
+  </div>`;
+
+  const roomsCard = `<div class="gl card" style="margin:14px 20px 0;padding:14px 15px">
+    <div class="row2">
+      <div><div class="lbl">${esc(t('Rooms'))}</div><div class="t2" style="margin-top:2px">${esc(t('{r} rooms · {n} things saved', { r: rs.length, n: allThings.length }))}</div></div>
+      ${isManager() ? `<button class="btn s g" data-a="openRooms" type="button" style="height:31px;padding:0 12px;font-size:12px">${svgIcon('plus', 13, 2.3)} ${esc(t('Room'))}</button>` : ''}
+    </div>
+    <div style="height:170px;margin:4px auto 6px;max-width:260px">${isometricHouseSvg()}</div>
+    <div class="stripe" style="gap:7px">
+      ${rs.length ? rs.map((r) => `<button class="chip" data-a="room" data-id="${r.id}" type="button" style="height:34px;padding:0 13px;font-size:13px">${esc(r.name)} <span style="color:#FF5A1F;font-weight:800;margin-left:3px">${r.n}</span></button>`).join('') : `<button class="btn ac w s" data-a="openRooms" type="button">${esc(t('Add your first room'))}</button>`}
+    </div>
+  </div>`;
+
+  const quickBar = `<div class="px" style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:9px">
+    <button class="btn ac" data-a="openAdd" data-q="${esc(q)}" type="button" style="height:44px">${svgIcon('plus', 17, 2.4)} ${esc(t('Add a thing'))}</button>
+    <button class="btn g" data-a="ask" type="button" style="height:44px">${svgIcon('mic', 16, 2.1)} ${esc(t('Voice find'))}</button>
+  </div>`;
+
+  const listHtml = shown.length
+    ? `<div class="sec"><div class="t2">${esc(q ? t('Matches ({n})', { n: shown.length }) : t('All saved things ({n})', { n: shown.length }))}</div></div>
+      <div class="px" style="display:flex;flex-direction:column;gap:9px">${shown.map((x) => `<button class="thing gl" data-a="thing" data-id="${x.id}" type="button">
+        <span class="ib" style="width:40px;height:40px">${objSvg(D.objKey(x.d.name), 30, 24)}</span>
+        <span class="tt"><div class="t2">${esc(x.d.name)}</div><div class="cp">${esc(D.whereIs(x) || t('Saved at home'))}</div></span>
+        ${x.d.low ? pill(t('Low'), 'ac') : icon('chev', 17, 2)}
+      </button>`).join('')}</div>`
+    : `<div class="px" style="margin-top:16px">${empty('search', q ? t('No matching item') : t('No items saved yet'), q ? t('Add it right now so everyone knows where it is.') : t('Save where passports, spare keys, chargers, or medicines are kept so nobody has to ask.'), btn(q ? t('Add “{x}”', { x: q }) : t('Add first thing'), 'openAdd', { cls: 'ac', d: { q } }))}</div>`;
+
+  return {
+    variant: 'bed', nav: 'h', title: homeName(), keepScroll: true,
+    html: backBar(t('Home'), `<button class="btn s ac" data-a="openAdd" type="button">${svgIcon('plus', 15, 2.3)} ${esc(t('Add'))}</button>`, 'home')
+      + `<div class="px" style="margin-top:8px"><div class="h1 s">${esc(homeName())}</div><div class="cp">${esc(t('Search where things are kept or add new items'))}</div></div>`
+      + searchBox + quickBar + roomsCard + listHtml,
+  };
+};
 
 // ---------- one room
 views.room = (p) => {

@@ -197,3 +197,75 @@ export function progressHeroCard({ eyebrow = '', title = '', subtitle = '', pct 
     ${footerHtml}
   </div>`;
 }
+
+/**
+ * Custom Orange/White/Black Find Illustration (for Find/Ask screen so it feels vivid & purposeful)
+ */
+export function findIllustrationSvg() {
+  return `<div class="kh-find-illus">
+    <svg viewBox="0 0 340 218" aria-hidden="true" style="width:100%;height:100%;display:block;overflow:visible">
+      <defs>
+        <radialGradient id="khFindHalo" cx="50%" cy="52%" r="50%">
+          <stop offset="0%" stop-color="#FF8238" stop-opacity="0.22"/>
+          <stop offset="65%" stop-color="#FFE4D1" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="khLensGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#FF5A1F"/>
+          <stop offset="100%" stop-color="#FF8238"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Warm ambient rings -->
+      <circle cx="170" cy="112" r="96" fill="url(#khFindHalo)"/>
+      <circle cx="170" cy="112" r="76" fill="none" stroke="rgba(255,90,31,0.18)" stroke-width="1.3" stroke-dasharray="5 5"/>
+      <circle cx="170" cy="112" r="102" fill="none" stroke="rgba(255,90,31,0.11)" stroke-width="1.2"/>
+
+      <!-- Isometric Stylized Mini Home Platform -->
+      <ellipse cx="170" cy="148" rx="94" ry="34" fill="rgba(17,17,17,0.07)"/>
+      <polygon points="170,74 252,118 170,162 88,118" fill="#FFFFFF" stroke="#EFEAE5" stroke-width="1.5"/>
+      <polygon points="88,118 170,162 170,172 88,128" fill="#E6E1DC"/>
+      <polygon points="252,118 170,162 170,172 252,128" fill="#D5CFC9"/>
+      <!-- Warm Orange Accent Roof / Room Block -->
+      <polygon points="170,84 218,110 170,136 122,110" fill="#FFF1E6"/>
+      <polygon points="148,104 178,88 196,98 166,114" fill="url(#khLensGrad)"/>
+      <polygon points="148,104 166,114 166,125 148,115" fill="#E0440D"/>
+      <polygon points="166,114 196,98 196,109 166,125" fill="#C73808"/>
+      <!-- Crisp Black Accent Furniture -->
+      <polygon points="184,122 210,108 220,114 194,128" fill="#111111"/>
+      <circle cx="136" cy="126" r="7" fill="#111111"/>
+      <circle cx="136" cy="126" r="3" fill="#FF5A1F"/>
+
+      <!-- Floating Magnifying Lens Scanning the Room -->
+      <g transform="translate(184, 72)">
+        <circle cx="0" cy="0" r="32" fill="rgba(255,255,255,0.88)" stroke="url(#khLensGrad)" stroke-width="5"/>
+        <circle cx="0" cy="0" r="21" fill="none" stroke="rgba(255,90,31,0.22)" stroke-width="1.5"/>
+        <path d="M-11 -9 A 14 14 0 0 1 8 -11" fill="none" stroke="#FF8238" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="23" y1="23" x2="42" y2="42" stroke="#111111" stroke-width="7.5" stroke-linecap="round"/>
+        <line x1="23" y1="23" x2="36" y2="36" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round"/>
+      </g>
+
+      <!-- Floating Item Pill Badges (Pure White / Black / Orange) -->
+      <g transform="translate(36, 46)">
+        <rect x="0" y="0" width="84" height="28" rx="14" fill="#FFFFFF" stroke="rgba(17,17,17,0.08)" stroke-width="1"/>
+        <circle cx="15" cy="14" r="4" fill="#FF5A1F"/>
+        <text x="25" y="18" font-family="Outfit,sans-serif" font-size="11.5" font-weight="700" fill="#111111">Passport</text>
+      </g>
+      <g transform="translate(230, 32)">
+        <rect x="0" y="0" width="76" height="28" rx="14" fill="#111111"/>
+        <circle cx="15" cy="14" r="4" fill="#FF8238"/>
+        <text x="25" y="18" font-family="Outfit,sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">Keys</text>
+      </g>
+      <g transform="translate(28, 152)">
+        <rect x="0" y="0" width="78" height="28" rx="14" fill="#FFF1E6" stroke="rgba(255,90,31,0.2)" stroke-width="1"/>
+        <circle cx="15" cy="14" r="4" fill="#FF5A1F"/>
+        <text x="25" y="18" font-family="Outfit,sans-serif" font-size="11.5" font-weight="700" fill="#E0440D">Bills</text>
+      </g>
+      <g transform="translate(236, 154)">
+        <rect x="0" y="0" width="76" height="28" rx="14" fill="#FFFFFF" stroke="rgba(17,17,17,0.08)" stroke-width="1"/>
+        <circle cx="15" cy="14" r="4" fill="#111111"/>
+        <text x="25" y="18" font-family="Outfit,sans-serif" font-size="11.5" font-weight="700" fill="#111111">Meds</text>
+      </g>
+    </svg>
+  </div>`;
+}

@@ -5,7 +5,7 @@ import { svgIcon } from '../art/loci_icons.js';
 import { t, getLang } from '../i18n.js';
 import { esc, longDate, clock, clockShort, greetingHour, ago, startOfDay, plural } from '../util.js';
 import { house, arc, objSvg, av, stack } from '../art/draw.js';
-import { homeOrbitalRing, completionArc, isometricFindDiorama } from '../art/orbital.js';
+import { homeOrbitalRing, completionArc, isometricFindDiorama, findIllustrationSvg } from '../art/orbital.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
 import * as L from '../loc.js';
@@ -399,7 +399,7 @@ views.home = () => {
     const orbitalRing = homeOrbitalRing({
       homeTitle: homeName(),
       members: orbMembers,
-      onCoreAction: 'toggleHousePod',
+      onCoreAction: 'openMyHome',
     });
 
     const sc = model.smartCard;
@@ -479,7 +479,7 @@ views.home = () => {
         </div>`
       : '';
 
-    body = storiesHtml + liveBanner + familyPhotoHero + heroBlock + orbitalRing + bottomActionCard + dailyPlannerCard + remindersSection + housePod + renderStoryOverlay() + '<div style="height:96px" aria-hidden="true"></div>';
+    body = storiesHtml + liveBanner + familyPhotoHero + heroBlock + orbitalRing + bottomActionCard + dailyPlannerCard + remindersSection + renderStoryOverlay() + '<div style="height:96px" aria-hidden="true"></div>';
   }
   return {
     html: head + body,
@@ -501,7 +501,7 @@ function attentionCard(att) {
   const cardsHtml = att.map((a, idx) => {
     const th = attTheme(a);
     const counter = !single
-      ? `<button type="button" data-a="openBell" style="font-size:11px;font-weight:700;color:var(--kh-ink2);background:rgba(255,255,255,.80);padding:2px 8px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(126,142,186,.16)">${idx + 1}/${att.length}</button>`
+      ? `<button type="button" data-a="openBell" style="font-size:11px;font-weight:700;color:var(--kh-ink2);background:rgba(255,255,255,.80);padding:2px 8px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(17,17,17,.16)">${idx + 1}/${att.length}</button>`
       : '';
     const snoozePill = a.k === 'done'
       ? (a.snoozedUntil
@@ -766,12 +766,19 @@ views.ask = () => {
   } else if (q && !cmd) {
     showcaseHtml = `<div class="gl card s" style="margin:18px 22px 0"><div class="t2">${esc(t('Nothing matched that yet.'))}</div><div class="cp" style="margin:4px 0 12px">${esc(t('Add it as a Home Thing or a Quick Reminder.'))}</div><div class="row" style="gap:8px"><button class="btn s ac" data-a="addNamed" data-q="${esc(q)}" type="button">${esc(t('Add thing'))}</button><button class="btn s g" data-a="askAsMisc" data-q="${esc(q)}" type="button">${esc(t('Quick reminder'))}</button></div></div>`;
   } else if (!q) {
-    showcaseHtml = `<div class="px" style="margin-top:16px"><div class="cp" style="text-align:center;margin-bottom:8px">${esc(t('Ask where something is, or give a command:'))}</div><div class="stripe" style="justify-content:center">${[
-      'Where is the passport?',
-      'Total spend this month?',
-      'What should I cook?',
-      'Buy milk & bread',
-    ].map((s) => `<button type="button" class="chip" data-a="askPick" data-v="${esc(s)}" style="font-size:12px">${esc(s)}</button>`).join('')}</div></div>`;
+    showcaseHtml = findIllustrationSvg()
+      + `<div class="px" style="text-align:center;margin-top:4px"><div class="t1">${esc(t('Find anything at home'))}</div><div class="cp" style="margin-top:3px;font-size:13px">${esc(t('Search rooms & items, check monthly spend, or give a quick command.'))}</div></div>`
+      + `<div class="px" style="margin-top:14px"><div class="stripe" style="justify-content:center;gap:8px">${[
+          'Where is the passport?',
+          'Total spend this month?',
+          'What should I cook?',
+          'Buy milk & bread',
+        ].map((s) => `<button type="button" class="chip" data-a="askPick" data-v="${esc(s)}" style="font-size:12.5px;height:34px;padding:0 13px">${esc(s)}</button>`).join('')}</div></div>`
+      + `<div class="px" style="margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+          <button class="gl card s" data-a="openAdd" type="button" style="padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:6px"><span class="ib" style="width:36px;height:36px">${svgIcon('plus', 17, 2.3)}</span><span style="font-size:12px;font-weight:700;color:var(--kh-ink)">${esc(t('Add thing'))}</span></button>
+          <button class="gl card s" data-a="openMyHome" type="button" style="padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:6px"><span class="ib" style="width:36px;height:36px">${svgIcon('home', 17, 2.1)}</span><span style="font-size:12px;font-weight:700;color:var(--kh-ink)">${esc(t('All rooms'))}</span></button>
+          <button class="gl card s" data-a="smartScanOpen" type="button" style="padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:6px"><span class="ib" style="width:36px;height:36px">${svgIcon('cam', 17, 2.1)}</span><span style="font-size:12px;font-weight:700;color:var(--kh-ink)">${esc(t('Scan bill'))}</span></button>
+        </div>`;
   }
 
   return {
@@ -846,7 +853,8 @@ Object.assign(A, {
     emit();
   },
   voiceYes: () => { setPref('voice', true); closeSheet(); setTimeout(A.toggleListen, 100); },
-  toggleHousePod: () => { setF('home_show_house', !F('home_show_house', false)); emit(); },
+  openMyHome: () => { setF('mh_q', ''); go('myhome'); },
+  toggleHousePod: () => { setF('mh_q', ''); go('myhome'); },
   openToday: () => openSheet('today'), openBell: () => openSheet('bell'), openHomes: () => openSheet('homes'),
   pickHome: async (d) => { const { enterHome } = await import('../state.js'); closeSheet(); await enterHome(d.id); go('home', true); },
   goto: (d) => { closeSheet(); go(d.to); },

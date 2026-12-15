@@ -57,10 +57,10 @@ function voiceBarsHtml(seed = '', pct = 0) {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) & 0xffff;
   const bars = [];
-  for (let i = 0; i < 18; i++) {
-    const v = 28 + (((h >> (i % 8)) + i * 17) % 68);
-    const lit = (i / 18) * 100 <= pct;
-    bars.push(`<i style="height:${v}%;background:${lit ? 'currentColor' : 'rgba(126,142,186,0.38)'}"></i>`);
+  for (let i = 0; i < 20; i++) {
+    const v = 24 + (((h >> (i % 8)) + i * 19) % 72);
+    const lit = pct > 0 && ((i / 20) * 100 <= pct);
+    bars.push(`<i class="${lit ? 'kh-vbar-on' : 'kh-vbar-off'}" style="height:${v}%"></i>`);
   }
   return `<div class="kh-vbars">${bars.join('')}</div>`;
 }
@@ -77,7 +77,7 @@ function renderMessageBody(m, isMe, tk) {
   if (d.k === 'text') {
     body = `<div class="kh-c-txt">${CS.formatRichText(d.t || '', esc)}</div>`;
   } else if (d.k === 'sticker') {
-    body = `<div class="kh-c-sticker" style="background:${d.bg || 'linear-gradient(135deg,#FFF1E6,#FFE2CC)'};color:${d.fg || '#111111'}"><div style="font-size:44px;line-height:1">${esc(d.emoji || '✨')}</div><div style="font-size:13px;font-weight:800;margin-top:4px">${esc(d.label || '')}</div></div>`;
+    body = `<div class="kh-c-sticker" style="background:linear-gradient(135deg,#FFF1E6,#FFE2CC);color:#111111"><div style="font-size:44px;line-height:1">${esc(d.emoji || '✨')}</div><div style="font-size:13px;font-weight:800;margin-top:4px">${esc(d.label || '')}</div></div>`;
   } else if (d.k === 'photo') {
     const opened = d.viewOnce && !!m.viewOnceOpened?.[S.me?.id];
     if (d.viewOnce) {
@@ -91,9 +91,11 @@ function renderMessageBody(m, isMe, tk) {
     const playing = rt.playId === m.id;
     const pct = playing ? rt.playPct : 0;
     const durTxt = playing ? CS.fmtSec(rt.playCurSec) : CS.fmtSec(d.dur || 0);
+    const playSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="margin-left:2px"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+    const pauseSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>';
     body = `<div class="kh-c-voice">
-      <button type="button" class="kh-vplay" data-a="cPlayVoice" data-id="${m.id}" data-blob="${esc(d.blob)}" data-aud="${esc(d.aud || aud)}" data-mime="${esc(d.mime || 'audio/webm')}" aria-label="${esc(t('Play'))}">${playing ? '❚❚' : '▶'}</button>
-      <div style="flex:1;min-width:0">${voiceBarsHtml(m.id, pct)}<div class="row2" style="margin-top:3px;font-size:10.5px;opacity:.8"><span>${esc(durTxt)}</span><button type="button" class="kh-vspd" data-a="cVoiceSpeed">${rt.playSpeed}x</button></div></div>
+      <button type="button" class="kh-vplay" data-a="cPlayVoice" data-id="${m.id}" data-blob="${esc(d.blob)}" data-aud="${esc(d.aud || aud)}" data-mime="${esc(d.mime || 'audio/webm')}" aria-label="${esc(t('Play'))}">${playing ? pauseSvg : playSvg}</button>
+      <div style="flex:1;min-width:0">${voiceBarsHtml(m.id, pct)}<div class="row2" style="margin-top:5px;font-size:11px;font-weight:700"><span>${esc(durTxt)}</span><button type="button" class="kh-vspd" data-a="cVoiceSpeed">${rt.playSpeed}x</button></div></div>
     </div>`;
   } else if (d.k === 'file') {
     const ext = (String(d.name || '').split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
@@ -223,7 +225,7 @@ views.chat = () => {
 
   // Horizontal Thread Switcher (Family Group | Private 1-on-1 DMs | Message Yourself)
   const threadStrip = `<div class="kh-pill-strip" style="padding:8px 16px 4px">${threads.map((th) => `<button type="button" class="kh-pill-stat ${th.key === tk ? 'kh-th-on' : ''}" data-a="cSwitchThread" data-tk="${esc(th.key)}" style="padding:6px 11px;font-size:12px">
-    <span style="width:7px;height:7px;border-radius:50%;background:${th.online ? '#FF5A1F' : '#8E8E93'}"></span>
+    <span style="width:7px;height:7px;border-radius:50%;background:${th.key === tk ? '#FFFFFF' : (th.online ? '#FF5A1F' : '#111111')}"></span>
     <span>${esc(th.title.split(' ')[0])}</span>
     ${th.unread > 0 ? `<b class="kh-c-badge">${th.unread}</b>` : ''}
   </button>`).join('')}</div>`;
@@ -357,7 +359,7 @@ views.chat = () => {
     : `<div class="kh-c-comp-row">
         <button class="gb" data-a="cAttachOpen" type="button" aria-label="${esc(t('Attach'))}" style="width:42px;height:42px;flex-shrink:0">${svgIcon('clip', 18, 2)}</button>
         <div class="kh-c-pill-inp">
-          <input id="f_c_txt" data-f="c_txt" data-live="cDraftLive" value="${esc(draft)}" placeholder="${esc(t('Message, or ask anything'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;color:var(--kh-ink);outline:none;padding:6px 0">
+          <input id="f_c_txt" data-f="c_txt" data-live="cDraftLive" value="${esc(draft)}" placeholder="${esc(t('Message…'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;color:var(--kh-ink);outline:none;padding:6px 0">
           <button type="button" data-a="cToggleEmoji" aria-label="${esc(t('Emoji'))}" style="background:none;border:0;font-size:17px;padding:4px;cursor:pointer">😊</button>
           ${!draft.trim() ? `<button type="button" data-a="cRecStart" aria-label="${esc(t('Voice note'))}" style="background:none;border:0;color:var(--kh-ink2);padding:4px 6px;cursor:pointer;display:inline-flex">${icon('mic', 17, 2)}</button>` : ''}
         </div>
