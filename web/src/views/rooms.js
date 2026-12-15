@@ -4,6 +4,7 @@ import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, clos
 import { t } from '../i18n.js';
 import { esc, uid, ago, relDay, clockShort, shortDate, toLocalInput } from '../util.js';
 import { cupboard, objSvg } from '../art/draw.js';
+import { isometricFindDiorama } from '../art/orbital.js';
 import * as D from '../data.js';
 import { blobUrl, putBlob, delBlob, deleteRecord, putRecord } from '../state.js';
 import { shrinkImage, pickFile } from '../media.js';
@@ -34,19 +35,56 @@ views.room = (p) => {
   };
 };
 
-// ---------- one thing
+// ---------- one thing (Matches Screen 2 of Soft_look_three_screens.png)
 views.thing = (p) => {
   const th = D.thingById(p[0]); if (!th) return { html: backBar('', '', 'home') + empty('search', t('Not found'), t('Someone may have removed it.'), btn(t('Back to home'), 'goHome')), nav: null };
   const trail = th.d.trail || [];
-  const tr = trail.length ? `<div class="rail2">${trail.map((x, i) => `<div class="stop ${i === 0 ? 'on' : ''}"><i></i><div class="t2">${esc([D.roomName(D.roomById(x.room)), x.shelf ? D.shelfName(x.shelf) : ''].filter(Boolean).join(', '))}</div><div class="cp">${esc(t('{n}, {a}', { n: x.by === S.me.id ? t('You') : firstName(x.by), a: ago(x.at) }))}</div></div>`).join('')}</div>` : '';
+  const roomObj = D.roomById(th.d.room);
+  const roomLbl = roomObj ? D.roomName(roomObj) : '';
+  const shelfLbl = th.d.shelf ? D.shelfName(th.d.shelf) : '';
+  const placeHeadline = [shelfLbl, roomLbl].filter(Boolean).join(', ') || t('No place yet');
+  const lastMove = trail[0];
+  const lastStr = lastMove
+    ? t('{n} put it there {a}', { n: lastMove.by === S.me.id ? t('You') : firstName(lastMove.by), a: ago(lastMove.at) })
+    : t('Saved in your home inventory');
+  const tr = trail.length > 1 ? `<div class="rail2">${trail.slice(1).map((x) => `<div class="stop"><i></i><div class="t2">${esc([D.roomName(D.roomById(x.room)), x.shelf ? D.shelfName(x.shelf) : ''].filter(Boolean).join(', '))}</div><div class="cp">${esc(t('{n}, {a}', { n: x.by === S.me.id ? t('You') : firstName(x.by), a: ago(x.at) }))}</div></div>`).join('')}</div>` : '';
+
+  const topSearch = `<div class="tr" style="gap:10px;align-items:center">
+    <button class="gb" data-a="back" type="button" aria-label="${esc(t('Back'))}" style="width:40px;height:40px;flex-shrink:0">${icon('back', 19, 2.2)}</button>
+    <button type="button" data-a="ask" class="sr" style="flex:1;margin:0;border:0;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px">
+      <span style="color:var(--kh-amber);display:inline-flex">${icon('search', 18, 2.2)}</span>
+      <span style="flex:1;font-size:14.5px;font-weight:600;color:var(--kh-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t('Where is the {x}?', { x: th.d.name.toLowerCase() }))}</span>
+    </button>
+    ${canDelete(th) ? gb('trash', 'askDelThing', { label: t('Delete'), d: { id: th.id } }) : ''}
+  </div>`;
+
+  const visualStage = th.d.photo
+    ? `<div class="px" style="margin-top:10px"><img class="photo" data-blob="${th.d.photo}" data-aud="${th.d.photoAud || th.aud}" alt="" style="border-radius:26px;box-shadow:var(--kh-shadow)"></div>`
+    : isometricFindDiorama({ itemName: th.d.name, shelfLabel: shelfLbl, roomName: roomLbl });
+
   return {
-    variant: 'bed', title: th.d.name, nav: null,
-    html: backBar('', canDelete(th) ? gb('trash', 'askDelThing', { label: t('Delete'), d: { id: th.id } }) : '<span style="width:44px"></span>', 'home')
-      + `<div class="px" style="margin-top:12px">${th.d.photo ? `<img class="photo" data-blob="${th.d.photo}" data-aud="${th.d.photoAud || th.aud}" alt="" style="border-radius:26px;box-shadow:var(--kh-shadow)">` : `<div class="kh-hero kh-hero-lav" style="margin:0;height:154px;display:flex;align-items:center;justify-content:center">${objSvg(D.objKey(th.d.name), 120, 92)}</div>`}</div>`
-      + `<div class="gl card" style="margin:14px 22px 0;padding:16px"><div class="h1 s" style="font-size:24px">${esc(th.d.name)}</div><div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">${pill(icon('pin', 14, 2) + esc(D.whereIs(th) || t('No place yet')), 'ac')}${pill(icon(th.aud === 'me' ? 'lockc' : 'people', 13, 2) + esc(th.aud === 'me' ? t('Only you') : t('Family')), '')}${th.d.low ? pill(t('Running low'), 'mg') : ''}${th.d.expiry ? pill(esc(t('Expires {d}', { d: shortDate(Date.parse(th.d.expiry)) })), '') : ''}</div>${th.d.note ? `<div class="bd" style="margin-top:10px;color:var(--kh-ink2)">${esc(th.d.note)}</div>` : ''}</div>`
-      + `<div class="px" style="margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-a="openMove" data-id="${th.id}" type="button">${icon('swap', 18, 2)}${esc(t('Move it'))}</button><button class="btn g" data-a="openAdd" data-id="${th.id}" type="button">${icon('edit', 18, 2)}${esc(t('Edit'))}</button></div>`
-      + `<div class="px" style="margin-top:10px"><button class="btn g w" data-a="toggleLow" data-id="${th.id}" type="button">${icon('bag', 18, 2)}${esc(th.d.low ? t('I got it, it is not low now') : t('Mark as running low'))}</button></div>`
-      + `<div class="sec"><div class="t2">${esc(t('Who had it'))}</div></div><div class="px">${tr || `<div class="cp">${esc(t('Nobody has moved it yet.'))}</div>`}</div>`,
+    variant: 'bed', title: th.d.name, nav: 'h',
+    html: topSearch
+      + visualStage
+      + `<div class="kh-soft-action-card" style="margin-top:4px">
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="width:8px;height:8px;border-radius:50%;background:#5A52F2"></span>
+            <span style="font-size:13px;font-weight:700;color:var(--kh-ink2)">${esc(th.d.name)}</span>
+            ${th.aud === 'me' ? pill(t('Only you'), '') : ''}
+            ${th.d.low ? pill(t('Low'), 'mg') : ''}
+          </div>
+          <div class="h1 s" style="font-size:21px;line-height:1.22;margin-top:6px">${esc(placeHeadline)}</div>
+          <div class="cp" style="margin-top:5px;font-size:13px;line-height:1.4">${esc(lastStr)}${th.d.note ? ` · ${esc(th.d.note)}` : ''}</div>
+          <div class="row" style="gap:10px;margin-top:14px">
+            <button class="btn ac" data-a="confirmStillThere" data-id="${th.id}" type="button" style="flex:1;height:44px">${esc(t('Still there'))}</button>
+            <button class="btn g" data-a="openMove" data-id="${th.id}" type="button" style="flex:1;height:44px">${esc(t('I moved it'))}</button>
+          </div>
+        </div>`
+      + `<div class="px" style="margin-top:10px;display:flex;gap:8px">
+          <button class="btn s g" data-a="openAdd" data-id="${th.id}" type="button" style="flex:1">${icon('edit', 15, 2)} ${esc(t('Edit details'))}</button>
+          <button class="btn s g" data-a="toggleLow" data-id="${th.id}" type="button" style="flex:1">${icon('bag', 15, 2)} ${esc(th.d.low ? t('Got it') : t('Running low'))}</button>
+        </div>`
+      + (tr ? `<div class="sec"><div class="t2">${esc(t('Earlier places'))}</div></div><div class="px">${tr}</div>` : ''),
     mounted: (el) => { el.querySelectorAll('img[data-blob]').forEach(async (im) => { try { im.src = await blobUrl(im.dataset.blob, im.dataset.aud); } catch { im.replaceWith(Object.assign(document.createElement('div'), { className: 'cp', textContent: t('The photo could not be opened.') })); } }); },
   };
 };
@@ -96,6 +134,12 @@ Object.assign(A, {
   thing: (d) => { go('thing/' + d.id); },
   askDelThing: (d) => openSheet('confirm', { title: t('Delete this thing?'), sub: t('It will be removed for everyone who can see it.'), act: 'delThing', id: d.id, label: t('Delete') }),
   delThing: async (d) => { const th = D.thingById(d.id); closeSheet(); if (th?.d.photo) delBlob(th.d.photo); await deleteRecord(d.id); await deleteRecord('exp_' + d.id).catch(() => {}); go('home', true); toast(t('Deleted')); },
+  confirmStillThere: async (d) => {
+    const th = D.thingById(d.id); if (!th) return;
+    const trail = [{ at: Date.now(), by: S.me.id, room: th.d.room, shelf: th.d.shelf }, ...(th.d.trail || [])].slice(0, 12);
+    await D.saveThing(th.id, { ...th.d, trail }, th.aud);
+    toast(t('Confirmed! Still in {p}', { p: D.whereIs(th) || t('its spot') }));
+  },
   toggleLow: async (d) => { const th = D.thingById(d.id); await D.saveThing(th.id, { ...th.d, low: !th.d.low }, th.aud); toast(th.d.low ? t('Good') : t('The family will see it needs buying')); },
   openMove: (d) => { const th = D.thingById(d.id); resetF({ ...S.ui.f, m_room: th.d.room, m_shelf: th.d.shelf }); openSheet('move', { id: d.id }); },
   doMove: async () => {

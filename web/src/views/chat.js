@@ -8,6 +8,7 @@ import * as C from '../care.js';
 import * as D from '../data.js';
 import * as L from '../loc.js';
 import * as CS from '../chat_store.js';
+import * as J from '../journey.js';
 
 // Transient UI runtime state (voice recorder, audio playback, search, lightbox, composer drawers)
 const rt = {
@@ -195,19 +196,27 @@ views.chat = () => {
   }
   const mutedTxt = CS.muteLabel(tk);
 
-  // Header
-  const header = `<div class="kh-chat-hdr gl">
-    <button type="button" data-a="cInfoOpen" style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;text-align:left;background:none;border:0;padding:0;cursor:pointer">
-      <span class="kh-chat-av" style="background:${dmOther ? colorOf(dmOther).bg : 'linear-gradient(135deg,#E0E7FF,#DDD6FE)'};color:${dmOther ? colorOf(dmOther).fg : '#4338CA'}">${dmOther ? esc((dmOther.name || '?')[0].toUpperCase()) : (tk === 'self' ? '📝' : '🏠')}</span>
-      <div style="min-width:0;flex:1">
-        <div class="t2" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(threadTitle(tk))}${mutedTxt ? ' 🔕' : ''}</div>
-        <div class="cp" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${subLine}</div>
-      </div>
+  // Header (Matches Screen 3: Bold "Family" + member names on left, overlapping circular avatar stack on right)
+  const allMems = activeMembers();
+  const memberSubtitle = tk === 'family'
+    ? allMems.map((m) => m.name.split(' ')[0]).join(', ')
+    : subLine;
+  const avStack = tk === 'family'
+    ? `<div class="kh-av-stack">${allMems.slice(0, 5).map((m) => {
+        const c = colorOf(m);
+        return `<span style="background:${c.bg};color:${c.fg}">${esc((m.name || '?')[0].toUpperCase())}</span>`;
+      }).join('')}</div>`
+    : `<span class="kh-chat-av" style="background:${dmOther ? colorOf(dmOther).bg : '#ECEBFF'};color:${dmOther ? colorOf(dmOther).fg : '#5A52F2'};width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800">${dmOther ? esc((dmOther.name || '?')[0].toUpperCase()) : '📝'}</span>`;
+
+  const header = `<div class="kh-chat-hdr">
+    <button type="button" data-a="cInfoOpen" style="min-width:0;flex:1;text-align:left;background:none;border:0;padding:0;cursor:pointer">
+      <div class="h1 s" style="font-size:26px;line-height:1.1">${esc(tk === 'family' ? t('Family') : threadTitle(tk))}${mutedTxt ? ' 🔕' : ''}</div>
+      <div class="cp" style="font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${typingNames.length ? subLine : esc(memberSubtitle)}</div>
     </button>
     <div class="row" style="gap:6px;flex-shrink:0">
-      <button class="gb" data-a="cToggleSearch" type="button" aria-label="${esc(t('Search'))}" style="width:36px;height:36px">${icon('search', 16, 2)}</button>
-      <button class="gb" data-a="cCallOpen" type="button" aria-label="${esc(t('Call'))}" style="width:36px;height:36px">📞</button>
-      <button class="gb" data-a="cInfoOpen" type="button" aria-label="${esc(t('Chat info'))}" style="width:36px;height:36px">${icon('gear', 16, 2)}</button>
+      <button type="button" data-a="cInfoOpen" style="background:none;border:0;padding:0;cursor:pointer">${avStack}</button>
+      <button class="gb" data-a="cToggleSearch" type="button" aria-label="${esc(t('Search'))}" style="width:34px;height:34px">${icon('search', 15, 2)}</button>
+      <button class="gb" data-a="cCallOpen" type="button" aria-label="${esc(t('Call'))}" style="width:34px;height:34px">📞</button>
     </div>
   </div>`;
 
@@ -264,20 +273,48 @@ views.chat = () => {
         ? `<div class="kh-rx-bar ${isMe ? 'me' : ''}">${rxEntries.map(([em, arr]) => `<button type="button" class="kh-rx-pill ${arr.includes(S.me?.id) ? 'on' : ''}" data-a="cReact" data-id="${m.id}" data-em="${esc(em)}">${em}${arr.length > 1 ? ` <b>${arr.length}</b>` : ''}</button>`).join('')}</div>`
         : '';
 
-      const metaRow = `<div class="kh-c-meta">${m.pinned ? '<span>📌</span>' : ''}${m.starred ? '<span>★</span>' : ''}${m.d?.editedAt ? `<span>${esc(t('Edited'))}</span>` : ''}<span>${esc(clock(m.ts))}</span>${isMe ? tickHtml(CS.receiptState(m, tk)) : ''}</div>`;
+      const metaRow = `<div class="kh-c-out-meta">${m.pinned ? '<span>📌</span>' : ''}${m.starred ? '<span>★</span>' : ''}${m.d?.editedAt ? `<span>${esc(t('Edited'))}</span>` : ''}<span>${esc(clock(m.ts).toLowerCase())}</span>${isMe ? tickHtml(CS.receiptState(m, tk)) : ''}</div>`;
+      const isPickupConfirm = m.d?.k === 'text' && /^✓\s*(Pickup set|I’ll handle)/i.test(m.d.t || '');
 
-      feedHtml += `<div class="kh-c-row ${isMe ? 'me' : 'them'} ${grouped ? 'grp' : ''} ${isActiveHit ? 'hit-hi' : isHit ? 'hit' : ''}" data-mid="${m.id}" data-who="${esc(m.u)}" data-prev="${esc(CS.previewOf(m.d))}">
-        ${!isMe && tk === 'family' ? (grouped ? '<span class="kh-c-avsp"></span>' : `<span class="kh-c-miniav" style="background:${col.bg};color:${col.fg}">${esc((sender?.name || '?')[0].toUpperCase())}</span>`) : ''}
-        <div class="kh-c-col">
-          <div class="kh-c-bub ${isMe ? 'me' : 'them'} ${isSticker ? 'stk' : ''}" data-a="cMsgMenu" data-id="${m.id}">
-            ${!isMe && tk === 'family' && !grouped && !isSticker ? `<div class="kh-c-sname" style="color:${col.fg}">${esc(sender?.name?.split(' ')[0] || t('Family'))}</div>` : ''}
-            ${renderMessageBody(m, isMe, tk)}
+      if (isPickupConfirm) {
+        feedHtml += `<div class="kh-chat-confirm" data-mid="${m.id}" data-a="cMsgMenu" data-id="${m.id}"><span>${esc(m.d.t)}</span></div>`;
+      } else {
+        feedHtml += `<div class="kh-c-row ${isMe ? 'me' : 'them'} ${grouped ? 'grp' : ''} ${isActiveHit ? 'hit-hi' : isHit ? 'hit' : ''}" data-mid="${m.id}" data-who="${esc(m.u)}" data-prev="${esc(CS.previewOf(m.d))}">
+          ${!isMe && tk === 'family' ? (grouped ? '<span class="kh-c-avsp"></span>' : `<span class="kh-c-miniav" style="background:${col.bg};color:${col.fg}">${esc((sender?.name || '?')[0].toUpperCase())}</span>`) : ''}
+          <div class="kh-c-col">
+            ${!isMe && tk === 'family' && !grouped && !isSticker ? `<div class="kh-c-sname">${esc(sender?.name?.split(' ')[0] || t('Family'))}</div>` : ''}
+            <div class="kh-c-bub ${isMe ? 'me' : 'them'} ${isSticker ? 'stk' : ''}" data-a="cMsgMenu" data-id="${m.id}">
+              ${renderMessageBody(m, isMe, tk)}
+            </div>
+            ${rxBar}
             ${metaRow}
           </div>
-          ${rxBar}
-        </div>
-      </div>`;
+        </div>`;
+      }
     }
+  }
+
+  // Embedded Smart Assistant Coordination Card inside Family Chat (matches Screen 3: "Nobody is on the way" + "Ask Ravi" / "I'll go")
+  const actJrns = tk === 'family' ? J.activeJourneys() : [];
+  const otherMems = allMems.filter((m) => m.id !== S.me?.id);
+  if (actJrns.length && otherMems.length) {
+    const j0 = actJrns[0], f0 = J.fuseJourneyState(j0);
+    const helper = otherMems[0], hName = helper.name.split(' ')[0];
+    const etaStr = f0.eta ? clock(f0.eta).toLowerCase() : '';
+    const orbBadge = `<svg viewBox="0 0 28 28" width="28" height="28" style="flex-shrink:0"><circle cx="14" cy="14" r="12" fill="#F4F3FC" stroke="#C7C5FC" stroke-width="1.3"/><circle cx="14" cy="14" r="7" fill="none" stroke="#818CF8" stroke-width="1.2"/><circle cx="14" cy="14" r="2.8" fill="#5A52F2"/><circle cx="20" cy="8" r="2.2" fill="#10B981"/></svg>`;
+    feedHtml += `<div class="kh-chat-assist">
+      <div class="row" style="gap:10px;align-items:flex-start">
+        ${orbBadge}
+        <div style="min-width:0;flex:1">
+          <div class="t2" style="font-size:15.5px;font-weight:800">${esc(t('Nobody is on the way'))}</div>
+          <div class="cp" style="font-size:12.5px;margin-top:2px;line-height:1.38">${esc(f0.storySentence)}</div>
+        </div>
+      </div>
+      <div class="row" style="gap:9px;margin-top:12px">
+        <button class="btn ac" data-a="cAssistAsk" data-name="${esc(hName)}" data-topic="${esc(f0.storySentence)}" type="button" style="flex:1;height:40px">${esc(t('Ask {n}', { n: hName }))}</button>
+        <button class="btn g" data-a="cAssistIllGo" data-name="${esc(S.me?.name?.split(' ')[0] || t('Me'))}" data-eta="${esc(etaStr)}" type="button" style="height:40px;padding:0 16px">${esc(t('I’ll go'))}</button>
+      </div>
+    </div>`;
   }
 
   // @Mention autocomplete popup (triggers when draft ends with @word)
@@ -309,20 +346,21 @@ views.chat = () => {
       </div>`
     : '';
 
-  // Composer Bar (Voice Recording Mode vs Text/Attach/Mic/Send Mode)
+  // Composer Bar (Matches Screen 3: circular paperclip button + white pill input + circular #5A52F2 send/voice button)
   const composer = rt.recOn
-    ? `<div class="kh-c-comp gl">
-        <button class="gb" data-a="cRecCancel" type="button" aria-label="${esc(t('Cancel'))}" style="width:38px;height:38px;color:#BE123C">${icon('trash', 17, 2)}</button>
-        <div class="row" style="flex:1;justify-content:center;gap:8px"><span class="kh-rec-dot"></span><b style="font-size:15px;font-variant-numeric:tabular-nums">${esc(CS.fmtSec(rt.recSec))}</b><span class="cp" style="font-size:12px">${esc(t('Recording voice…'))}</span></div>
-        <button class="btn s ac" data-a="cRecSend" type="button" style="height:38px;padding:0 16px">${icon('send', 16, 2.2)} ${esc(t('Send'))}</button>
+    ? `<div class="kh-c-comp-row">
+        <button class="gb" data-a="cRecCancel" type="button" aria-label="${esc(t('Cancel'))}" style="width:42px;height:42px;color:#BE123C">${icon('trash', 17, 2)}</button>
+        <div class="kh-c-pill-inp" style="justify-content:center;padding:10px 14px"><span class="kh-rec-dot"></span><b style="font-size:15px;margin-left:8px">${esc(CS.fmtSec(rt.recSec))}</b><span class="cp" style="font-size:12px;margin-left:6px">${esc(t('Recording…'))}</span></div>
+        <button class="kh-c-send" data-a="cRecSend" type="button" aria-label="${esc(t('Send'))}">${icon('send', 17, 2.3)}</button>
       </div>`
-    : `<div class="kh-c-comp gl">
-        <button class="gb" data-a="cAttachOpen" type="button" aria-label="${esc(t('Attach'))}" style="width:36px;height:36px;flex-shrink:0">${icon('plus', 18, 2.3)}</button>
-        <button class="gb" data-a="cToggleEmoji" type="button" aria-label="${esc(t('Emoji'))}" style="width:34px;height:34px;flex-shrink:0;font-size:17px">😊</button>
-        <input id="f_c_txt" data-f="c_txt" data-live="cDraftLive" value="${esc(draft)}" placeholder="${esc(t('Message… (*bold*, @name)'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;color:var(--kh-ink);outline:none;padding:6px 4px">
-        ${draft.trim()
-          ? `<button class="kh-c-send" data-a="cSendText" type="button" aria-label="${esc(t('Send'))}">${icon('send', 17, 2.3)}</button>`
-          : `<button class="gb" data-a="cPhotoPick" type="button" aria-label="${esc(t('Camera'))}" style="width:34px;height:34px;flex-shrink:0">${icon('cam', 16, 2)}</button><button class="kh-c-send" data-a="cRecStart" type="button" aria-label="${esc(t('Voice note'))}">${icon('mic', 17, 2.2)}</button>`}
+    : `<div class="kh-c-comp-row">
+        <button class="gb" data-a="cAttachOpen" type="button" aria-label="${esc(t('Attach'))}" style="width:42px;height:42px;flex-shrink:0">📎</button>
+        <div class="kh-c-pill-inp">
+          <input id="f_c_txt" data-f="c_txt" data-live="cDraftLive" value="${esc(draft)}" placeholder="${esc(t('Message, or ask anything'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;color:var(--kh-ink);outline:none;padding:6px 0">
+          <button type="button" data-a="cToggleEmoji" aria-label="${esc(t('Emoji'))}" style="background:none;border:0;font-size:17px;padding:4px;cursor:pointer">😊</button>
+          ${!draft.trim() ? `<button type="button" data-a="cRecStart" aria-label="${esc(t('Voice note'))}" style="background:none;border:0;color:var(--kh-ink2);padding:4px 6px;cursor:pointer;display:inline-flex">${icon('mic', 17, 2)}</button>` : ''}
+        </div>
+        <button class="kh-c-send" data-a="cSendText" type="button" aria-label="${esc(t('Send'))}">${icon('send', 17, 2.3)}</button>
       </div>`;
 
   // Fullscreen Photo Lightbox overlay
@@ -554,6 +592,13 @@ sheets.cInfo = () => {
 // ACTIONS
 // =========================================================================
 Object.assign(A, {
+  cAssistAsk: async (d) => {
+    await CS.sendToThread(rt.thread || 'family', { k: 'text', t: `@${d.name} ${t('can you get her? It is on your way.')}` });
+  },
+  cAssistIllGo: async (d) => {
+    const etaPart = d.eta ? ` ${d.eta},` : '';
+    await CS.sendToThread(rt.thread || 'family', { k: 'text', t: `✓ Pickup set for${etaPart} ${d.name}` });
+  },
   cSwitchThread: (d) => {
     rt.thread = d.tk || 'family';
     rt.replyTo = null; rt.editId = null; rt.emojiOpen = false; rt.pinIdx = 0;
