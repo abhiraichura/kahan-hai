@@ -4,7 +4,7 @@ import { A, views, F, btn, pill, icon, openSheet, closeSheet, go, backBar, input
 import { t } from '../i18n.js';
 import { esc, dayKey } from '../util.js';
 import { api } from '../api.js';
-import { svgIcon } from '../art/icons.js';
+import { svgIcon } from '../art/loci_icons.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
 import * as L from '../loc.js';

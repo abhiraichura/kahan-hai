@@ -8,7 +8,7 @@ import * as C from '../care.js';
 import * as D from '../data.js';
 import * as L from '../loc.js';
 import * as CS from '../chat_store.js';
-import { svgIcon } from '../art/icons.js';
+import { svgIcon } from '../art/loci_icons.js';
 import * as J from '../journey.js';
 
 // Transient UI runtime state (voice recorder, audio playback, search, lightbox, composer drawers)

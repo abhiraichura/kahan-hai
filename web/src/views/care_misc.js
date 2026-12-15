@@ -4,7 +4,7 @@ import { A, views, sheets, F, resetF, btn, icon, openSheet, closeSheet, backBar,
 import { t } from '../i18n.js';
 import { esc, clock } from '../util.js';
 import { progressHeroCard } from '../art/orbital.js';
-import { svgIcon } from '../art/icons.js';
+import { svgIcon } from '../art/loci_icons.js';
 import * as C from '../care.js';
 
 views.misc = () => {

@@ -4,7 +4,7 @@ import { S, emit, toast, undoToast, activeMembers, firstName } from '../state.js
 import { A, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeSheet, field, input, textarea, toggle, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
-import { svgIcon } from '../art/icons.js';
+import { svgIcon } from '../art/loci_icons.js';
 import { pickFile } from '../media.js';
 import { listen, stopListen } from './home.js';
 import { scanPhotoLocally, analyzeScannedText } from '../scanner.js';

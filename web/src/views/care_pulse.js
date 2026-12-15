@@ -4,7 +4,7 @@ import { A, views, icon, backBar, pill } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import { progressHeroCard } from '../art/orbital.js';
-import { svgIcon } from '../art/icons.js';
+import { svgIcon } from '../art/loci_icons.js';
 import * as C from '../care.js';
 
 const BAR_GRADS = {

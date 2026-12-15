@@ -3,7 +3,7 @@
 import { views, F, icon } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
-import { svgIcon } from '../art/icons.js';
+import { svgIcon } from '../art/loci_icons.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
 import * as B from '../brain.js';

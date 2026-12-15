@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import { pickFile, shrinkImage } from '../media.js';
 import { progressHeroCard } from '../art/orbital.js';
-import { svgIcon } from '../art/icons.js';
+import { svgIcon } from '../art/loci_icons.js';
 import * as C from '../care.js';
 import * as L from '../loc.js';
 import * as LF from '../life.js';

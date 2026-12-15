@@ -1,6 +1,6 @@
 // Compact Daylight Liquid Glass Live Activity Cards + Frosted Live Pill + Capacitor ActivityKit Bridge
 import { S, firstName } from './state.js';
-import { svgIcon } from './art/icons.js';
+import { svgIcon } from './art/loci_icons.js';
 import { t } from './i18n.js';
 import { esc, clockShort, clock, ago } from './util.js';
 import * as D from './data.js';
