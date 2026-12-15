@@ -12,8 +12,8 @@ const CSS = `
   --kh-glass-hi: #FFFFFF;
   --kh-ring: rgba(90, 82, 242, 0.09);
   --kh-spec: #FFFFFF;
-  --kh-shadow: 0 12px 32px rgba(28, 32, 68, 0.06), 0 2px 6px rgba(28, 32, 68, 0.025);
-  --kh-shadow-lg: 0 18px 44px rgba(28, 32, 68, 0.085), 0 4px 12px rgba(28, 32, 68, 0.035);
+  --kh-shadow: 0 14px 34px rgba(34, 38, 86, 0.075), 0 3px 10px rgba(34, 38, 86, 0.035), 0 1px 2px rgba(34, 38, 86, 0.02);
+  --kh-shadow-lg: 0 20px 46px rgba(34, 38, 86, 0.105), 0 5px 14px rgba(34, 38, 86, 0.045);
   --kh-ac: #5A52F2;
   --kh-ac2: #726AF8;
   --kh-ac-soft: #ECEBFF;
@@ -770,6 +770,194 @@ body {
   box-shadow: 0 14px 36px rgba(24, 26, 42, 0.24) !important;
 }
 .toast button { color: #C5C2FF !important; font-weight: 800 !important; }
+
+
+/* ===== Soft Daylight Quick & Pending Reminder Deck on Home (Fixes broken/unstyled cards!) ===== */
+.kh-orb-deck {
+  display: flex;
+  gap: 11px;
+  overflow-x: auto;
+  padding: 6px 20px 14px;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 20px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.kh-orb-deck::-webkit-scrollbar { display: none; }
+.kh-sat-wrap {
+  flex: 0 0 80%;
+  max-width: 286px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.kh-sat-wrap.single {
+  flex: 0 0 100%;
+  max-width: 100%;
+}
+.kh-sat-card {
+  width: 100%;
+  flex: 1;
+  border-radius: 24px;
+  padding: 14px 15px 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #FFFFFF;
+  box-shadow: var(--kh-shadow), inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgba(90, 82, 242, 0.08);
+  transition: transform 0.22s cubic-bezier(.34, 1.56, .64, 1), box-shadow 0.22s ease;
+}
+.kh-sat-card:active {
+  transform: scale(0.975);
+}
+.kh-sat-snooze {
+  margin-top: -9px;
+  z-index: 3;
+  background: #FFFFFF;
+  color: var(--kh-ink2);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 0;
+  box-shadow: 0 6px 16px rgba(34, 38, 86, 0.10), inset 0 0 0 1px rgba(90, 82, 242, 0.12);
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(.34, 1.56, .64, 1), background 0.18s ease;
+}
+.kh-sat-snooze:active {
+  transform: scale(0.94);
+  background: var(--kh-ac-soft);
+}
+
+/* ===== Subtle Fluid Motion & Spatial Depth System ===== */
+@keyframes khPageFwd {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.99); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes khPageBack {
+  from { opacity: 0; transform: translate3d(-10px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes khPageTab {
+  from { opacity: 0.25; transform: translate3d(0, 7px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes khTabSwap {
+  from { opacity: 0.4; transform: translate3d(0, 5px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes khStaggerIn {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.985); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes khSheetIn {
+  from { opacity: 0.6; transform: translate3d(0, 42px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes khBdIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes khHouseFloat {
+  0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
+  50%      { transform: translate(-50%, -50%) translateY(-4px); }
+}
+@keyframes khSatFloatA {
+  0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
+  50%      { transform: translate(-50%, -50%) translateY(-3px); }
+}
+@keyframes khSatFloatB {
+  0%, 100% { transform: translate(-50%, -50%) translateY(-2px); }
+  50%      { transform: translate(-50%, -50%) translateY(2.5px); }
+}
+@keyframes khRadarPulse {
+  0%, 100% { opacity: 0.68; }
+  50%      { opacity: 1; }
+}
+@keyframes khDotLive {
+  0%   { box-shadow: 0 0 0 0 currentColor; }
+  70%  { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes khTargetPulse {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50%      { transform: scale(1.07); opacity: 1; }
+}
+@keyframes khTickPop {
+  0%   { transform: scale(0.75); }
+  55%  { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+@keyframes khBubbleIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.97); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes khTypingBounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+  40%           { transform: translateY(-3.5px); opacity: 1; }
+}
+@keyframes khBarSheen {
+  0%   { transform: translateX(-120%); }
+  100% { transform: translateX(260%); }
+}
+
+.kh-enter-fwd  { animation: khPageFwd 0.28s cubic-bezier(.22, 1, .36, 1) both; }
+.kh-enter-back { animation: khPageBack 0.24s cubic-bezier(.22, 1, .36, 1) both; }
+.kh-enter-tab  { animation: khPageTab 0.24s cubic-bezier(.22, 1, .36, 1) both; }
+.kh-tab-swap   { animation: khTabSwap 0.20s cubic-bezier(.22, 1, .36, 1) both; }
+.kh-stagger    { animation: khStaggerIn 0.34s cubic-bezier(.22, 1, .36, 1) var(--kh-d, 0ms) both; }
+.kh-sheet-in   { animation: khSheetIn 0.30s cubic-bezier(.18, .92, .28, 1) both; }
+.kh-bd-in      { animation: khBdIn 0.20s ease both; }
+
+.kh-house-float   { animation: khHouseFloat 5.6s ease-in-out infinite; will-change: transform; }
+.kh-sat-float-a   { animation: khSatFloatA 4.4s ease-in-out infinite; will-change: transform; }
+.kh-sat-float-b   { animation: khSatFloatB 5.0s ease-in-out infinite; will-change: transform; }
+.kh-find-callout.kh-sat-float-a { animation: none; }
+.kh-radar-ring    { animation: khRadarPulse 4.6s ease-in-out infinite; }
+.kh-dot-live      { animation: khDotLive 2.6s ease-out infinite; }
+.kh-target-pulse  { animation: khTargetPulse 2.6s ease-in-out infinite; }
+
+.tick.on { animation: khTickPop 0.26s cubic-bezier(.34, 1.56, .64, 1); }
+.kh-c-row:last-child { animation: khBubbleIn 0.22s cubic-bezier(.22, 1, .36, 1) both; }
+
+/* Subtle sheen on active live progress bars */
+.kh-live-fill, .kh-bar-fill { position: relative; overflow: hidden; }
+.kh-live-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+  animation: khBarSheen 2.8s ease-in-out infinite;
+}
+
+/* Live typing dots in Family Chat */
+.kh-typing-dots { display: inline-flex; align-items: center; gap: 3px; margin-left: 5px; vertical-align: middle; }
+.kh-typing-dots i { width: 4.5px; height: 4.5px; border-radius: 50%; background: #166B58; display: inline-block; animation: khTypingBounce 1.2s ease-in-out infinite; }
+.kh-typing-dots i:nth-child(2) { animation-delay: 0.16s; }
+.kh-typing-dots i:nth-child(3) { animation-delay: 0.32s; }
+
+/* Tactile spring interactions across all tappable elements */
+.btn, .chip, .gb, .fcard, .kh-soft-pill, .kh-pill-stat, .kh-url-btn, .kh-ci-opt {
+  transition: transform 0.18s cubic-bezier(.34, 1.56, .64, 1), box-shadow 0.20s ease, background 0.18s ease !important;
+}
+.btn:active, .chip:active, .gb:active, .kh-soft-pill:active, .kh-url-btn:active {
+  transform: scale(0.955) !important;
+}
+.fcard:active, .kh-soft-action-card:active {
+  transform: scale(0.982);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-enter-fwd, .kh-enter-back, .kh-enter-tab, .kh-tab-swap, .kh-stagger,
+  .kh-sheet-in, .kh-bd-in, .kh-house-float, .kh-sat-float-a, .kh-sat-float-b,
+  .kh-radar-ring, .kh-dot-live, .kh-target-pulse, .tick.on, .kh-c-row:last-child,
+  .kh-live-fill::after, .kh-typing-dots i {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 
 `;
 

@@ -122,9 +122,9 @@ export function isometricHouseSvg({ highlightRoom = '', highlightShelf = '', com
       <circle cx="284" cy="116" r="5.5" fill="#34D399"/>
     </g>
 
-    ${ringTarget ? `<g>
-      <circle cx="${ringTarget.x}" cy="${ringTarget.y}" r="24" fill="rgba(90, 82, 242, 0.16)" stroke="#5A52F2" stroke-width="2.4"/>
-      <circle cx="${ringTarget.x}" cy="${ringTarget.y}" r="14" fill="rgba(255, 255, 255, 0.65)" stroke="#5A52F2" stroke-width="1.5"/>
+    ${ringTarget ? `<g class="kh-target-pulse" style="transform-origin:${ringTarget.x}px ${ringTarget.y}px">
+      <circle cx="${ringTarget.x}" cy="${ringTarget.y}" r="25" fill="rgba(90, 82, 242, 0.16)" stroke="#5A52F2" stroke-width="2.4"/>
+      <circle cx="${ringTarget.x}" cy="${ringTarget.y}" r="14" fill="rgba(255, 255, 255, 0.72)" stroke="#5A52F2" stroke-width="1.6"/>
     </g>` : ''}
   </svg>`;
 }
@@ -146,7 +146,7 @@ export function homeOrbitalRing({ homeTitle, safeSubtitle, members = [], onCoreA
       </radialGradient>
     </defs>
     <circle cx="${cx}" cy="${cy}" r="158" fill="url(#khSoftAura)"/>
-    ${rings.map((r, i) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(116, 124, 178, ${0.22 - i * 0.035})" stroke-width="1.35"/>`).join('')}
+    ${rings.map((r, i) => `<circle class="kh-radar-ring" style="animation-delay:${i * 0.65}s" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(116, 124, 178, ${0.24 - i * 0.035})" stroke-width="1.35"/>`).join('')}
   </svg>`;
 
   // Distance / ETA ring badges ("15", "30", "45 min") along top-right of the concentric rings
@@ -170,10 +170,10 @@ export function homeOrbitalRing({ homeTitle, safeSubtitle, members = [], onCoreA
     const pinIcon = idx === 1
       ? `<span class="kh-map-pin" style="background:${dotCol}"><i></i></span>`
       : '';
-    return `<button type="button" class="kh-soft-sat" data-a="famCardView" data-id="${esc(m.id)}" style="left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%">
+    return `<button type="button" class="kh-soft-sat ${idx % 2 === 0 ? 'kh-sat-float-a' : 'kh-sat-float-b'}" data-a="famCardView" data-id="${esc(m.id)}" style="left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%">
       ${pinIcon}
       <span class="kh-soft-sat-pill">
-        <i style="background:${dotCol}"></i>
+        <i class="${m.online ? 'kh-dot-live' : ''}" style="background:${dotCol};color:${dotCol}"></i>
         <b>${esc(m.shortName)}</b>
         ${m.status ? `<span>${esc(m.status)}</span>` : ''}
       </span>
@@ -183,7 +183,7 @@ export function homeOrbitalRing({ homeTitle, safeSubtitle, members = [], onCoreA
   return `<div class="kh-soft-radar">
     ${ringSvg}
     ${ringBadges}
-    <button type="button" class="kh-soft-house-btn" data-a="${esc(onCoreAction)}" aria-label="${esc(homeTitle)}">
+    <button type="button" class="kh-soft-house-btn kh-house-float" data-a="${esc(onCoreAction)}" aria-label="${esc(homeTitle)}">
       ${isometricHouseSvg({ compact: true })}
     </button>
     ${sats}
@@ -196,7 +196,7 @@ export function homeOrbitalRing({ homeTitle, safeSubtitle, members = [], onCoreA
 export function isometricFindDiorama({ itemName = '', shelfLabel = '', roomName = '' }) {
   return `<div class="kh-find-stage">
     ${isometricHouseSvg({ highlightRoom: roomName, highlightShelf: shelfLabel })}
-    ${itemName ? `<div class="kh-find-callout">
+    ${itemName ? `<div class="kh-find-callout kh-sat-float-a">
       <i style="background:#5A52F2"></i>
       <b>${esc(itemName)}</b>
       ${shelfLabel ? `<span>${esc(shelfLabel)}</span>` : ''}

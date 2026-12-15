@@ -185,7 +185,7 @@ views.chat = () => {
   // Subtitle line: Typing > Online count > Private E2EE
   let subLine = '';
   if (typingNames.length) {
-    subLine = `<span style="color:#059669;font-weight:800">${esc(typingNames.join(', '))} ${esc(typingNames.length > 1 ? t('are typing…') : t('is typing…'))}</span>`;
+    subLine = `<span style="color:#166B58;font-weight:800">${esc(typingNames.join(', '))} ${esc(typingNames.length > 1 ? t('typing') : t('typing'))}<span class="kh-typing-dots"><i></i><i></i><i></i></span></span>`;
   } else if (tk === 'family') {
     const onCnt = activeMembers().filter((m) => S.online.has(m.id) || m.id === S.me?.id).length;
     subLine = esc(t('{a} of {b} online · E2EE', { a: onCnt, b: activeMembers().length }));

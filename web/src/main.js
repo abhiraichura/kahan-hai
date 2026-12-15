@@ -8,7 +8,9 @@ import './views/auth.js'; import './views/home.js'; import './views/rooms.js'; i
 import './views/care.js'; import './views/care_finance.js'; import './views/care_staff.js'; import './views/care_meds.js'; import './views/care_errands.js'; import './views/care_bills.js'; import './views/care_more.js';
 import './views/care_misc.js'; import './views/care_pets.js'; import './views/care_baby.js'; import './views/care_pulse.js'; import './views/care_autopilot.js'; import './views/smart_add.js'; import './views/family_journeys.js';
 import { installLinkButtons, stripUrlsForPreview } from './chat_links.js';
+import { installMotion } from './motion.js';
 installLinkButtons();
+installMotion();
 
 const handledAids = new Set();
 

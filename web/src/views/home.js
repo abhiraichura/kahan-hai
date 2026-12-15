@@ -35,12 +35,12 @@ function remCategory(r) {
 }
 
 const PAL = {
-  rose:  { accent: '#E11D48', btnGrad: 'linear-gradient(180deg,#F43F5E,#E11D48)', aura: 'rgba(244,63,94,.20)', pillBg: 'rgba(244,63,94,.11)', ring: 'rgba(244,63,94,.24)', shadow: 'rgba(225,29,72,.10)', glow: 'rgba(225,29,72,.26)', text: '#BE123C' },
-  amber: { accent: '#D97706', btnGrad: 'linear-gradient(180deg,#F59E0B,#D97706)', aura: 'rgba(245,158,11,.22)', pillBg: 'rgba(245,158,11,.13)', ring: 'rgba(245,158,11,.26)', shadow: 'rgba(217,119,6,.10)', glow: 'rgba(217,119,6,.26)', text: '#B45309' },
-  green: { accent: '#059669', btnGrad: 'linear-gradient(180deg,#10B981,#059669)', aura: 'rgba(16,185,129,.20)', pillBg: 'rgba(16,185,129,.12)', ring: 'rgba(16,185,129,.24)', shadow: 'rgba(5,150,105,.10)', glow: 'rgba(5,150,105,.25)', text: '#166B58' },
-  teal:  { accent: '#166B58', btnGrad: 'linear-gradient(180deg,#14B8A6,#166B58)', aura: 'rgba(20,184,166,.20)', pillBg: 'rgba(20,184,166,.12)', ring: 'rgba(20,184,166,.24)', shadow: 'rgba(15,118,110,.10)', glow: 'rgba(15,118,110,.25)', text: '#115E59' },
-  lav:   { accent: '#6A55E8', btnGrad: 'linear-gradient(180deg,#7E6BF2,#5F4AE0)', aura: 'rgba(106,85,232,.20)', pillBg: 'rgba(106,85,232,.11)', ring: 'rgba(106,85,232,.24)', shadow: 'rgba(106,85,232,.10)', glow: 'rgba(106,85,232,.28)', text: '#4B36B8' },
-  sky:   { accent: '#0284C7', btnGrad: 'linear-gradient(180deg,#38BDF8,#0284C7)', aura: 'rgba(14,165,233,.20)', pillBg: 'rgba(14,165,233,.11)', ring: 'rgba(14,165,233,.24)', shadow: 'rgba(2,132,199,.10)', glow: 'rgba(2,132,199,.25)', text: '#0369A1' },
+  rose:  { accent: '#C44536', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(252,228,223,.72)', pillBg: '#FCE4DF', ring: 'rgba(196,69,54,.14)', shadow: 'rgba(34,38,86,.07)', glow: 'rgba(196,69,54,.22)', text: '#C44536' },
+  amber: { accent: '#A86410', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(251,240,217,.75)', pillBg: '#FBF0D9', ring: 'rgba(168,100,16,.14)', shadow: 'rgba(34,38,86,.07)', glow: 'rgba(168,100,16,.22)', text: '#A86410' },
+  green: { accent: '#166B58', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(220,243,238,.72)', pillBg: '#DCF3EE', ring: 'rgba(22,107,88,.14)',  shadow: 'rgba(34,38,86,.07)', glow: 'rgba(22,107,88,.22)',  text: '#166B58' },
+  teal:  { accent: '#166B58', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(220,243,238,.72)', pillBg: '#DCF3EE', ring: 'rgba(22,107,88,.14)',  shadow: 'rgba(34,38,86,.07)', glow: 'rgba(22,107,88,.22)',  text: '#166B58' },
+  lav:   { accent: '#5A52F2', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(236,235,255,.78)', pillBg: '#ECEBFF', ring: 'rgba(90,82,242,.13)',  shadow: 'rgba(34,38,86,.07)', glow: 'rgba(90,82,242,.24)',  text: '#5A52F2' },
+  sky:   { accent: '#5A52F2', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(236,235,255,.78)', pillBg: '#ECEBFF', ring: 'rgba(90,82,242,.13)',  shadow: 'rgba(34,38,86,.07)', glow: 'rgba(90,82,242,.24)',  text: '#5A52F2' },
 };
 
 function remTheme(r) {
@@ -82,14 +82,14 @@ function attTheme(a) {
 }
 
 const glassSurface = (th, muted = false) => muted
-  ? 'background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.60));box-shadow:0 4px 14px rgba(26,36,74,.04),inset 0 1px 0 rgba(255,255,255,.94),inset 0 0 0 1px rgba(124,140,186,.14);border-radius:22px'
-  : `background:radial-gradient(120% 95% at 0% 0%,${th.aura} 0%,rgba(255,255,255,0) 60%),linear-gradient(180deg,rgba(255,255,255,.93) 0%,rgba(255,255,255,.76) 100%);box-shadow:0 12px 28px ${th.shadow},inset 0 1px 0 rgba(255,255,255,.98),inset 0 0 0 1px ${th.ring};border-radius:24px`;
+  ? 'background:rgba(255,255,255,.82);box-shadow:0 4px 14px rgba(34,38,86,.045),inset 0 0 0 1px rgba(90,82,242,.08);border-radius:22px'
+  : `background:radial-gradient(110% 90% at 0% 0%,${th.aura} 0%,#FFFFFF 62%);box-shadow:0 12px 30px ${th.shadow},inset 0 1px 0 #FFFFFF,inset 0 0 0 1px ${th.ring};border-radius:24px`;
 
-const catCapsule = (th) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 7px;border-radius:999px;background:${th.pillBg};color:${th.text};font-size:11.5px;font-weight:700;letter-spacing:.01em;box-shadow:inset 0 0 0 1px ${th.ring}"><span style="width:6px;height:6px;border-radius:50%;background:${th.accent};box-shadow:0 0 7px ${th.glow}"></span>${icon(th.ic, 12, 2.2)}<span>${esc(th.label)}</span></span>`;
+const catCapsule = (th) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 8px;border-radius:999px;background:${th.pillBg};color:${th.text};font-size:11.5px;font-weight:700"><span style="width:6px;height:6px;border-radius:50%;background:${th.accent}"></span>${icon(th.ic, 12, 2.2)}<span>${esc(th.label)}</span></span>`;
 
-const satPrimaryBtn = (th) => `height:34px;padding:0 13px;font-size:12.5px;font-weight:700;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(255,255,255,.86));color:var(--kh-ink,#14182B);border:0;box-shadow:0 5px 14px ${th.shadow},inset 0 1px 0 #fff,inset 0 0 0 1px ${th.ring}`;
-const glassBtn = (th) => `height:33px;padding:0 13px;font-size:13px;background:${th.btnGrad};color:#fff;border:0;box-shadow:0 4px 12px ${th.glow},inset 0 1px 0 rgba(255,255,255,.32)`;
-const softChipBtn = 'height:31px;padding:0 10px;font-size:12px;background:rgba(255,255,255,.80);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(124,140,186,.16)';
+const satPrimaryBtn = () => 'height:36px;padding:0 14px;font-size:13px;font-weight:700;border-radius:999px;background:linear-gradient(180deg,#655DF7,#564EEB);color:#FFFFFF;border:0;box-shadow:0 6px 16px rgba(90,82,242,.26)';
+const glassBtn = (th) => `height:34px;padding:0 13px;font-size:13px;background:${th.btnGrad};color:#fff;border:0;box-shadow:0 6px 14px rgba(90,82,242,.24)`;
+const softChipBtn = 'height:32px;padding:0 11px;font-size:12px;background:#ECEBFF;color:#5A52F2;border:0;box-shadow:none';
 
 function splitRemText(r) {
   let text = String(r?.d?.text || '').trim();
@@ -187,7 +187,9 @@ function softHomeModel(att, orbMembers) {
   } else if (outLeft.length) {
     pills.push({ tone: 'amber', ic: 'bag', label: t('{n} to buy', { n: outLeft.length }), to: 'errands' });
   } else {
-    pills.push({ tone: 'lav', ic: 'search', label: t('Find item'), act: 'ask' });
+    const miscCnt = C.miscList().filter((x) => !x.done).length;
+    if (miscCnt) pills.push({ tone: 'lav', ic: 'bell', label: t('{n} quick', { n: miscCnt }), to: 'misc' });
+    else pills.push({ tone: 'lav', ic: 'search', label: t('Find item'), act: 'ask' });
   }
 
   // 3. Bottom Smart Action Card ("Ravi can be there by 6:42 · Adds 9 min to his drive home" + "Ask Ravi" / "I'll go")
@@ -341,13 +343,16 @@ views.home = () => {
         })()
       : '';
 
-    // Compact Live Cards & Deduplicated Reminder Satellites (only if more than 1 item needs attention)
+    // Live & Quick Reminders Section (cleanly styled & titled right below Hero Action Card!)
     syncNativeLiveActivity();
     const liveCards = getActiveLiveCards();
     const liveRecIds = new Set(liveCards.map((c) => c.recId).filter(Boolean));
     const swiggyDeck = renderSwiggyLiveDeck(liveCards);
     const remainingAtt = att.filter((a) => !(a.k === 'done' && a.r?.id && liveRecIds.has(a.r.id)));
     const satDeck = attentionCard(remainingAtt);
+    const remindersSection = (swiggyDeck || satDeck)
+      ? `<div class="sec" style="margin-top:14px !important"><div class="t2" style="font-size:15px">${esc(t('Pinned & active'))}</div><button type="button" class="kh-soft-pill lav" data-a="smartAddOpen" style="padding:4px 10px;font-size:11.5px">${icon('plus', 12, 2.5)}<span>${esc(t('Quick'))}</span></button></div>${swiggyDeck}${satDeck}`
+      : '';
 
     // Optional Expandable Rooms Cupboard Drawer (toggled by tapping the Isometric House)
     const housePod = showHouse
@@ -361,7 +366,7 @@ views.home = () => {
         </div>`
       : '';
 
-    body = liveBanner + heroBlock + orbitalRing + bottomActionCard + searchBar + swiggyDeck + satDeck + housePod + '<div style="height:96px" aria-hidden="true"></div>';
+    body = liveBanner + heroBlock + orbitalRing + bottomActionCard + remindersSection + searchBar + housePod + '<div style="height:96px" aria-hidden="true"></div>';
   }
   return { html: head + body, nav: 'h', variant: '', title: 'Loci', keepScroll: true };
 };
