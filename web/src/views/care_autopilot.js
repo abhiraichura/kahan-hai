@@ -34,7 +34,7 @@ views.autopilot = () => {
     tone: steps[0]?.tone || 'green',
     footerHtml: `<div class="row" style="gap:7px;margin-top:11px;flex-wrap:wrap">
       <button class="btn s g" data-a="goto" data-to="scenes" type="button" style="height:31px;padding:0 11px;font-size:12px">${icon('spark', 13, 2)}${esc(t('Scenes'))}</button>
-      <button class="btn s g" data-a="goto" data-to="emergency" type="button" style="height:31px;padding:0 11px;font-size:12px;color:#C44536">${icon('heart', 13, 2)}${esc(t('Emergency'))}</button>
+      <button class="btn s g" data-a="goto" data-to="emergency" type="button" style="height:31px;padding:0 11px;font-size:12px;color:#111111">${icon('heart', 13, 2)}${esc(t('Emergency'))}</button>
       <button class="btn s g" data-a="goto" data-to="caregiver" type="button" style="height:31px;padding:0 11px;font-size:12px">${icon('lock', 13, 2)}${esc(t('Caregiver Pass'))}</button>
       <button class="btn s g" data-a="smartScanOpen" type="button" style="height:31px;padding:0 11px;font-size:12px">${icon('cam', 13, 2)}${esc(t('Scan Photo / Bill'))}</button>
     </div>`,
@@ -91,7 +91,7 @@ views.autopilot = () => {
         <div class="px" style="display:flex;flex-direction:column;gap:10px">${rescues.map((r) => `<div class="gl card s kh-bento-green" style="padding:14px 15px">
           <div class="row2" style="align-items:flex-start">
             <div style="min-width:0;flex:1">
-              <div class="cp" style="font-weight:800;color:#C44536;font-size:11.5px">${esc(r.food.name)} · ${esc(r.urgencyLabel)}</div>
+              <div class="cp" style="font-weight:800;color:#111111;font-size:11.5px">${esc(r.food.name)} · ${esc(r.urgencyLabel)}</div>
               <div class="t2" style="font-size:15.5px;margin-top:2px">${r.dish ? esc(t('Make {d} tonight', { d: r.dish.name })) : esc(t('Use {f} in today’s meal', { f: r.food.name }))}</div>
               <div class="cp" style="margin-top:2px;font-size:12.5px">${esc([r.favWho ? t('{n}’s favourite', { n: r.favWho }) : '', r.missing.length ? t('Missing: {m}', { m: r.missing.join(', ') }) : r.dish ? t('All ingredients at home') : t('Add starter dishes in Meals for automatic recipe matching')].filter(Boolean).join(' · '))}</div>
             </div>
@@ -123,7 +123,7 @@ views.autopilot = () => {
         </div>
         <span class="ib amber" style="width:44px;height:44px">${icon('wallet', 22, 1.9)}</span>
       </div>
-      ${cf.paceSpikePct >= 15 ? `<div class="cp" style="margin-top:9px;color:#B45309;font-weight:700">⚡ ${esc(t('Groceries pacing +{p}% vs last month{c}', { p: cf.paceSpikePct, c: cf.topGroceryCat ? ` (${t(cf.topGroceryCat[0])})` : '' }))}</div>` : ''}
+      ${cf.paceSpikePct >= 15 ? `<div class="cp" style="margin-top:9px;color:#E0440D;font-weight:700">${esc(t('Groceries pacing +{p}% vs last month{c}', { p: cf.paceSpikePct, c: cf.topGroceryCat ? ` (${t(cf.topGroceryCat[0])})` : '' }))}</div>` : ''}
     </div>`;
 
     const cfList = `<div class="sec"><div class="t2">${esc(t('Readiness checklist'))}</div></div>
@@ -147,7 +147,7 @@ views.autopilot = () => {
       <div class="px" style="display:flex;flex-direction:column;gap:11px">${bundles.length ? bundles.map((b) => `<div class="gl card s" style="padding:14px 15px">
         <div class="row2" style="margin-bottom:8px">
           <div style="min-width:0;flex:1">
-            <div class="t2" style="font-size:15.5px">📍 ${esc(b.place)}</div>
+            <div class="t2" style="font-size:15.5px">${esc(b.place)}</div>
             <div class="cp" style="font-size:12px">${esc([b.distM != null ? (b.distM < 1000 ? `${b.distM}m away` : `${(b.distM / 1000).toFixed(1)} km`) : '', t('{n} items bundled', { n: b.items.length })].filter(Boolean).join(' · '))}</div>
           </div>
           ${b.lat != null && b.lng != null ? `<a class="btn s g" href="${esc(L.directionsUrl(b.lat, b.lng))}" target="_blank" rel="noopener" style="height:31px;padding:0 11px;font-size:12px">${icon('nav', 13, 2)}${esc(t('Go'))}</a>` : ''}
@@ -158,7 +158,7 @@ views.autopilot = () => {
           return `<div class="row2" style="padding-top:7px;border-top:1px solid var(--hair);gap:8px">
             <div style="min-width:0;flex:1">
               <div style="font-size:14px;font-weight:600;color:var(--kh-ink)">${esc(it.title)}</div>
-              ${claimTxt || it.note ? `<div class="cp" style="font-size:11.5px;${claimTxt ? 'color:#166B58;font-weight:700' : ''}">${esc([claimTxt, it.note].filter(Boolean).join(' · '))}</div>` : ''}
+              ${claimTxt || it.note ? `<div class="cp" style="font-size:11.5px;${claimTxt ? 'color:#FF5A1F;font-weight:700' : ''}">${esc([claimTxt, it.note].filter(Boolean).join(' · '))}</div>` : ''}
             </div>
             ${it.type === 'errand' ? `<div class="row" style="gap:5px"><button class="btn s ${claimedMe ? 'ac' : 'g'}" data-a="erClaim" data-k="${esc(it.key)}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${esc(claimedMe ? t('Claimed') : t('I’ll grab it'))}</button><button class="btn s g" data-a="erToggle" data-k="${esc(it.key)}" type="button" style="height:30px;padding:0 9px;font-size:11.5px">${icon('check', 13, 2.5)}</button></div>` : it.type === 'locrem' ? `<button class="btn s ac" data-a="lrDone" data-id="${it.id}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${esc(t('Done'))}</button>` : `<button class="btn s g" data-a="mem" data-id="${it.id}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${esc(t('View'))}</button>`}
           </div>`;
@@ -244,9 +244,9 @@ views.emergency = () => {
 
   // Quick Emergency Dial Strip (always 1 tap away)
   const dialStrip = `<div class="px" style="margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
-    <a class="gl card s" href="tel:112" style="padding:10px 6px;text-align:center;text-decoration:none;color:#C44536"><div style="font-size:17px;font-weight:900">112</div><div class="cp" style="font-size:11px">${esc(t('Emergency'))}</div></a>
-    <a class="gl card s" href="tel:108" style="padding:10px 6px;text-align:center;text-decoration:none;color:#C44536"><div style="font-size:17px;font-weight:900">108</div><div class="cp" style="font-size:11px">${esc(t('Ambulance'))}</div></a>
-    <button class="gl card s" data-a="goto" data-to="chat" type="button" style="padding:10px 6px;text-align:center"><div style="font-size:17px">💬</div><div class="cp" style="font-size:11px;font-weight:700;color:var(--kh-ink)">${esc(t('Family Chat'))}</div></button>
+    <a class="gl card s" href="tel:112" style="padding:10px 6px;text-align:center;text-decoration:none;color:#111111"><div style="font-size:17px;font-weight:900">112</div><div class="cp" style="font-size:11px">${esc(t('Emergency'))}</div></a>
+    <a class="gl card s" href="tel:108" style="padding:10px 6px;text-align:center;text-decoration:none;color:#111111"><div style="font-size:17px;font-weight:900">108</div><div class="cp" style="font-size:11px">${esc(t('Ambulance'))}</div></a>
+    <button class="gl card s" data-a="goto" data-to="chat" type="button" style="padding:10px 6px;text-align:center"><div style="font-size:17px"></div><div class="cp" style="font-size:11px;font-weight:700;color:var(--kh-ink)">${esc(t('Family Chat'))}</div></button>
   </div>`;
 
   let topBlock = '';
@@ -265,20 +265,20 @@ views.emergency = () => {
     topBlock = `<div class="kh-sos-bar" style="margin-top:12px">
         <div class="row2" style="align-items:flex-start">
           <div>
-            <div style="font-size:11px;font-weight:900;letter-spacing:.05em;color:#C44536;text-transform:uppercase">🚨 ${esc(t('LIVE SOS ACTIVE · {a}', { a: ago(sos.triggeredAt) }))}</div>
-            <div class="t1" style="font-size:20px;margin-top:2px;color:#14182B">${ti[2]} ${esc(t(ti[1]))} — ${esc(sos.whoName)}</div>
-            <div class="cp" style="margin-top:2px;color:#881337">${esc(t('Sent by {n} · Alert posted in Family Chat', { n: sos.triggeredByName || firstName(sos.triggeredBy) }))}</div>
-            ${sos.note ? `<div style="margin-top:6px;font-size:13.5px;font-weight:700;color:#14182B">“${esc(sos.note)}”</div>` : ''}
+            <div style="font-size:11px;font-weight:900;letter-spacing:.05em;color:#111111;text-transform:uppercase">${esc(t('LIVE SOS ACTIVE · {a}', { a: ago(sos.triggeredAt) }))}</div>
+            <div class="t1" style="font-size:20px;margin-top:2px;color:#111111">${esc(t(ti[1]))} — ${esc(sos.whoName)}</div>
+            <div class="cp" style="margin-top:2px;color:#5C5C5C">${esc(t('Sent by {n} · Alert posted in Family Chat', { n: sos.triggeredByName || firstName(sos.triggeredBy) }))}</div>
+            ${sos.note ? `<div style="margin-top:6px;font-size:13.5px;font-weight:700;color:#111111">“${esc(sos.note)}”</div>` : ''}
           </div>
           ${pill(t('LIVE'), 'bad')}
         </div>
       </div>
 
       <div class="gl card" style="margin:12px 22px 0;padding:0;overflow:hidden;border-radius:26px">
-        ${sos.lat != null ? `<div id="kh_sos_map" style="height:210px;width:100%;position:relative;background:#F3E8EE"></div>` : ''}
+        ${sos.lat != null ? `<div id="kh_sos_map" style="height:210px;width:100%;position:relative;background:#FFF7F0"></div>` : ''}
         <div style="padding:13px 15px">
-          <div class="t2" style="font-size:15px">📍 ${esc([sos.place, sos.area].filter(Boolean).join(', ') || (sos.lat != null ? `${sos.lat}, ${sos.lng}` : t('Waiting for GPS fix')))}</div>
-          ${myDist ? `<div class="cp" style="margin-top:2px;font-weight:700;color:#C44536">${esc(myDist)}</div>` : ''}
+          <div class="t2" style="font-size:15px">${esc([sos.place, sos.area].filter(Boolean).join(', ') || (sos.lat != null ? `${sos.lat}, ${sos.lng}` : t('Waiting for GPS fix')))}</div>
+          ${myDist ? `<div class="cp" style="margin-top:2px;font-weight:700;color:#111111">${esc(myDist)}</div>` : ''}
           <div class="row" style="gap:7px;margin-top:10px;flex-wrap:wrap">
             ${mapUrl ? `<a class="btn s ac" href="${esc(mapUrl)}" target="_blank" rel="noopener" style="flex:1">${icon('nav', 14, 2)}${esc(t('Open Google Maps'))}</a>` : ''}
             <button class="btn s g" data-a="sosRefreshGps" type="button">${icon('pin', 14, 2)}${esc(t('Update GPS'))}</button>
@@ -289,9 +289,9 @@ views.emergency = () => {
 
       <div class="sec"><div class="t2">${esc(t('Family response · Who is helping?'))}</div></div>
       <div class="px" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-        <button class="btn s ${myResp === 'omw' ? 'ac' : 'g'}" data-a="sosResp" data-st="omw" type="button" style="height:40px;font-size:12px;padding:0 6px">🚗 ${esc(t('On my way'))}</button>
-        <button class="btn s ${myResp === 'calling' ? 'ac' : 'g'}" data-a="sosResp" data-st="calling" type="button" style="height:40px;font-size:12px;padding:0 6px">📞 ${esc(t('Calling'))}</button>
-        <button class="btn s ${myResp === 'doctor' ? 'ac' : 'g'}" data-a="sosResp" data-st="doctor" type="button" style="height:40px;font-size:12px;padding:0 6px">🏥 ${esc(t('Doctor'))}</button>
+        <button class="btn s ${myResp === 'omw' ? 'ac' : 'g'}" data-a="sosResp" data-st="omw" type="button" style="height:40px;font-size:12px;padding:0 6px">${esc(t('On my way'))}</button>
+        <button class="btn s ${myResp === 'calling' ? 'ac' : 'g'}" data-a="sosResp" data-st="calling" type="button" style="height:40px;font-size:12px;padding:0 6px">${esc(t('Calling'))}</button>
+        <button class="btn s ${myResp === 'doctor' ? 'ac' : 'g'}" data-a="sosResp" data-st="doctor" type="button" style="height:40px;font-size:12px;padding:0 6px">${esc(t('Doctor'))}</button>
       </div>
       <div class="px" style="margin-top:9px;display:flex;flex-direction:column;gap:7px">
         ${responses.length ? responses.map((rp) => `<div class="gl card s row2" style="padding:10px 14px">
@@ -300,7 +300,7 @@ views.emergency = () => {
         </div>`).join('') : `<div class="gl card s"><div class="cp">${esc(t('No family responses yet — tap a button above to let everyone know you’re acting.'))}</div></div>`}
       </div>
 
-      <div class="px" style="margin-top:12px"><button class="btn w" data-a="sosResolve" type="button" style="background:linear-gradient(135deg,#10B981,#059669) !important;color:#fff !important;box-shadow:0 8px 20px rgba(5,150,105,.26) !important">✅ ${esc(t('I’m Safe · Resolve Emergency'))}</button></div>`;
+      <div class="px" style="margin-top:12px"><button class="btn w" data-a="sosResolve" type="button" style="background:linear-gradient(135deg,#FF5A1F,#FF5A1F) !important;color:#fff !important;box-shadow:0 8px 20px rgba(5,150,105,.26) !important">${esc(t('I’m Safe · Resolve Emergency'))}</button></div>`;
 
     if (sos.lat != null && sos.lng != null) {
       mapMounted = (el) => {
@@ -315,7 +315,7 @@ views.emergency = () => {
         mountLiveMap(box, {
           home: { lat: sos.lat, lng: sos.lng, name: `SOS: ${sos.whoName}` },
           members: pins,
-          reminders: [{ id: sos.id, lat: sos.lat, lng: sos.lng, placeName: `🚨 SOS (${sos.whoName})`, title: sos.place || sos.note || t('Emergency Location') }],
+          reminders: [{ id: sos.id, lat: sos.lat, lng: sos.lng, placeName: `SOS (${sos.whoName})`, title: sos.place || sos.note || t('Emergency Location') }],
         });
       };
     }
@@ -326,14 +326,14 @@ views.emergency = () => {
         <div class="cp" style="margin-top:3px;line-height:1.4">${esc(t('Posts live GPS + Google Maps link in Family Chat, turns on live tracking, alerts all phones, and opens the responder War Room.'))}</div>
         <div class="stripe" style="margin-top:10px">${C.SOS_TYPES.map(([k, l, em]) => `<button type="button" class="chip ${sosKind === k ? 'on' : ''}" data-a="pick" data-k="em_kind" data-v="${k}">${em} ${esc(t(l))}</button>`).join('')}</div>
         <div style="margin-top:10px">${input('em_note', { ph: t('Optional quick note (e.g. chest pain, flat tyre near…)'), enter: 'emBroadcast' })}</div>
-        <div style="margin-top:12px"><button class="btn w" data-a="emBroadcast" data-who="${esc(whoObj.name)}" data-whoid="${esc(whoObj.id)}" type="button" style="background:linear-gradient(135deg,#F43F5E,#C44536) !important;color:#fff !important;box-shadow:0 10px 24px rgba(225,29,72,.34) !important">🚨 ${esc(t('Send Live SOS Alert Now'))}</button></div>
+        <div style="margin-top:12px"><button class="btn w" data-a="emBroadcast" data-who="${esc(whoObj.name)}" data-whoid="${esc(whoObj.id)}" type="button" style="background:linear-gradient(135deg,#FF5A1F,#111111) !important;color:#fff !important;box-shadow:0 10px 24px rgba(225,29,72,.34) !important">${esc(t('Send Live SOS Alert Now'))}</button></div>
       </div>`;
   }
 
   return {
     variant: 'care', nav: null, title: t('Emergency SOS'), keepScroll: true,
     html: backBar(t('Home'), '', 'home')
-      + `<div class="px" style="margin-top:10px"><div class="h1 s" style="color:#C44536">${esc(sos ? t('Emergency War Room') : t('Emergency / ER Packet'))}</div></div>`
+      + `<div class="px" style="margin-top:10px"><div class="h1 s" style="color:#111111">${esc(sos ? t('Emergency War Room') : t('Emergency / ER Packet'))}</div></div>`
       + topBlock + dialStrip
       + `<div class="sec"><div class="t2">${esc(t('Patient ER Medical Card'))}</div></div>`
       + `<div class="px scroll-x">${ppl.map((p) => `<button type="button" class="chip ${p.id === who ? 'on' : ''}" data-a="pick" data-k="em_who" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`
@@ -372,12 +372,12 @@ views.caregiver = () => {
     return {
       variant: 'care', nav: null, title: t('Caregiver Pass'), keepScroll: true,
       html: `<div class="tr"><div><div class="h1 s">${esc(sess.label || t('Caregiver Pass'))}</div><div class="cp">${esc(homeName())} · ${esc(t('{h}h remaining · Scoped view', { h: hrsLeft }))}</div></div><button class="btn s g" data-a="cgExitOpen" type="button">${icon('lock', 14, 2)}${esc(t('Exit'))}</button></div>`
-        + `<div class="kh-hero kh-hero-teal"><div class="cp" style="font-weight:700;color:#166B58">🔒 ${esc(t('Finances, Vault, Chat & Location are hidden in Caregiver Mode.'))}</div></div>`
+        + `<div class="kh-hero kh-hero-teal"><div class="cp" style="font-weight:700;color:#FF5A1F">${esc(t('Finances, Vault, Chat & Location are hidden in Caregiver Mode.'))}</div></div>`
         + (scopes.has('meds') ? `<div class="sec"><div class="t2">${esc(t('Today’s medicines'))}</div></div><div class="px" style="display:flex;flex-direction:column;gap:8px">${doses.length ? doses.map((d) => `<div class="gl card s row2" style="padding:11px 14px"><div><div class="t2" style="font-size:14.5px">${esc(d.time)} · ${esc(d.med.name)}</div><div class="cp">${esc(C.medWhoName(d.med))} · ${esc(C.medQty(d.qty, d.med.form))}</div></div>${d.state ? pill(t('Taken'), 'ok') : `<button class="btn s ac" data-a="bpMarkMed" data-id="${d.med.id}" data-tm="${d.time}" type="button" style="height:31px;padding:0 12px;font-size:12px">${esc(t('Taken'))}</button>`}</div>`).join('') : `<div class="gl card s"><div class="cp">${esc(t('No doses scheduled today.'))}</div></div>`}</div>` : '')
         + (scopes.has('pets') && pets.length ? `<div class="sec"><div class="t2">${esc(t('Pet care today'))}</div></div><div class="px" style="display:flex;flex-direction:column;gap:8px">${pets.map((tk) => `<div class="gl row-item" style="padding:10px 14px"><button class="tick ${tk.done ? 'on' : ''}" data-a="ptTask" data-pid="${tk.pet.id}" data-rk="${tk.rk}" type="button">${icon('check', 14, 2.7)}</button><div class="tt t2" style="font-size:14.5px">${esc(tk.pet.name)} · ${esc(t(tk.label))} (${esc(tk.time)})</div></div>`).join('')}</div>` : '')
-        + (scopes.has('baby') && (bProf.babyName || bProf.mode === 'baby') ? `<div class="sec"><div class="t2">${esc(bProf.babyName || t('Baby care'))}</div></div><div class="px" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button class="gl card s" data-a="bbLogQuick" data-k="bottle" type="button" style="padding:10px;text-align:center">🍼 ${esc(t('Feed'))}</button><button class="gl card s" data-a="bbLogQuick" data-k="wet" type="button" style="padding:10px;text-align:center">💧 ${esc(t('Diaper'))}</button><button class="gl card s" data-a="bbLogQuick" data-k="sleep" type="button" style="padding:10px;text-align:center">😴 ${esc(t('Nap'))}</button></div>${bLogs.length ? `<div class="px cp" style="margin-top:6px">${esc(t('Latest: {t}', { t: clock(bLogs[0].at) }))}</div>` : ''}` : '')
+        + (scopes.has('baby') && (bProf.babyName || bProf.mode === 'baby') ? `<div class="sec"><div class="t2">${esc(bProf.babyName || t('Baby care'))}</div></div><div class="px" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button class="gl card s" data-a="bbLogQuick" data-k="bottle" type="button" style="padding:10px;text-align:center">${esc(t('Feed'))}</button><button class="gl card s" data-a="bbLogQuick" data-k="wet" type="button" style="padding:10px;text-align:center">${esc(t('Diaper'))}</button><button class="gl card s" data-a="bbLogQuick" data-k="sleep" type="button" style="padding:10px;text-align:center">${esc(t('Nap'))}</button></div>${bLogs.length ? `<div class="px cp" style="margin-top:6px">${esc(t('Latest: {t}', { t: clock(bLogs[0].at) }))}</div>` : ''}` : '')
         + (scopes.has('handover') ? `<div class="sec"><div class="t2">${esc(t('House Handover'))}</div></div><div class="gl card" style="margin:0 22px;white-space:pre-line;font-size:13.5px;line-height:1.5">${esc(C.handoverText())}</div>` : '')
-        + (scopes.has('emergency') ? `<div class="px" style="margin-top:14px"><button class="btn w warn" data-a="goto" data-to="emergency" type="button">🚨 ${esc(t('Emergency Contacts & Doctor'))}</button></div>` : ''),
+        + (scopes.has('emergency') ? `<div class="px" style="margin-top:14px"><button class="btn w warn" data-a="goto" data-to="emergency" type="button">${esc(t('Emergency Contacts & Doctor'))}</button></div>` : ''),
     };
   }
 
@@ -455,7 +455,7 @@ Object.assign(A, {
       note: F('em_note', ''),
     });
     setF('em_note', '');
-    toast(t('🚨 Live SOS sent to Family Chat & all phones!'), 5000);
+    toast(t('Live SOS sent to Family Chat & all phones!'), 5000);
     emit();
   },
   sosResp: async (d) => {
@@ -477,7 +477,7 @@ Object.assign(A, {
   },
   sosResolve: async () => {
     await C.resolveEmergencySos();
-    toast(t('✅ Emergency marked safe & resolved'));
+    toast(t('Emergency marked safe & resolved'));
   },
   cgTogScope: (d) => {
     const cur = [...(F('cg_scopes', ['meds', 'pets', 'baby', 'handover', 'emergency']) || [])];

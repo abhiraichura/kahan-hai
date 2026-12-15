@@ -212,7 +212,13 @@ export function attention() {
     out.push({ k: 'done', r, text: r.d.text, snoozedUntil: snoozedUntil(r, nowTs), checkin: needsCheckin(r, nowTs), notUrgent: !!r.meta?.notUrgent });
   }
   const firedMiscIds = new Set(out.filter((x) => x.k === 'done' && x.r?.d?.miscId).map((x) => x.r.d.miscId));
-  for (const r of [...S.rec.values()].filter((x) => x.kind === 'care' && x.d?.mod === 'misc' && x.d.pinned && !x.d.done && !firedMiscIds.has(x.id))) {
+  const todayKey = localDayKey(nowTs);
+  for (const r of [...S.rec.values()].filter((x) => {
+    if (x.kind !== 'care' || x.d?.mod !== 'misc' || !x.d.pinned || x.d.done || firedMiscIds.has(x.id)) return false;
+    if (x.d.lastDoneDay === todayKey) return false;
+    if (x.d.date && x.d.date > todayKey) return false;
+    return true;
+  })) {
     out.push({ k: 'misc', m: { ...r.d, id: r.id, owner: r.owner }, text: r.d.title });
   }
   for (const th of things().filter((x) => x.d.low)) out.push({ k: 'low', th, text: th.d.name });
@@ -267,9 +273,9 @@ export function dayItems(day = Date.now()) {
         who: m.who || r.owner,
         done: !!entry?.s,
         doneAt: entry?.at || null,
-        a: `💊 ${m.name}${m.strength ? ' ' + m.strength : ''}`,
+        a: `${m.name}${m.strength ? ' ' + m.strength : ''}`,
         b: [m.whoName || '', dose.meal ? dose.meal + ' meal' : ''].filter(Boolean).join(' · '),
-        color: '#C44536',
+        color: '#FF5A1F',
       });
     }
   }
@@ -290,9 +296,9 @@ export function dayItems(day = Date.now()) {
         who: entry?.by || r.owner,
         done: !!entry?.at,
         doneAt: entry?.at || null,
-        a: `🐾 ${p.name} · ${t(info[1])}`,
+        a: `${p.name} · ${t(info[1])}`,
         b: t('Pet routine'),
-        color: '#166B58',
+        color: '#111111',
       });
     }
   }
@@ -303,13 +309,13 @@ export function dayItems(day = Date.now()) {
     const d = r.d || {};
     if (d.mod === 'misc' && d.date === ds) {
       const at = new Date(`${ds}T${d.time || '09:00'}:00`).getTime();
-      items.push({ at, k: 'misc', who: d.assignedTo || r.owner, done: !!d.done, doneAt: d.doneAt || null, a: `${d.emoji || '🔔'} ${d.title}`, b: t('Quick reminder'), color: '#5A52F2' });
+      items.push({ at, k: 'misc', who: d.assignedTo || r.owner, done: !!d.done, doneAt: d.doneAt || null, a: d.title, b: t('Quick reminder'), color: '#FF5A1F' });
     } else if ((d.mod === 'bill' || d.mod === 'finance') && d.due === ds && !d.done) {
       const at = new Date(`${ds}T10:00:00`).getTime();
-      items.push({ at, k: 'bill', who: d.assignedTo || r.owner, done: false, a: `⚡ ${d.name}${d.amount ? ' · ₹' + d.amount : ''}`, b: d.mod === 'finance' ? t('Finance / EMI') : t('Bill due today'), color: '#A86410' });
+      items.push({ at, k: 'bill', who: d.assignedTo || r.owner, done: false, a: `${d.name}${d.amount ? ' · ₹' + d.amount : ''}`, b: d.mod === 'finance' ? t('Finance / EMI') : t('Bill due today'), color: '#111111' });
     } else if (d.mod === 'todo' && d.date === ds) {
       const at = new Date(`${ds}T${d.time || '09:30'}:00`).getTime();
-      items.push({ at, k: 'todo', who: r.owner, done: !!d.done, a: `✓ ${d.title}`, b: t('To-do'), color: '#5A52F2' });
+      items.push({ at, k: 'todo', who: r.owner, done: !!d.done, a: d.title, b: t('To-do'), color: '#FF5A1F' });
     }
   }
 

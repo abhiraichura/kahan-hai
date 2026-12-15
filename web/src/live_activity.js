@@ -1,6 +1,6 @@
 // Compact Daylight Liquid Glass Live Activity Cards + Frosted Live Pill + Capacitor ActivityKit Bridge
 import { S, firstName } from './state.js';
-import { icon } from './ui.js';
+import { svgIcon } from './art/icons.js';
 import { t } from './i18n.js';
 import { esc, clockShort, clock, ago } from './util.js';
 import * as D from './data.js';
@@ -8,12 +8,12 @@ import * as C from './care.js';
 import * as J from './journey.js';
 
 const TONES = {
-  med:    { ic: 'pill',   tone: 'rose',  ac: '#C44536', ac2: '#E06D5F', aura: '#FCE4DF', ring: 'rgba(196,69,54,.16)',  txt: '#C44536' },
-  errand: { ic: 'bag',    tone: 'teal',  ac: '#166B58', ac2: '#29967D', aura: '#DCF3EE', ring: 'rgba(22,107,88,.16)',  txt: '#166B58' },
-  bill:   { ic: 'wallet', tone: 'amber', ac: '#A86410', ac2: '#D98A2B', aura: '#FBF0D9', ring: 'rgba(168,100,16,.16)', txt: '#A86410' },
-  pet:    { ic: 'heart',  tone: 'green', ac: '#166B58', ac2: '#29967D', aura: '#DCF3EE', ring: 'rgba(22,107,88,.16)',  txt: '#166B58' },
-  misc:   { ic: 'bell',   tone: 'lav',   ac: '#5A52F2', ac2: '#7A73FA', aura: '#ECEBFF', ring: 'rgba(90,82,242,.16)',  txt: '#5A52F2' },
-  journey:{ ic: 'plane',  tone: 'lav',   ac: '#5A52F2', ac2: '#7A73FA', aura: '#ECEBFF', ring: 'rgba(90,82,242,.16)',  txt: '#5A52F2' },
+  med:     { ic: 'meds',     ac: '#FF5A1F', ac2: '#FF8238', aura: '#FFF1E6', ring: 'rgba(255,90,31,.16)', txt: '#E0440D' },
+  errand:  { ic: 'errands',  ac: '#FF5A1F', ac2: '#FF8238', aura: '#FFF1E6', ring: 'rgba(255,90,31,.16)', txt: '#E0440D' },
+  bill:    { ic: 'bills',    ac: '#FF5A1F', ac2: '#FF8238', aura: '#FFF1E6', ring: 'rgba(255,90,31,.16)', txt: '#E0440D' },
+  pet:     { ic: 'pets',     ac: '#FF5A1F', ac2: '#FF8238', aura: '#FFF1E6', ring: 'rgba(255,90,31,.16)', txt: '#E0440D' },
+  misc:    { ic: 'misc',     ac: '#FF5A1F', ac2: '#FF8238', aura: '#FFF1E6', ring: 'rgba(255,90,31,.16)', txt: '#E0440D' },
+  journey: { ic: 'journeys', ac: '#FF5A1F', ac2: '#FF8238', aura: '#FFF1E6', ring: 'rgba(255,90,31,.16)', txt: '#E0440D' },
 };
 
 export function getActiveLiveCards() {
@@ -197,14 +197,14 @@ export function renderSwiggyLiveDeck(cards = getActiveLiveCards()) {
     const sAttrs = Object.entries(c.secData || {}).map(([k, v]) => `data-${k}="${esc(String(v))}"`).join(' ');
     return `<div class="kh-live-card ${single ? 'single' : ''}" style="--la-ac:${th.ac};--la-ac2:${th.ac2};--la-aura:${th.aura};--la-ring:${th.ring};--la-txt:${th.txt};${c.snoozed ? 'opacity:.84' : ''}">
       <div class="row2" style="align-items:center;gap:10px">
-        <span class="ib ${th.tone}" style="width:34px;height:34px;border-radius:11px;flex-shrink:0">${icon(c.snoozed ? 'clock' : th.ic, 16, 2.2)}</span>
+        <span class="ib ${th.tone}" style="width:34px;height:34px;border-radius:11px;flex-shrink:0">${svgIcon(c.snoozed ? 'clock' : th.ic, 17, 2.1)}</span>
         <div style="min-width:0;flex:1">
           <div class="kh-live-ey">${esc(c.eyebrow)}</div>
           <div class="kh-live-title">${esc(c.title)}</div>
           <div class="kh-live-sub">${esc(c.sub)}</div>
         </div>
         <div class="row" style="gap:5px;flex-shrink:0">
-          <button class="kh-live-btn-pri" data-a="${esc(c.act)}" ${dAttrs} type="button">${icon('check', 12, 2.7)}${esc(c.cta)}</button>
+          <button class="kh-live-btn-pri" data-a="${esc(c.act)}" ${dAttrs} type="button">${svgIcon('check', 13, 2.6)}${esc(c.cta)}</button>
           ${c.secCta ? `<button class="kh-live-btn-sec" data-a="${esc(c.secAct)}" ${sAttrs} type="button">${esc(c.secCta)}</button>` : ''}
         </div>
       </div>
@@ -217,9 +217,9 @@ export function renderSwiggyLiveDeck(cards = getActiveLiveCards()) {
 export function renderDynamicIslandPill() {
   const sos = C.sosActive();
   if (sos) {
-    return `<button type="button" class="kh-island-pill" data-a="goto" data-to="emergency" style="--la-ac:#E11D48;--la-ring:rgba(225,29,72,.45);--la-aura:rgba(244,63,94,.22);--la-txt:#BE123C">
-      <span class="kh-island-dot" style="background:#E11D48"></span>
-      <span class="kh-island-txt">🚨 ${esc(t('LIVE SOS · {n}', { n: sos.whoName || t('Family') }))}</span>
+    return `<button type="button" class="kh-island-pill" data-a="goto" data-to="emergency" style="--la-ac:#FF5A1F;--la-ring:rgba(255,90,31,.45);--la-aura:#FFF1E6;--la-txt:#111111">
+      <span class="kh-island-dot" style="background:#FF5A1F"></span>
+      <span class="kh-island-txt">${esc(t('LIVE SOS · {n}', { n: sos.whoName || t('Family') }))}</span>
       <span class="kh-island-tag">${esc(t('Respond'))}</span>
     </button>`;
   }

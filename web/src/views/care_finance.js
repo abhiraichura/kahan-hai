@@ -61,8 +61,8 @@ views.finances = () => {
           <div style="margin-top:3px">${statusBadge(f)}</div>
         </div>
       </div>
-      ${hasTenure ? `<div style="margin-top:8px"><div class="row2 cp"><span>${esc(t('EMI {p}/{t}', { p: f.emisPaid || 0, t: f.emisTotal }))}</span><span>${pct}%</span></div><div style="height:5px;border-radius:3px;background:#ECEBFF;margin-top:4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#5A52F2;border-radius:3px"></div></div></div>` : ''}
-      ${lastPaid || f.note ? `<div class="cp" style="margin-top:6px;color:${lastPaid ? '#166B58' : 'var(--ink2)'}">${esc([lastPaid ? t('Last paid {d}', { d: C.fmtDate(lastPaid.at) }) : '', f.note].filter(Boolean).join(' · '))}</div>` : ''}
+      ${hasTenure ? `<div style="margin-top:8px"><div class="row2 cp"><span>${esc(t('EMI {p}/{t}', { p: f.emisPaid || 0, t: f.emisTotal }))}</span><span>${pct}%</span></div><div style="height:5px;border-radius:3px;background:#FFF1E6;margin-top:4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#FF5A1F;border-radius:3px"></div></div></div>` : ''}
+      ${lastPaid || f.note ? `<div class="cp" style="margin-top:6px;color:${lastPaid ? '#FF5A1F' : 'var(--ink2)'}">${esc([lastPaid ? t('Last paid {d}', { d: C.fmtDate(lastPaid.at) }) : '', f.note].filter(Boolean).join(' · '))}</div>` : ''}
       <div class="row" style="gap:8px;margin-top:10px">
         ${!f.done ? `<button class="btn s ac" data-a="finPay" data-id="${f.id}" type="button" style="flex:1">${icon('check', 15, 2.5)}${esc(t('Mark paid'))}</button>` : ''}
         ${(f.paid?.length || f.done) ? `<button class="btn s g" data-a="finUndo" data-id="${f.id}" type="button">${esc(t('Undo paid'))}</button>` : ''}

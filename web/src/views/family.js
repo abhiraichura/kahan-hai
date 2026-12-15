@@ -101,7 +101,7 @@ views.family = () => {
       ${ms.map((m) => {
         const st = statusOf(m), c = colorOf(m);
         return `<button type="button" class="kh-pill-stat" data-a="famCardView" data-id="${m.id}" style="padding:5px 12px 5px 6px">
-          <span style="position:relative;width:28px;height:28px;border-radius:50%;background:${c.bg};color:${c.fg};display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800">${esc((m.name || '?')[0].toUpperCase())}<i style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:50%;border:1.5px solid #fff;background:${st.dot ? '#10B981' : '#94A3B8'}"></i></span>
+          <span style="position:relative;width:28px;height:28px;border-radius:50%;background:${c.bg};color:${c.fg};display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800">${esc((m.name || '?')[0].toUpperCase())}<i style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:50%;border:1.5px solid #fff;background:${st.dot ? '#FF5A1F' : '#94A3B8'}"></i></span>
           <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.15"><span style="font-size:12.5px;font-weight:700">${esc(m.id === S.me.id ? t('You') : m.name.split(' ')[0])}</span><span style="font-size:10.5px;font-weight:600;color:var(--kh-ink2)">${esc(st.text)}</span></span>
         </button>`;
       }).join('')}
@@ -111,7 +111,7 @@ views.family = () => {
   } else if (ftab === 'map') {
     headerRight = `<button class="btn s ac" data-a="lrAddOpen" type="button">${icon('plus', 15, 2.3)}${esc(t('Place alert'))}</button>`;
     const mapCard = `<div class="gl card" style="margin:14px 22px 0;padding:0;overflow:hidden;border-radius:28px">
-      <div id="kh_live_map" style="height:290px;width:100%;position:relative;background:#EDE9F6"></div>
+      <div id="kh_live_map" style="height:290px;width:100%;position:relative;background:#FFF7F0"></div>
       <div style="padding:12px 15px">
         <div class="row2">
           <div style="min-width:0;flex:1">
@@ -183,7 +183,7 @@ views.family = () => {
             ...activeLocRems,
             ...actJourneys.flatMap((j) => {
               const f = J.fuseJourneyState(j);
-              return f.finalLeg?.toLat != null ? [{ id: 'jrn_' + j.id, lat: f.finalLeg.toLat, lng: f.finalLeg.toLng, placeName: `🧭 ${j.travelerName} → ${f.finalLeg.to}`, title: f.storySentence }] : [];
+              return f.finalLeg?.toLat != null ? [{ id: 'jrn_' + j.id, lat: f.finalLeg.toLat, lng: f.finalLeg.toLng, placeName: `${j.travelerName} → ${f.finalLeg.to}`, title: f.storySentence }] : [];
             }),
           ],
           onSelect: (key) => {
@@ -258,7 +258,7 @@ sheets.lrAdd = () => {
         <button class="btn s g" data-a="lrUseHere" type="button">${icon('pin', 15, 2)}${esc(t('Here'))}</button>
       </div>
       ${results.length ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">${results.map((r, i) => `<button type="button" class="thing gl" data-a="lrPickPlace" data-i="${i}" style="padding:9px 12px"><span class="ib amber" style="width:32px;height:32px;border-radius:10px">${icon('pin', 16, 2)}</span><span class="tt"><div class="t2" style="font-size:14.5px">${esc(r.name)}</div><div class="cp">${esc(r.area || `${r.lat}, ${r.lng}`)}</div></span></button>`).join('')}</div>` : ''}
-      ${hasCoords ? `<div class="cp" style="margin-top:6px;color:#166B58;font-weight:600">✓ ${esc(F('lr_place', 'Selected spot'))}${F('lr_area') ? ` (${esc(F('lr_area'))})` : ''} · ${esc(F('lr_lat'))}, ${esc(F('lr_lng'))}</div>` : ''}
+      ${hasCoords ? `<div class="cp" style="margin-top:6px;color:#FF5A1F;font-weight:600">✓ ${esc(F('lr_place', 'Selected spot'))}${F('lr_area') ? ` (${esc(F('lr_area'))})` : ''} · ${esc(F('lr_lat'))}, ${esc(F('lr_lng'))}</div>` : ''}
     </div>
     <div class="grid2">
       ${field(t('Alert radius'), select('lr_rad', [['100', '100 m'], ['200', '200 m'], ['350', '350 m'], ['500', '500 m']], '200'))}

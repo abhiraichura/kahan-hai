@@ -4,6 +4,7 @@ import { A, views, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeShe
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import { progressHeroCard } from '../art/orbital.js';
+import { svgIcon } from '../art/icons.js';
 import * as C from '../care.js';
 import * as LF from '../life.js';
 
@@ -32,12 +33,12 @@ views.projects = () => {
     const pct = tks.length ? Math.round((dc / tks.length) * 100) : 0;
     const spent = tks.reduce((s, x) => s + (x.done || x.spentLogged ? (+x.cost || 0) : 0), 0);
     const budgetBar = p.budget
-      ? `<div class="cp" style="margin-top:6px;font-size:12px">💰 ${esc(t('Budget'))}: <b>${C.money(spent)}</b> / ${C.money(p.budget)}</div>`
+      ? `<div class="cp" style="margin-top:6px;font-size:12px">${esc(t('Budget'))}: <b>${C.money(spent)}</b> / ${C.money(p.budget)}</div>`
       : '';
     return `<div class="gl card" style="padding:15px 16px;${p.archived ? 'opacity:.68' : ''}">
       <div class="row2" style="align-items:flex-start">
         <button type="button" data-a="prEdit" data-id="${p.id}" style="flex:1;text-align:left;min-width:0;background:none;border:0;padding:0;cursor:pointer">
-          <div class="t2" style="font-size:16.5px">${esc(p.emoji || '📋')} ${esc(p.title)}</div>
+          <div class="t2" style="font-size:16.5px">${esc('')} ${esc(p.title)}</div>
           <div class="cp" style="margin-top:2px;font-size:12px">${esc([p.due ? `${t('Target')} ${C.fmtDate(p.due)}` : '', p.scope === 'me' ? t('Only you') : t('Family'), `${dc}/${tks.length} ${t('steps')}`].filter(Boolean).join(' · '))}</div>
         </button>
         <div class="row" style="gap:5px">
@@ -46,7 +47,7 @@ views.projects = () => {
         </div>
       </div>
       ${budgetBar}
-      <div class="kh-bar" style="height:6px;margin-top:8px"><div class="kh-bar-fill" style="width:${pct}%;background:linear-gradient(90deg,#726AF8,#5A52F2)"></div></div>
+      <div class="kh-bar" style="height:6px;margin-top:8px"><div class="kh-bar-fill" style="width:${pct}%;background:linear-gradient(90deg,#FF8238,#FF5A1F)"></div></div>
       ${tks.length ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:7px">${tks.map((tk) => `<div class="row2" style="gap:8px;padding-top:7px;border-top:1px solid var(--hair)">
         <button type="button" class="tick ${tk.done ? 'on' : ''}" data-a="prTaskTog" data-pid="${p.id}" data-tid="${tk.id}" style="width:24px;height:24px">${icon('check', 12, 2.7)}</button>
         <div style="flex:1;min-width:0">
@@ -76,10 +77,10 @@ views.projects = () => {
 
 sheets.prForm = (sh) => {
   const ed = sh.id && LF.projectById(sh.id);
-  const em = F('prf_em', '📋');
+  const em = F('prf_em', 'projects');
   return sheetFrame(`<div class="row2"><div class="t1">${esc(ed ? t('Edit project') : t('New mini-project'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
     ${field(t('Project name'), input('prf_title', { ph: t('Kitchen painting, Goa trip, School admission…'), enter: 'prSave' }))}
-    <div class="fld"><span class="lbl">${esc(t('Icon'))}</span><div class="stripe" style="margin-top:6px">${['📋', '🏡', '✈️', '🎉', '🎓', '🛠️', '🛍️', '🚗'].map((x) => `<button type="button" class="chip ${em === x ? 'on' : ''}" data-a="pick" data-k="prf_em" data-v="${x}" style="font-size:16px;padding:0 11px">${x}</button>`).join('')}</div></div>
+    <div class="fld"><span class="lbl">${esc(t('Icon'))}</span><div class="stripe" style="margin-top:6px">${['projects', 'home', 'flight', 'festivals', 'book', 'upkeep', 'shopping', 'car'].map((x) => `<button type="button" class="chip ${em === x ? 'on' : ''}" data-a="pick" data-k="prf_em" data-v="${x}" style="width:38px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center">${svgIcon(x, 16, 2)}</button>`).join('')}</div></div>
     <div class="grid2">${field(t('Target date (optional)'), `<input class="inp" id="f_prf_due" data-f="prf_due" type="date" value="${esc(F('prf_due', ''))}">`)}${field(t('Budget (₹, optional)'), input('prf_bud', { type: 'number', inputmode: 'decimal', ph: '15000' }))}</div>
     <div class="fld"><span class="lbl">${esc(t('Who can see it?'))}</span><div style="margin-top:6px">${seg('prf_sc', [['family', t('All family')], ['me', t('Only me')]], 'family')}</div></div>
     ${field(t('Notes'), input('prf_note'))}
@@ -104,7 +105,7 @@ views.habits = () => {
   const sick = C.isSickMode();
 
   const hero = list.length ? progressHeroCard({
-    eyebrow: sick ? `🩹 ${t('Sick Day shield ON — streaks protected')}` : t('Daily rhythm'),
+    eyebrow: sick ? `${t('Sick Day shield ON — streaks protected')}` : t('Daily rhythm'),
     title: doneToday === list.length ? t('Every habit checked today!') : t('{a} of {b} habits done today', { a: doneToday, b: list.length }),
     subtitle: t('Small daily wins feed softly into your Home Pulse'),
     pct: Math.round((doneToday / Math.max(1, list.length)) * 100),
@@ -125,13 +126,13 @@ views.habits = () => {
           <div class="row2" style="gap:10px">
             <button type="button" class="tick ${isDone ? 'on' : ''}" data-a="hbToggle" data-id="${h.id}">${icon('check', 14, 2.7)}</button>
             <div style="flex:1;min-width:0">
-              <div class="t2" style="font-size:15px">${esc(h.emoji || '✨')} ${esc(h.title)}</div>
-              <div class="cp" style="font-size:11.5px;margin-top:2px">${esc([streak ? `🔥 ${streak}d ${t('streak')}` : t('Start streak today'), h.scope === 'family' ? t('Shared family') : t('Personal'), famUsers.length ? `${t('Done')}: ${famUsers.map((u) => firstName(u)).join(', ')}` : ''].filter(Boolean).join(' · '))}</div>
+              <div class="t2" style="font-size:15px">${esc('')} ${esc(h.title)}</div>
+              <div class="cp" style="font-size:11.5px;margin-top:2px">${esc([streak ? `${streak}d ${t('streak')}` : t('Start streak today'), h.scope === 'family' ? t('Shared family') : t('Personal'), famUsers.length ? `${t('Done')}: ${famUsers.map((u) => firstName(u)).join(', ')}` : ''].filter(Boolean).join(' · '))}</div>
             </div>
             <button class="gb" data-a="hbDel" data-id="${h.id}" type="button" style="width:30px;height:30px">${icon('trash', 14, 2)}</button>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--hair)">
-            ${dots.map((d) => `<span style="flex:1;height:8px;border-radius:999px;background:${d.done ? '#10B981' : d.isToday ? '#ECEBFF' : '#F1F2FA'};${d.isToday ? 'box-shadow:inset 0 0 0 1.5px #5A52F2' : ''}" title="${d.ds}"></span>`).join('')}
+            ${dots.map((d) => `<span style="flex:1;height:8px;border-radius:999px;background:${d.done ? '#FF5A1F' : d.isToday ? '#FFF1E6' : '#F1F2FA'};${d.isToday ? 'box-shadow:inset 0 0 0 1.5px #FF5A1F' : ''}" title="${d.ds}"></span>`).join('')}
           </div>
         </div>`;
       }).join('')}</div>`
@@ -146,10 +147,10 @@ views.habits = () => {
 };
 
 sheets.hbForm = () => {
-  const em = F('hbf_em', '💧');
+  const em = F('hbf_em', 'habits');
   return sheetFrame(`<div class="row2"><div class="t1">${esc(t('New habit'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
     ${field(t('Habit'), input('hbf_title', { ph: t('Drink 2L water, 20-min walk…'), enter: 'hbSave' }))}
-    <div class="fld"><span class="lbl">${esc(t('Icon'))}</span><div class="stripe" style="margin-top:6px">${['💧', '🚶', '📖', '📵', '🧘', '🥗', '😴', '🙏', '💪', '✍️'].map((x) => `<button type="button" class="chip ${em === x ? 'on' : ''}" data-a="pick" data-k="hbf_em" data-v="${x}" style="font-size:16px;padding:0 11px">${x}</button>`).join('')}</div></div>
+    <div class="fld"><span class="lbl">${esc(t('Icon'))}</span><div class="stripe" style="margin-top:6px">${['habits', 'walk', 'book', 'phone', 'sun', 'meals', 'clock', 'star', 'pulse', 'projects'].map((x) => `<button type="button" class="chip ${em === x ? 'on' : ''}" data-a="pick" data-k="hbf_em" data-v="${x}" style="width:38px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center">${svgIcon(x, 16, 2)}</button>`).join('')}</div></div>
     <div class="fld"><span class="lbl">${esc(t('Scope'))}</span><div style="margin-top:6px">${seg('hbf_sc', [['family', t('Shared family')], ['me', t('Only me')]], 'family')}</div></div>
     <div style="margin-top:16px">${btn(t('Save habit'), 'hbSave', { cls: 'w ac' })}</div>`);
 };
@@ -178,11 +179,11 @@ views.games = () => {
       for (let c = 0; c < 5; c++) {
         const ch = g[c] || '';
         const st = scored ? scored[c] : (ch ? 'typing' : '');
-        const style = st === 'hit' ? 'background:#10B981;color:#fff'
-          : st === 'near' ? 'background:#F59E0B;color:#fff'
+        const style = st === 'hit' ? 'background:#FF5A1F;color:#fff'
+          : st === 'near' ? 'background:#FF5A1F;color:#fff'
           : st === 'miss' ? 'background:#9499B0;color:#fff'
-          : st === 'typing' ? 'background:#ECEBFF;color:#5A52F2;box-shadow:inset 0 0 0 2px #5A52F2'
-          : 'background:#F4F4FB;color:#181A2A';
+          : st === 'typing' ? 'background:#FFF1E6;color:#FF5A1F;box-shadow:inset 0 0 0 2px #FF5A1F'
+          : 'background:#F4F4FB;color:#111111';
         cells.push(`<span style="aspect-ratio:1;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;${style}">${esc(ch)}</span>`);
       }
       rows.push(`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px">${cells.join('')}</div>`);
@@ -201,17 +202,17 @@ views.games = () => {
     const kbHtml = my.status === 'playing' ? `<div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
       ${kbRows.map((kr, rIdx) => `<div style="display:flex;justify-content:center;gap:4px">${rIdx === 2 ? `<button type="button" data-a="gmWSub" class="btn s ac" style="height:36px;padding:0 10px;font-size:11px;border-radius:10px !important">OK</button>` : ''}${kr.split('').map((ch) => {
         const ls = letterState[ch];
-        const bg = ls === 'hit' ? '#10B981;color:#fff' : ls === 'near' ? '#F59E0B;color:#fff' : ls === 'miss' ? '#CBD0E0;color:#6A6F85' : '#FFFFFF;color:#181A2A';
+        const bg = ls === 'hit' ? '#FF5A1F;color:#fff' : ls === 'near' ? '#FF5A1F;color:#fff' : ls === 'miss' ? '#CBD0E0;color:#5C5C5C' : '#FFFFFF;color:#111111';
         return `<button type="button" data-a="gmWKey" data-k="${ch}" style="flex:1;max-width:32px;height:36px;border:0;border-radius:10px;font-size:13px;font-weight:800;background:${bg};box-shadow:0 2px 6px rgba(28,32,68,.07);cursor:pointer">${ch}</button>`;
       }).join('')}${rIdx === 2 ? `<button type="button" data-a="gmWBack" class="btn s g" style="height:36px;padding:0 10px;font-size:13px;border-radius:10px !important">⌫</button>` : ''}</div>`).join('')}
     </div>` : `<div class="kh-soft-confirm" style="margin:12px 0 0">
-      <span>${my.status === 'won' ? `🎉 ${esc(t('Solved in {n}/6!', { n: my.guesses.length }))}` : `💡 ${esc(t('Today’s word was {w}', { w: ans }))}`}</span>
+      <span>${my.status === 'won' ? `${esc(t('Solved in {n}/6!', { n: my.guesses.length }))}` : `${esc(t('Today’s word was {w}', { w: ans }))}`}</span>
       <button class="btn s ac" data-a="gmWShare" type="button" style="height:32px;padding:0 12px;font-size:12px">${esc(t('Share in Chat'))}</button>
     </div>`;
 
     const boardPlayers = Object.values(wdoc.players || {});
     const lbHtml = boardPlayers.length ? `<div class="sec"><div class="t2">${esc(t('Family scores today'))}</div></div>
-      <div class="px" style="display:flex;flex-direction:column;gap:7px">${boardPlayers.map((pl) => `<div class="gl card s row2" style="padding:10px 14px"><span class="t2" style="font-size:14px">${esc(pl.name)}</span>${pill(pl.status === 'won' ? `${pl.guesses.length}/6 🟩` : pl.status === 'lost' ? 'X/6' : `${pl.guesses.length}/6…`, pl.status === 'won' ? 'ok' : 'ac')}</div>`).join('')}</div>` : '';
+      <div class="px" style="display:flex;flex-direction:column;gap:7px">${boardPlayers.map((pl) => `<div class="gl card s row2" style="padding:10px 14px"><span class="t2" style="font-size:14px">${esc(pl.name)}</span>${pill(pl.status === 'won' ? `${pl.guesses.length}/6 ` : pl.status === 'lost' ? 'X/6' : `${pl.guesses.length}/6…`, pl.status === 'won' ? 'ok' : 'ac')}</div>`).join('')}</div>` : '';
 
     body = `<div class="gl card" style="margin:12px 22px 0;padding:15px">
       <div class="row2" style="margin-bottom:10px"><div class="lbl">${esc(t('Daily 5-letter family word'))}</div><span class="cp">${esc(C.fmtDate(ds))}</span></div>
@@ -224,7 +225,7 @@ views.games = () => {
     const answers = Object.values(pdoc.answers || {}).sort((a, b) => (b.at || 0) - (a.at || 0));
     const myAns = pdoc.answers?.[S.me?.id]?.text || '';
     body = `<div class="kh-hero kh-hero-lav" style="margin-top:12px">
-        <div class="lbl">💬 ${esc(t('Today’s family question'))}</div>
+        <div class="lbl">${esc(t('Today’s family question'))}</div>
         <div class="t1" style="font-size:19px;margin-top:4px;line-height:1.3">${esc(t(q))}</div>
         <div class="row" style="gap:8px;margin-top:12px">
           <div style="flex:1">${input('gm_ans', { def: myAns, ph: t('Write your 1-line answer…'), enter: 'gmPromptSave' })}</div>
@@ -232,7 +233,7 @@ views.games = () => {
         </div>
       </div>
       <div class="sec"><div class="t2">${esc(t('Family answers ({n})', { n: answers.length }))}</div>${answers.length ? `<button class="btn s g" data-a="gmPromptShare" type="button" style="height:29px;padding:0 11px;font-size:11.5px">${esc(t('Share to Chat'))}</button>` : ''}</div>
-      <div class="px" style="display:flex;flex-direction:column;gap:9px">${answers.length ? answers.map((a) => `<div class="gl card s" style="padding:12px 15px"><div class="cp" style="font-weight:800;color:#5A52F2;font-size:12px">${esc(a.name)}</div><div class="t2" style="font-size:14.5px;margin-top:3px">${esc(a.text)}</div></div>`).join('') : `<div class="gl card s"><div class="cp">${esc(t('Be the first to answer today’s prompt!'))}</div></div>`}</div>`;
+      <div class="px" style="display:flex;flex-direction:column;gap:9px">${answers.length ? answers.map((a) => `<div class="gl card s" style="padding:12px 15px"><div class="cp" style="font-weight:800;color:#FF5A1F;font-size:12px">${esc(a.name)}</div><div class="t2" style="font-size:14.5px;margin-top:3px">${esc(a.text)}</div></div>`).join('') : `<div class="gl card s"><div class="cp">${esc(t('Be the first to answer today’s prompt!'))}</div></div>`}</div>`;
   } else {
     const ttt = LF.tttDoc();
     const vsBot = !!F('gm_bot', false);
@@ -241,12 +242,12 @@ views.games = () => {
       <div class="row2" style="margin-bottom:12px">
         <div><div class="lbl">⭕ ${esc(t('Family Tic-Tac-Toe'))}</div><div class="t2" style="font-size:16px;margin-top:2px">${esc(statusTxt)}</div></div>
         <div class="row" style="gap:6px">
-          <button class="chip ${vsBot ? 'on' : ''}" data-a="gmTttBot" type="button" style="height:29px;padding:0 10px;font-size:11.5px">${vsBot ? '🤖 Bot ON' : '👨‍👩‍👧 Family'}</button>
+          <button class="chip ${vsBot ? 'on' : ''}" data-a="gmTttBot" type="button" style="height:29px;padding:0 10px;font-size:11.5px">${vsBot ? 'Bot ON' : '‍‍Family'}</button>
           <button class="btn s g" data-a="gmTttReset" type="button" style="height:29px;padding:0 10px;font-size:11.5px">${esc(t('New'))}</button>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:250px;margin:0 auto">
-        ${(ttt.board || Array(9).fill('')).map((v, i) => `<button type="button" data-a="gmTttMove" data-i="${i}" style="aspect-ratio:1;border:0;border-radius:18px;font-size:32px;font-weight:900;background:${v === 'X' ? '#ECEBFF' : v === 'O' ? '#FCE4DF' : '#F4F4FB'};color:${v === 'X' ? '#5A52F2' : '#C44536'};cursor:pointer">${esc(v)}</button>`).join('')}
+        ${(ttt.board || Array(9).fill('')).map((v, i) => `<button type="button" data-a="gmTttMove" data-i="${i}" style="aspect-ratio:1;border:0;border-radius:18px;font-size:32px;font-weight:900;background:${v === 'X' ? '#FFF1E6' : v === 'O' ? '#FFF1E6' : '#F4F4FB'};color:${v === 'X' ? '#FF5A1F' : '#111111'};cursor:pointer">${esc(v)}</button>`).join('')}
       </div>
     </div>`;
   }
@@ -281,7 +282,7 @@ views.calendar = () => {
     const isSel = ds === selDay;
     const isTod = ds === today;
     const busy = evs.length >= 3;
-    cells.push(`<button type="button" data-a="pick" data-k="cal_day" data-v="${ds}" class="cald ${isTod ? 'tod' : ''} ${busy ? 'mg' : evs.length ? 'ok' : ''}" style="height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;${isSel ? 'background:#5A52F2 !important;color:#fff !important' : ''}">
+    cells.push(`<button type="button" data-a="pick" data-k="cal_day" data-v="${ds}" class="cald ${isTod ? 'tod' : ''} ${busy ? 'mg' : evs.length ? 'ok' : ''}" style="height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;${isSel ? 'background:#FF5A1F !important;color:#fff !important' : ''}">
       <span style="font-size:13px">${d}</span>
       ${evs.length ? `<span style="font-size:9px;opacity:.85">${'•'.repeat(Math.min(3, evs.length))}</span>` : ''}
     </button>`);
@@ -289,7 +290,7 @@ views.calendar = () => {
 
   const dayEvents = byDay[selDay] || [];
   const conflictCard = conflicts.length
-    ? `<div class="kh-soft-warn-card"><div class="lbl" style="color:#C44536">⚠️ ${esc(t('Busy / conflicting days ({n})', { n: conflicts.length }))}</div><div class="stripe" style="margin-top:8px">${conflicts.slice(0, 5).map((cf) => `<button type="button" class="chip" data-a="pick" data-k="cal_day" data-v="${cf.ds}" style="height:29px;padding:0 10px;font-size:11.5px">${esc(C.fmtDate(cf.ds))} · ${esc(cf.reason)}</button>`).join('')}</div></div>`
+    ? `<div class="kh-soft-warn-card"><div class="lbl" style="color:#111111">${esc(t('Busy / conflicting days ({n})', { n: conflicts.length }))}</div><div class="stripe" style="margin-top:8px">${conflicts.slice(0, 5).map((cf) => `<button type="button" class="chip" data-a="pick" data-k="cal_day" data-v="${cf.ds}" style="height:29px;padding:0 10px;font-size:11.5px">${esc(C.fmtDate(cf.ds))} · ${esc(cf.reason)}</button>`).join('')}</div></div>`
     : `<div class="kh-soft-confirm"><span>✓ ${esc(t('No schedule clashes this month'))}</span></div>`;
 
   return {
@@ -307,7 +308,7 @@ views.calendar = () => {
           <div class="cal7" style="display:grid;grid-template-columns:repeat(7,1fr)">${cells.join('')}</div>
         </div>`
       + `<div class="sec"><div class="t2">${esc(C.fmtDate(selDay))}</div><span class="cp">${dayEvents.length} ${esc(t('events'))}</span></div>`
-      + `<div class="px" style="display:flex;flex-direction:column;gap:8px">${dayEvents.length ? dayEvents.map((e) => `<button type="button" data-a="goto" data-to="${e.to}" class="gl card s row2" style="padding:12px 14px;text-align:left"><div class="row" style="gap:10px;min-width:0;flex:1"><span style="font-size:19px">${e.ic}</span><div style="min-width:0"><div class="t2" style="font-size:14.5px">${esc(e.title)}</div><div class="cp" style="font-size:12px">${esc(e.sub)}</div></div></div>${icon('chev', 16, 2)}</button>`).join('') : `<div class="gl card s"><div class="cp">${esc(t('Nothing scheduled on this day.'))}</div></div>`}</div>`,
+      + `<div class="px" style="display:flex;flex-direction:column;gap:8px">${dayEvents.length ? dayEvents.map((e) => `<button type="button" data-a="goto" data-to="${e.to}" class="gl card s row2" style="padding:12px 14px;text-align:left"><div class="row" style="gap:10px;min-width:0;flex:1"><span class="ib" style="width:30px;height:30px;border-radius:10px">${svgIcon(e.ic || 'calendar', 15, 2)}</span><div style="min-width:0"><div class="t2" style="font-size:14.5px">${esc(e.title)}</div><div class="cp" style="font-size:12px">${esc(e.sub)}</div></div></div>${icon('chev', 16, 2)}</button>`).join('') : `<div class="gl card s"><div class="cp">${esc(t('Nothing scheduled on this day.'))}</div></div>`}</div>`,
   };
 };
 
@@ -316,10 +317,10 @@ views.calendar = () => {
 // =========================================================================
 Object.assign(A, {
   // Projects
-  prAdd: () => { resetF({ ...S.ui.f, prf_title: '', prf_em: '📋', prf_due: '', prf_bud: '', prf_sc: 'family', prf_note: '' }); openSheet('prForm'); },
+  prAdd: () => { resetF({ ...S.ui.f, prf_title: '', prf_em: 'projects', prf_due: '', prf_bud: '', prf_sc: 'family', prf_note: '' }); openSheet('prForm'); },
   prEdit: (d) => {
     const p = LF.projectById(d.id); if (!p) return;
-    resetF({ ...S.ui.f, prf_title: p.title, prf_em: p.emoji || '📋', prf_due: p.due || '', prf_bud: p.budget != null ? String(p.budget) : '', prf_sc: p.scope || 'family', prf_note: p.note || '' });
+    resetF({ ...S.ui.f, prf_title: p.title, prf_em: '', prf_due: p.due || '', prf_bud: p.budget != null ? String(p.budget) : '', prf_sc: p.scope || 'family', prf_note: p.note || '' });
     openSheet('prForm', { id: p.id });
   },
   prSave: async () => {
@@ -327,7 +328,7 @@ Object.assign(A, {
     if (!title) { toast(t('Enter a project name')); return; }
     const id = S.ui.sheet?.id || null;
     closeSheet();
-    await LF.saveProject(id, { title, emoji: F('prf_em', '📋'), due: F('prf_due', ''), budget: F('prf_bud', ''), scope: F('prf_sc', 'family'), note: F('prf_note', '') });
+    await LF.saveProject(id, { title, emoji: F('prf_em', 'projects'), due: F('prf_due', ''), budget: F('prf_bud', ''), scope: F('prf_sc', 'family'), note: F('prf_note', '') });
     toast(t('Project saved'));
   },
   prDel: async (d) => {
@@ -359,16 +360,16 @@ Object.assign(A, {
   },
 
   // Habits
-  hbAdd: () => { resetF({ ...S.ui.f, hbf_title: '', hbf_em: '💧', hbf_sc: 'family' }); openSheet('hbForm'); },
+  hbAdd: () => { resetF({ ...S.ui.f, hbf_title: '', hbf_em: 'habits', hbf_sc: 'family' }); openSheet('hbForm'); },
   hbQuickAdd: async (d) => {
-    const id = await LF.saveHabit(null, { title: d.title, emoji: d.em || '✨', scope: 'family' });
+    const id = await LF.saveHabit(null, { title: d.title, emoji: d.em || '', scope: 'family' });
     undoToast(t('Habit added'), () => C.delCare(id));
   },
   hbSave: async () => {
     const title = F('hbf_title', '').trim();
     if (!title) return;
     closeSheet();
-    await LF.saveHabit(null, { title, emoji: F('hbf_em', '💧'), scope: F('hbf_sc', 'family') });
+    await LF.saveHabit(null, { title, emoji: F('hbf_em', 'habits'), scope: F('hbf_sc', 'family') });
     toast(t('Habit saved'));
   },
   hbToggle: async (d) => {
@@ -405,7 +406,7 @@ Object.assign(A, {
   gmPromptShare: async () => {
     const ds = C.todayStr(), q = LF.dailyFamilyPrompt(ds);
     const ans = Object.values(LF.promptDoc(ds).answers || {}).map((a) => `• ${a.name}: ${a.text}`).join('\n');
-    await sendMsg({ k: 'text', t: `💬 ${q}\n${ans}` }).catch(() => {});
+    await sendMsg({ k: 'text', t: `${q}\n${ans}` }).catch(() => {});
     toast(t('Shared answers to Family Chat!'));
   },
   gmTttBot: () => { setF('gm_bot', !F('gm_bot', false)); emit(); },

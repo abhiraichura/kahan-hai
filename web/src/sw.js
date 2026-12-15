@@ -53,6 +53,7 @@ function inferCategory(p, d) {
   if (id.startsWith('crem_care_bm_') || id.startsWith('crem_care_bv_')) return 'baby';
   if (id.startsWith('crem_sos_')) return 'emergency';
   if (id.startsWith('crem_jrn_')) return 'journey';
+  if (id === 'crem_daily_plan_11pm') return 'plan_day';
   if (p.k === 'memory') return 'memory';
   return 'own';
 }
@@ -72,6 +73,7 @@ function targetRoute(p, d) {
   if (cat === 'baby') return '/#/baby';
   if (cat === 'emergency') return '/#/emergency';
   if (cat === 'journey') return d?.journeyId ? '/#/journey/' + d.journeyId : '/#/family';
+  if (cat === 'plan_day') return '/#/home?plan=1';
   if (p.t === 'due' && p.k === 'memory') return '/#/mem/' + p.id;
   if (p.k === 'care') return '/#/care';
   if (p.t === 'due' || p.t === 'rem_set') return '/#/home?notif=' + encodeURIComponent(p.id || '1');
@@ -143,8 +145,9 @@ function formatReminder(cat, d, p, sender, names = {}) {
     misc: 'Quick reminder',
     pet: 'Pet care reminder',
     baby: 'Maternity & baby care',
-    emergency: '🚨 EMERGENCY SOS',
+    emergency: 'EMERGENCY SOS',
     journey: 'Family Journey update',
+    plan_day: 'Plan tomorrow',
     water: 'Water reminder',
     call: sender ? `Call ${sender}` : 'Call reminder',
   };
@@ -164,6 +167,7 @@ function formatReminder(cat, d, p, sender, names = {}) {
     baby: 'Open Maternity & baby care to view details.',
     emergency: 'Tap immediately to open live map, chat & ER details.',
     journey: 'Open Loci to view the live journey timeline.',
+    plan_day: 'Tap to add tomorrow’s tasks, errands & reminders.',
   };
   let title = titleByCat[cat] || (sender && p.o !== p._me ? `Reminder from ${sender}` : 'Loci · Live');
   const baseBody = text || fallbackBodyByCat[cat] || (sender ? `From ${sender} — tap to view.` : 'Tap to view details.');
@@ -172,7 +176,7 @@ function formatReminder(cat, d, p, sender, names = {}) {
     title = `What happened? · ${title}`;
     body = `Still undone: ${baseBody}. Tap to delay 1–2d, pass to family, drop, or mark done.`;
   } else if (p.delegated && sender) {
-    title = `🤝 ${sender} passed this to you`;
+    title = `${sender} passed this to you`;
   }
   return { title, body, image: bannerForCat(cat) };
 }
@@ -234,20 +238,20 @@ async function describe(p) {
           ? await k.kr.openHome(p.h, p.ver, p.ct, 'msg', p.id)
           : await k.kr.openHomeAny(p.h, p.ct, 'msg', p.id);
         const cleanMsg = (s) => String(s || '')
-          .replace(/(?:🗺️\s*)?(?:Open\s+Google\s+Maps\s*:?\s*)?https?:\/\/(?:www\.)?(?:google\.com\/maps|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps)\S*/gi, '🗺️ Open Google Maps')
-          .replace(/(?:🧭\s*)?(?:Live\s+(?:link|map(?:\s*&\s*ETA)?(?:\s*\(no app needed\))?)\s*:?\s*)?https?:\/\/\S*\/w\/[A-Za-z0-9_-]+\S*/gi, '🧭 Live Link')
+          .replace(/(?:\s*)?(?:Open\s+Google\s+Maps\s*:?\s*)?https?:\/\/(?:www\.)?(?:google\.com\/maps|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps)\S*/gi, 'Open Google Maps')
+          .replace(/(?:\s*)?(?:Live\s+(?:link|map(?:\s*&\s*ETA)?(?:\s*\(no app needed\))?)\s*:?\s*)?https?:\/\/\S*\/w\/[A-Za-z0-9_-]+\S*/gi, 'Live Link')
           .replace(/https?:\/\/\S+/gi, 'Open Link')
           .replace(/\s+/g, ' ').trim();
         const body = d.k === 'text' ? cleanMsg(d.t)
-          : d.k === 'voice' ? '🎤 Voice note'
-          : d.k === 'photo' ? (d.viewOnce ? '① View once photo' : (d.cap ? `📷 ${cleanMsg(d.cap)}` : '📷 Sent a photo'))
-          : d.k === 'file' ? `📄 ${d.name || 'Document'}`
-          : d.k === 'poll' ? `📊 Poll: ${d.q || ''}`
-          : d.k === 'loc' ? `📍 ${d.place || 'Shared a location'}`
-          : d.k === 'contact' ? `👤 Contact: ${d.name || ''}`
-          : d.k === 'thing' ? `📦 ${d.name || 'Home item'}`
-          : d.k === 'sticker' ? `${d.emoji || '✨'} ${d.label || 'Sticker'}`
-          : d.k === 'call' ? `${d.video ? '📹' : '📞'} ${d.label || 'Family Call'}`
+          : d.k === 'voice' ? 'Voice note'
+          : d.k === 'photo' ? (d.viewOnce ? '① View once photo' : (d.cap ? `${cleanMsg(d.cap)}` : 'Sent a photo'))
+          : d.k === 'file' ? `${d.name || 'Document'}`
+          : d.k === 'poll' ? `Poll: ${d.q || ''}`
+          : d.k === 'loc' ? `${d.place || 'Shared a location'}`
+          : d.k === 'contact' ? `Contact: ${d.name || ''}`
+          : d.k === 'thing' ? `${d.name || 'Home item'}`
+          : d.k === 'sticker' ? `${d.emoji || ''} ${d.label || 'Sticker'}`
+          : d.k === 'call' ? `${d.video ? '' : ''} ${d.label || 'Family Call'}`
           : 'New message';
         return { title, body, tag, route: '/#/chat', actions: actionsFor(p, d) };
       }

@@ -8,6 +8,7 @@ import * as C from '../care.js';
 import * as D from '../data.js';
 import * as L from '../loc.js';
 import * as CS from '../chat_store.js';
+import { svgIcon } from '../art/icons.js';
 import * as J from '../journey.js';
 
 // Transient UI runtime state (voice recorder, audio playback, search, lightbox, composer drawers)
@@ -185,14 +186,14 @@ views.chat = () => {
   // Subtitle line: Typing > Online count > Private E2EE
   let subLine = '';
   if (typingNames.length) {
-    subLine = `<span style="color:#166B58;font-weight:800">${esc(typingNames.join(', '))} ${esc(typingNames.length > 1 ? t('typing') : t('typing'))}<span class="kh-typing-dots"><i></i><i></i><i></i></span></span>`;
+    subLine = `<span style="color:#FF5A1F;font-weight:800">${esc(typingNames.join(', '))} ${esc(typingNames.length > 1 ? t('typing') : t('typing'))}<span class="kh-typing-dots"><i></i><i></i><i></i></span></span>`;
   } else if (tk === 'family') {
     const onCnt = activeMembers().filter((m) => S.online.has(m.id) || m.id === S.me?.id).length;
     subLine = esc(t('{a} of {b} online · E2EE', { a: onCnt, b: activeMembers().length }));
   } else if (tk === 'self') {
     subLine = esc(t('Private notes · Only you'));
   } else if (dmOther) {
-    subLine = S.online.has(dmOther.id) ? `<span style="color:#059669;font-weight:700">● ${esc(t('Online'))}</span> · ${esc(t('Private E2EE'))}` : esc(t('Private 1-on-1 E2EE'));
+    subLine = S.online.has(dmOther.id) ? `<span style="color:#FF5A1F;font-weight:700">● ${esc(t('Online'))}</span> · ${esc(t('Private E2EE'))}` : esc(t('Private 1-on-1 E2EE'));
   }
   const mutedTxt = CS.muteLabel(tk);
 
@@ -206,7 +207,7 @@ views.chat = () => {
         const c = colorOf(m);
         return `<span style="background:${c.bg};color:${c.fg}">${esc((m.name || '?')[0].toUpperCase())}</span>`;
       }).join('')}</div>`
-    : `<span class="kh-chat-av" style="background:${dmOther ? colorOf(dmOther).bg : '#ECEBFF'};color:${dmOther ? colorOf(dmOther).fg : '#5A52F2'};width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800">${dmOther ? esc((dmOther.name || '?')[0].toUpperCase()) : '📝'}</span>`;
+    : `<span class="kh-chat-av" style="background:${dmOther ? colorOf(dmOther).bg : '#FFF1E6'};color:${dmOther ? colorOf(dmOther).fg : '#FF5A1F'};width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800">${dmOther ? esc((dmOther.name || '?')[0].toUpperCase()) : '📝'}</span>`;
 
   const header = `<div class="kh-chat-hdr">
     <button type="button" data-a="cInfoOpen" style="min-width:0;flex:1;text-align:left;background:none;border:0;padding:0;cursor:pointer">
@@ -216,13 +217,13 @@ views.chat = () => {
     <div class="row" style="gap:6px;flex-shrink:0">
       <button type="button" data-a="cInfoOpen" style="background:none;border:0;padding:0;cursor:pointer">${avStack}</button>
       <button class="gb" data-a="cToggleSearch" type="button" aria-label="${esc(t('Search'))}" style="width:34px;height:34px">${icon('search', 15, 2)}</button>
-      <button class="gb" data-a="cCallOpen" type="button" aria-label="${esc(t('Call'))}" style="width:34px;height:34px">📞</button>
+      <button class="gb" data-a="cCallOpen" type="button" aria-label="${esc(t('Call'))}" style="width:34px;height:34px">${svgIcon('phone', 16, 2)}</button>
     </div>
   </div>`;
 
   // Horizontal Thread Switcher (Family Group | Private 1-on-1 DMs | Message Yourself)
   const threadStrip = `<div class="kh-pill-strip" style="padding:8px 16px 4px">${threads.map((th) => `<button type="button" class="kh-pill-stat ${th.key === tk ? 'kh-th-on' : ''}" data-a="cSwitchThread" data-tk="${esc(th.key)}" style="padding:6px 11px;font-size:12px">
-    <span style="width:7px;height:7px;border-radius:50%;background:${th.online ? '#10B981' : '#94A3B8'}"></span>
+    <span style="width:7px;height:7px;border-radius:50%;background:${th.online ? '#FF5A1F' : '#94A3B8'}"></span>
     <span>${esc(th.title.split(' ')[0])}</span>
     ${th.unread > 0 ? `<b class="kh-c-badge">${th.unread}</b>` : ''}
   </button>`).join('')}</div>`;
@@ -301,7 +302,7 @@ views.chat = () => {
     const j0 = actJrns[0], f0 = J.fuseJourneyState(j0);
     const helper = otherMems[0], hName = helper.name.split(' ')[0];
     const etaStr = f0.eta ? clock(f0.eta).toLowerCase() : '';
-    const orbBadge = `<svg viewBox="0 0 28 28" width="28" height="28" style="flex-shrink:0"><circle cx="14" cy="14" r="12" fill="#F4F3FC" stroke="#C7C5FC" stroke-width="1.3"/><circle cx="14" cy="14" r="7" fill="none" stroke="#5A52F2" stroke-width="1.2"/><circle cx="14" cy="14" r="2.8" fill="#5A52F2"/><circle cx="20" cy="8" r="2.2" fill="#10B981"/></svg>`;
+    const orbBadge = `<svg viewBox="0 0 28 28" width="28" height="28" style="flex-shrink:0"><circle cx="14" cy="14" r="12" fill="#FFF7F0" stroke="#FFD6B8" stroke-width="1.3"/><circle cx="14" cy="14" r="7" fill="none" stroke="#FF5A1F" stroke-width="1.2"/><circle cx="14" cy="14" r="2.8" fill="#FF5A1F"/><circle cx="20" cy="8" r="2.2" fill="#FF5A1F"/></svg>`;
     feedHtml += `<div class="kh-chat-assist">
       <div class="row" style="gap:10px;align-items:flex-start">
         ${orbBadge}
@@ -346,15 +347,15 @@ views.chat = () => {
       </div>`
     : '';
 
-  // Composer Bar (Matches Screen 3: circular paperclip button + white pill input + circular #5A52F2 send/voice button)
+  // Composer Bar (Matches Screen 3: circular paperclip button + white pill input + circular #FF5A1F send/voice button)
   const composer = rt.recOn
     ? `<div class="kh-c-comp-row">
-        <button class="gb" data-a="cRecCancel" type="button" aria-label="${esc(t('Cancel'))}" style="width:42px;height:42px;color:#BE123C">${icon('trash', 17, 2)}</button>
+        <button class="gb" data-a="cRecCancel" type="button" aria-label="${esc(t('Cancel'))}" style="width:42px;height:42px;color:#111111">${icon('trash', 17, 2)}</button>
         <div class="kh-c-pill-inp" style="justify-content:center;padding:10px 14px"><span class="kh-rec-dot"></span><b style="font-size:15px;margin-left:8px">${esc(CS.fmtSec(rt.recSec))}</b><span class="cp" style="font-size:12px;margin-left:6px">${esc(t('Recording…'))}</span></div>
         <button class="kh-c-send" data-a="cRecSend" type="button" aria-label="${esc(t('Send'))}">${icon('send', 17, 2.3)}</button>
       </div>`
     : `<div class="kh-c-comp-row">
-        <button class="gb" data-a="cAttachOpen" type="button" aria-label="${esc(t('Attach'))}" style="width:42px;height:42px;flex-shrink:0">📎</button>
+        <button class="gb" data-a="cAttachOpen" type="button" aria-label="${esc(t('Attach'))}" style="width:42px;height:42px;flex-shrink:0">${svgIcon('clip', 18, 2)}</button>
         <div class="kh-c-pill-inp">
           <input id="f_c_txt" data-f="c_txt" data-live="cDraftLive" value="${esc(draft)}" placeholder="${esc(t('Message, or ask anything'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;color:var(--kh-ink);outline:none;padding:6px 0">
           <button type="button" data-a="cToggleEmoji" aria-label="${esc(t('Emoji'))}" style="background:none;border:0;font-size:17px;padding:4px;cursor:pointer">😊</button>

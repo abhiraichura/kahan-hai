@@ -9,14 +9,14 @@ import * as C from './care.js';
 import * as L from './loc.js';
 
 export const MODES = [
-  ['flight', 'Flight', '✈️', 720, 45],
-  ['train',  'Train',  '🚆', 85,  20],
-  ['metro',  'City Bus / Metro', '🚇', 28, 12],
-  ['bus',    'Intercity Bus', '🚌', 58, 18],
-  ['car',    'Car',    '🚗', 52,  10],
-  ['ferry',  'Ferry',  '⛴️', 32,  25],
-  ['taxi',   'Taxi / Rideshare', '🚕', 38, 10],
-  ['walk',   'Walk / Scooter', '🚶', 6,   5],
+  ['flight', 'Flight', 'Air', 720, 45],
+  ['train',  'Train',  'Rail', 85,  20],
+  ['metro',  'City Bus / Metro', 'Metro', 28, 12],
+  ['bus',    'Intercity Bus', 'Bus', 58, 18],
+  ['car',    'Car',    'Car', 52,  10],
+  ['ferry',  'Ferry',  'Ferry', 32,  25],
+  ['taxi',   'Taxi / Rideshare', 'Taxi', 38, 10],
+  ['walk',   'Walk / Scooter', 'Walk', 6,   5],
 ];
 export const modeInfo = (k) => MODES.find((x) => x[0] === k) || MODES[4];
 
@@ -522,7 +522,7 @@ export async function emitStoryAlert(trip, { kind = 'update', legId = '', text =
       to: targets[0],
       notify: 'family',
       toUsers: targets,
-      text: `🧭 ${text}`,
+      text: `${text}`,
       tpl: 'journey',
       at: nowTs + 1000,
       ask: false,
@@ -531,7 +531,7 @@ export async function emitStoryAlert(trip, { kind = 'update', legId = '', text =
     }).catch(() => {});
   }
   if (postChat) {
-    await sendMsg({ k: 'text', t: `🧭 ${text}${updated.watchUrl ? '\nLive link: ' + updated.watchUrl : ''}` }).catch(() => {});
+    await sendMsg({ k: 'text', t: `${text}${updated.watchUrl ? '\nLive link: ' + updated.watchUrl : ''}` }).catch(() => {});
   }
   return updated;
 }

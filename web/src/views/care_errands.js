@@ -50,7 +50,7 @@ views.errands = () => {
       ${x.got && x.kind === 'buy'
         ? `<button class="btn s g" data-a="erLogBuyOpen" data-title="${esc(x.title)}" data-place="${esc(x.place || '')}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">+ ₹ / Exp</button>`
         : !x.got
-          ? `<div class="row" style="gap:5px">${urgPill(x.urgency)}<button class="btn s ${claimedMe ? 'ac' : 'g'}" data-a="erClaim" data-k="${esc(x.key)}" type="button" style="height:29px;padding:0 9px;font-size:11px">${esc(claimedMe ? t('Mine') : t('Claim'))}</button></div>`
+          ? `<div class="row" style="gap:5px">${urgPill(x.urgency)}<button class="btn s ${claimedMe ? 'ac' : 'g'}" data-a="erClaim" data-k="${esc(x.key)}" type="button" style="height:29px;padding:0 9px;font-size:11px">${esc(claimedMe ? t('Buying') : t('I’ll buy'))}</button></div>`
           : urgPill(x.urgency)}
     </div>`;
   };

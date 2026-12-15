@@ -5,16 +5,17 @@ import { A, views, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeShe
 import { t } from '../i18n.js';
 import { esc, clock, ago } from '../util.js';
 import { progressHeroCard } from '../art/orbital.js';
+import { svgIcon } from '../art/icons.js';
 import * as C from '../care.js';
 
 const LOG_META = {
-  feed_l: ['🤱', 'Breast (Left)', 'rose'],
-  feed_r: ['🤱', 'Breast (Right)', 'rose'],
-  bottle: ['🍼', 'Bottle / Formula', 'amber'],
-  solid:  ['🥣', 'Solid food', 'green'],
-  wet:    ['💧', 'Wet diaper', 'sky'],
-  dirty:  ['🧷', 'Dirty diaper', 'amber'],
-  sleep:  ['😴', 'Nap / Sleep', 'lav'],
+  feed_l: ['', 'Breast (Left)', 'rose'],
+  feed_r: ['', 'Breast (Right)', 'rose'],
+  bottle: ['', 'Bottle / Formula', 'amber'],
+  solid:  ['', 'Solid food', 'green'],
+  wet:    ['', 'Wet diaper', 'sky'],
+  dirty:  ['', 'Dirty diaper', 'amber'],
+  sleep:  ['', 'Nap / Sleep', 'lav'],
 };
 
 views.baby = () => {
@@ -41,7 +42,7 @@ views.baby = () => {
           badge: `${prog.pct}%`,
           tone: 'rose',
           footerHtml: prof.doctor || prof.doctorPhone
-            ? `<div class="row2" style="margin-top:10px"><span class="cp">🩺 ${esc([prof.doctor, prof.doctorPhone].filter(Boolean).join(' · '))}</span>${prof.doctorPhone ? `<a class="btn s g" href="tel:${esc(prof.doctorPhone)}" style="height:28px;padding:0 10px;font-size:12px">${esc(t('Call'))}</a>` : ''}</div>`
+            ? `<div class="row2" style="margin-top:10px"><span class="cp">${esc([prof.doctor, prof.doctorPhone].filter(Boolean).join(' · '))}</span>${prof.doctorPhone ? `<a class="btn s g" href="tel:${esc(prof.doctorPhone)}" style="height:28px;padding:0 10px;font-size:12px">${esc(t('Call'))}</a>` : ''}</div>`
             : '',
         })
       : `<div class="kh-hero kh-hero-rose"><div class="row2"><div><div class="t2">${esc(t('Set expected due date'))}</div><div class="cp" style="margin-top:2px">${esc(t('Track pregnancy week, baby size, daily kicks & hospital bag.'))}</div></div><button class="btn s ac" data-a="bbSetupOpen" type="button">${esc(t('Setup'))}</button></div></div>`;
@@ -55,7 +56,7 @@ views.baby = () => {
         </div>
         <div class="row" style="gap:6px">
           ${kicks.length ? `<button class="btn s g" data-a="bbKickUndo" type="button" style="padding:0 11px">${esc(t('Undo'))}</button>` : ''}
-          <button class="btn s ac" data-a="bbKick" type="button" style="padding:0 15px">👣 +1</button>
+          <button class="btn s ac" data-a="bbKick" type="button" style="padding:0 15px">+1</button>
         </div>
       </div>
     </div>`;
@@ -84,10 +85,10 @@ views.baby = () => {
           title: prof.babyName || t('Little one'),
           subtitle: [lastFeed ? t('Last fed {a}', { a: ago(lastFeed.at) }) : t('No feeds logged today'), prof.birthWeight ? t('Birth {w}', { w: prof.birthWeight }) : ''].filter(Boolean).join(' · '),
           pct: Math.round((vaxDone / Math.max(1, vax.length)) * 100),
-          badge: `${feeds.length} 🍼 · ${diapers.length} 🧷`,
+          badge: `${feeds.length} · ${diapers.length} `,
           tone: 'teal',
           footerHtml: prof.pediatrician || prof.pedPhone
-            ? `<div class="row2" style="margin-top:10px"><span class="cp">🩺 ${esc([prof.pediatrician, prof.pedPhone].filter(Boolean).join(' · '))}</span>${prof.pedPhone ? `<a class="btn s g" href="tel:${esc(prof.pedPhone)}" style="height:28px;padding:0 10px;font-size:12px">${esc(t('Call'))}</a>` : ''}</div>`
+            ? `<div class="row2" style="margin-top:10px"><span class="cp">${esc([prof.pediatrician, prof.pedPhone].filter(Boolean).join(' · '))}</span>${prof.pedPhone ? `<a class="btn s g" href="tel:${esc(prof.pedPhone)}" style="height:28px;padding:0 10px;font-size:12px">${esc(t('Call'))}</a>` : ''}</div>`
             : '',
         })
       : `<div class="kh-hero kh-hero-teal"><div class="row2"><div><div class="t2">${esc(t('Add baby profile'))}</div><div class="cp" style="margin-top:2px">${esc(t('Auto-calculates age, Indian IAP vaccines & daily care logs.'))}</div></div><button class="btn s ac" data-a="bbSetupOpen" type="button">${esc(t('Setup'))}</button></div></div>`;
@@ -97,17 +98,17 @@ views.baby = () => {
     let subBody = '';
     if (sub === 'today') {
       const quickBtns = `<div class="px" style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-        <button class="gl card s" data-a="bbLogQuick" data-k="feed_l" type="button" style="padding:11px 8px;text-align:center"><div style="font-size:19px">🤱</div><div style="font-size:12px;font-weight:700;margin-top:2px">${esc(t('Feed L'))}</div></button>
-        <button class="gl card s" data-a="bbLogQuick" data-k="feed_r" type="button" style="padding:11px 8px;text-align:center"><div style="font-size:19px">🤱</div><div style="font-size:12px;font-weight:700;margin-top:2px">${esc(t('Feed R'))}</div></button>
-        <button class="gl card s" data-a="bbLogOpen" data-k="bottle" type="button" style="padding:11px 8px;text-align:center"><div style="font-size:19px">🍼</div><div style="font-size:12px;font-weight:700;margin-top:2px">${esc(t('Bottle'))}</div></button>
-        <button class="gl card s" data-a="bbLogQuick" data-k="wet" type="button" style="padding:11px 8px;text-align:center"><div style="font-size:19px">💧</div><div style="font-size:12px;font-weight:700;margin-top:2px">${esc(t('Wet'))}</div></button>
-        <button class="gl card s" data-a="bbLogQuick" data-k="dirty" type="button" style="padding:11px 8px;text-align:center"><div style="font-size:19px">🧷</div><div style="font-size:12px;font-weight:700;margin-top:2px">${esc(t('Dirty'))}</div></button>
-        <button class="gl card s" data-a="bbLogOpen" data-k="sleep" type="button" style="padding:11px 8px;text-align:center"><div style="font-size:19px">😴</div><div style="font-size:12px;font-weight:700;margin-top:2px">${esc(t('Nap'))}</div></button>
+        <button class="gl card s" data-a="bbLogQuick" data-k="feed_l" type="button" style="padding:11px 8px;text-align:center"><div style="color:#FF5A1F">${svgIcon('baby', 19, 2)}</div><div style="font-size:12px;font-weight:700;margin-top:4px">${esc(t('Feed L'))}</div></button>
+        <button class="gl card s" data-a="bbLogQuick" data-k="feed_r" type="button" style="padding:11px 8px;text-align:center"><div style="color:#FF5A1F">${svgIcon('baby', 19, 2)}</div><div style="font-size:12px;font-weight:700;margin-top:4px">${esc(t('Feed R'))}</div></button>
+        <button class="gl card s" data-a="bbLogOpen" data-k="bottle" type="button" style="padding:11px 8px;text-align:center"><div style="color:#FF5A1F">${svgIcon('meals', 19, 2)}</div><div style="font-size:12px;font-weight:700;margin-top:4px">${esc(t('Bottle'))}</div></button>
+        <button class="gl card s" data-a="bbLogQuick" data-k="wet" type="button" style="padding:11px 8px;text-align:center"><div style="color:#111111">${svgIcon('habits', 19, 2)}</div><div style="font-size:12px;font-weight:700;margin-top:4px">${esc(t('Wet'))}</div></button>
+        <button class="gl card s" data-a="bbLogQuick" data-k="dirty" type="button" style="padding:11px 8px;text-align:center"><div style="color:#111111">${svgIcon('check', 19, 2)}</div><div style="font-size:12px;font-weight:700;margin-top:4px">${esc(t('Dirty'))}</div></button>
+        <button class="gl card s" data-a="bbLogOpen" data-k="sleep" type="button" style="padding:11px 8px;text-align:center"><div style="color:#FF5A1F">${svgIcon('scenes', 19, 2)}</div><div style="font-size:12px;font-weight:700;margin-top:4px">${esc(t('Nap'))}</div></button>
       </div>`;
       const logList = `<div class="sec"><div class="t2">${esc(t('Today’s timeline'))}</div><span class="cp">${naps.length} ${esc(t('naps'))}</span></div>
         <div class="px" style="display:flex;flex-direction:column;gap:8px">${logs.length ? logs.map((it) => {
-          const m = LOG_META[it.kind] || ['✨', it.kind, 'lav'];
-          return `<div class="gl card s row2" style="padding:10px 14px"><div class="row" style="gap:10px;min-width:0;flex:1"><span style="font-size:19px">${m[0]}</span><div style="min-width:0"><div class="t2" style="font-size:14.5px">${esc(t(m[1]))}${it.amount ? ` · ${esc(it.amount)}` : ''}</div><div class="cp" style="font-size:12px">${esc([clock(it.at), it.by ? firstName(it.by) : '', it.detail].filter(Boolean).join(' · '))}</div></div></div><button class="gb" data-a="bbLogDel" data-id="${it.id}" type="button" style="width:30px;height:30px">${icon('trash', 14, 2)}</button></div>`;
+          const m = LOG_META[it.kind] || ['', it.kind, 'lav'];
+          return `<div class="gl card s row2" style="padding:10px 14px"><div class="row" style="gap:10px;min-width:0;flex:1"><span style="color:#FF5A1F">${svgIcon('baby', 17, 2)}</span><div style="min-width:0"><div class="t2" style="font-size:14.5px">${esc(t(m[1]))}${it.amount ? ` · ${esc(it.amount)}` : ''}</div><div class="cp" style="font-size:12px">${esc([clock(it.at), it.by ? firstName(it.by) : '', it.detail].filter(Boolean).join(' · '))}</div></div></div><button class="gb" data-a="bbLogDel" data-id="${it.id}" type="button" style="width:30px;height:30px">${icon('trash', 14, 2)}</button></div>`;
         }).join('') : `<div class="gl card s"><div class="cp">${esc(t('Tap any button above to log feeds, diapers or naps in 1 second.'))}</div></div>`}</div>`;
       subBody = quickBtns + logList;
     } else if (sub === 'vaccines') {

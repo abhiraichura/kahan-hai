@@ -118,10 +118,14 @@ async function start() {
     const Cmod = await import('./care.js');
     if (Cmod.isCaregiverActive()) go('caregiver', true);
     syncPrefs(); ensurePushSynced();
+    Cmod.syncDailyPlanReminder?.().catch(() => {});
     import('./journey.js').then((Jmod) => Jmod.startJourneyMonitor()).catch(() => {});
     await flushQueuedNotifActions();
     const curHash = location.hash || '';
-    if (curHash.includes('checkin=')) {
+    if (curHash.includes('plan=1')) {
+      const { openSheet } = await import('./ui.js');
+      openSheet('planDay');
+    } else if (curHash.includes('checkin=')) {
       const cid = decodeURIComponent((curHash.split('checkin=')[1] || '').split('&')[0]);
       const { openSheet } = await import('./ui.js');
       if (cid) openSheet('checkin', { id: cid });
@@ -160,13 +164,13 @@ window.addEventListener('kh:msg', async (e) => {
   if (CS?.isMuted('family')) return;
   const d = m.d || {};
   const txt = d.k === 'text' ? stripUrlsForPreview(d.t)
-    : d.k === 'voice' ? '🎤 ' + t('Voice note')
-    : d.k === 'photo' ? (d.viewOnce ? '① ' + t('View once photo') : '📷 ' + (d.cap || t('Photo')))
-    : d.k === 'file' ? '📄 ' + (d.name || t('Document'))
-    : d.k === 'poll' ? '📊 ' + (d.q || t('Poll'))
-    : d.k === 'loc' ? '📍 ' + (d.place || t('Location'))
-    : d.k === 'sticker' ? `${d.emoji || '✨'} ${d.label || ''}`
-    : d.k === 'call' ? `${d.video ? '📹' : '📞'} ${d.label || t('Family Call')}`
+    : d.k === 'voice' ? '' + t('Voice note')
+    : d.k === 'photo' ? (d.viewOnce ? '① ' + t('View once photo') : '' + (d.cap || t('Photo')))
+    : d.k === 'file' ? '' + (d.name || t('Document'))
+    : d.k === 'poll' ? '' + (d.q || t('Poll'))
+    : d.k === 'loc' ? '' + (d.place || t('Location'))
+    : d.k === 'sticker' ? `${d.emoji || ''} ${d.label || ''}`
+    : d.k === 'call' ? `${d.video ? '' : ''} ${d.label || t('Family Call')}`
     : '';
   if (txt) toast(`${firstName(m.u)}: ${txt.slice(0, 80)}`, 4200);
 });
@@ -195,7 +199,10 @@ navigator.serviceWorker?.addEventListener('message', async (e) => {
   const target = e.data.go;
   await refreshAll(true).catch(() => {});
   go(target);
-  if (target.includes('checkin=')) {
+  if (target.includes('plan=1')) {
+    const { openSheet } = await import('./ui.js');
+    openSheet('planDay');
+  } else if (target.includes('checkin=')) {
     const cid = decodeURIComponent((target.split('checkin=')[1] || '').split('&')[0]);
     const { openSheet } = await import('./ui.js');
     if (cid) openSheet('checkin', { id: cid });

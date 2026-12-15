@@ -4,6 +4,7 @@ import { S, emit, toast, undoToast, activeMembers, firstName } from '../state.js
 import { A, sheets, F, setF, resetF, btn, pill, icon, openSheet, closeSheet, field, input, textarea, toggle, sheetFrame } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
+import { svgIcon } from '../art/icons.js';
 import { pickFile } from '../media.js';
 import { listen, stopListen } from './home.js';
 import { scanPhotoLocally, analyzeScannedText } from '../scanner.js';
@@ -11,17 +12,17 @@ import * as C from '../care.js';
 import * as B from '../brain.js';
 
 const DEST_OPTIONS = [
-  ['grocery_spend', 'Groceries & Deliveries', '🛒', 'green'],
-  ['grocery', 'Heading Out (To Buy)', '🛍️', 'teal'],
-  ['food_label', 'Food Expiry', '🥗', 'green'],
-  ['pet_buy', 'Pet Supply', '🐾', 'teal'],
-  ['pet', 'Pet Care', '🐶', 'teal'],
-  ['bill', 'Bill', '⚡', 'amber'],
-  ['finance', 'Finance / EMI', '💳', 'amber'],
-  ['medicine', 'Medicine', '💊', 'rose'],
-  ['baby', 'Maternity & Baby', '🍼', 'rose'],
-  ['upkeep', 'Home Upkeep', '🛠️', 'amber'],
-  ['misc', 'Quick Reminder', '🔔', 'lav'],
+  ['grocery_spend', 'Groceries & Deliveries', 'groceries'],
+  ['grocery',       'Heading Out (To Buy)',   'errands'],
+  ['food_label',    'Food Expiry',            'meals'],
+  ['pet_buy',       'Pet Supply',             'pets'],
+  ['pet',           'Pet Care',               'pets'],
+  ['bill',          'Bill',                   'bills'],
+  ['finance',       'Finance / EMI',          'finances'],
+  ['medicine',      'Medicine',               'meds'],
+  ['baby',          'Maternity & Baby',       'baby'],
+  ['upkeep',        'Home Upkeep',            'upkeep'],
+  ['misc',          'Quick Reminder',         'misc'],
 ];
 const destMeta = (k) => DEST_OPTIONS.find((x) => x[0] === k) || DEST_OPTIONS[DEST_OPTIONS.length - 1];
 
@@ -37,7 +38,9 @@ async function commitClassifiedItem(item, overrides = {}) {
   const price = overrides.price !== undefined && overrides.price !== '' ? +overrides.price : (item.price ?? item.amount ?? null);
   const qtyVal = (overrides.qty !== undefined && overrides.qty !== '' ? overrides.qty : (item.qty || item.weight || '')).trim();
   const grocCat = item.groceryCat || 'Other';
-  const date = overrides.date || item.date || C.todayStr();
+  const date = overrides.date !== undefined && overrides.date !== '' ? overrides.date : (item.date || C.todayStr());
+  const time = overrides.time !== undefined && overrides.time !== '' ? overrides.time : (item.time || '');
+  const repeat = overrides.repeat || item.repeat || 'once';
   const titleVal = (overrides.title || item.title || '').trim() || t('Item');
   const addFoodExpiry = overrides.addFoodExpiry !== undefined ? !!overrides.addFoodExpiry : !!(item.shelfDays || item.expDate);
   const petId = overrides.petId || item.petMatch?.id || C.petList()[0]?.id || '';
@@ -140,7 +143,7 @@ async function commitClassifiedItem(item, overrides = {}) {
     const id = await C.saveBill(null, {
       name: titleVal,
       amount: price != null ? price : '',
-      every: item.repeat === 'yearly' ? 'year' : item.repeat === 'once' ? 'once' : 'month',
+      every: repeat === 'yearly' ? 'year' : repeat === 'once' ? 'once' : 'month',
       due: date,
       lead: 3,
       assignedTo,
@@ -172,7 +175,7 @@ async function commitClassifiedItem(item, overrides = {}) {
       who: assignedTo || S.me?.id || '',
       whoName: item.forWho || '',
       notify,
-      doses: [{ time: item.time || '09:00', qty: 1, meal: 'after' }],
+      doses: [{ time: time || '09:00', qty: 1, meal: 'after' }],
       note: item.expDate ? `${t('Exp')} ${C.fmtDate(item.expDate)}` : '',
     });
     return { undo: () => C.deleteMed(id), label: t('Medicine scheduled') };
@@ -200,11 +203,11 @@ async function commitClassifiedItem(item, overrides = {}) {
 
   const id = await C.saveMisc(null, {
     title: titleVal,
-    emoji: item.emoji || '🔔',
-    tone: item.tone || 'lav',
+    iconName: 'misc',
+    tone: 'ac',
     date,
-    time: item.time || '',
-    repeat: item.repeat || 'once',
+    time,
+    repeat,
     every: item.every || undefined,
     notify,
     assignedTo,
@@ -218,10 +221,10 @@ function renderScanReview(ms, pets) {
   if (scanState.busy) {
     return `<div class="kh-hero kh-hero-lav" style="margin:14px 0 0;padding:16px">
       <div class="row2">
-        <div class="t2" style="font-size:15px">🔒 ${esc(scanState.msg || t('Scanning on-device…'))}</div>
+        <div class="t2" style="font-size:15px">${esc(scanState.msg || t('Scanning on-device…'))}</div>
         <span class="pill ac">${scanState.pct}%</span>
       </div>
-      <div class="kh-bar"><div class="kh-bar-fill" style="width:${scanState.pct}%;background:linear-gradient(90deg,#726AF8,#5A52F2)"></div></div>
+      <div class="kh-bar"><div class="kh-bar-fill" style="width:${scanState.pct}%;background:linear-gradient(90deg,#FF5A1F,#FF8238)"></div></div>
       <div class="cp" style="margin-top:8px;font-size:12px">${esc(t('100% local in your browser · Photo is never uploaded or saved.'))}</div>
     </div>`;
   }
@@ -246,20 +249,20 @@ function renderScanReview(ms, pets) {
 
   return `<div style="margin-top:12px">
     <div class="row2" style="margin-bottom:8px">
-      ${pill('🔒 ' + t('Scanned on-device · Photo cleared'), 'ok')}
+      ${pill('' + t('Scanned on-device · Photo cleared'), 'ok')}
       <button class="link cp" data-a="saScanClear" type="button" style="font-size:12px;font-weight:700">${esc(t('Scan another'))}</button>
     </div>
 
-    <div class="kh-hero kh-hero-${dm[3]}" style="margin:0;padding:13px 14px">
+    <div class="kh-hero kh-hero" style="margin:0;padding:13px 14px">
       <div class="row2" style="align-items:center">
         <div style="min-width:0;flex:1">
           <div class="lbl">${esc(t('Detected from photo'))}</div>
-          <div class="t2" style="font-size:16px;margin-top:2px">${dm[2]} ${esc(chosenDest === p.dest ? p.destLabel : t(dm[1]))}</div>
+          <div class="t2" style="font-size:16px;margin-top:2px">${svgIcon(dm[2], 15, 2.1)} ${esc(chosenDest === p.dest ? p.destLabel : t(dm[1]))}</div>
           ${p.subtitle ? `<div class="cp" style="font-size:12px;margin-top:2px">${esc(p.subtitle)}</div>` : ''}
         </div>
         ${priceVal ? pill(C.money(+priceVal), 'ok') : ''}
       </div>
-      <div class="scroll-x" style="margin-top:10px;gap:6px">${DEST_OPTIONS.map(([k, l, em]) => `<button type="button" class="chip ${chosenDest === k ? 'on' : ''}" data-a="saSetDest" data-v="${k}" style="height:29px;padding:0 10px;font-size:11.5px">${em} ${esc(t(l))}</button>`).join('')}</div>
+      <div class="scroll-x" style="margin-top:10px;gap:6px">${DEST_OPTIONS.map(([k, l, em]) => `<button type="button" class="chip ${chosenDest === k ? 'on' : ''}" data-a="saSetDest" data-v="${k}" style="height:29px;padding:0 10px;font-size:11.5px">${svgIcon(em, 13, 2.1)} ${esc(t(l))}</button>`).join('')}</div>
     </div>
 
     ${isReceiptItems
@@ -271,7 +274,7 @@ function renderScanReview(ms, pets) {
           <div style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto">${items.map((it, idx) => `<div class="row2" style="padding:5px 8px;border-radius:11px;background:rgba(245,248,253,.92);gap:8px">
             <div style="min-width:0;flex:1">
               <div style="font-size:13.5px;font-weight:700;color:var(--kh-ink)">${esc(it.name)}</div>
-              ${it.expiry && addExp ? `<div class="cp" style="font-size:11px;color:#166B58">${esc(t('Exp {d}', { d: C.fmtDate(it.expiry) }))}</div>` : ''}
+              ${it.expiry && addExp ? `<div class="cp" style="font-size:11px;color:#FF5A1F">${esc(t('Exp {d}', { d: C.fmtDate(it.expiry) }))}</div>` : ''}
             </div>
             <b style="font-size:13.5px">${C.money(it.price)}</b>
             <button type="button" class="gb" data-a="saScanDropItem" data-idx="${idx}" style="width:26px;height:26px">${icon('x', 13, 2.2)}</button>
@@ -285,13 +288,13 @@ function renderScanReview(ms, pets) {
           </div>
         </div>`}
 
-    ${showPets ? `<div class="fld" style="margin-top:10px"><span class="lbl">${esc(t('Which pet?'))}</span><div class="stripe" style="margin-top:6px">${pets.map((pt) => `<button type="button" class="chip ${chosenPet === pt.id ? 'on' : ''}" data-a="pick" data-k="sa_pet" data-v="${pt.id}">${C.petSpeciesInfo(pt.species)[2]} ${esc(pt.name)}</button>`).join('')}</div></div>` : ''}
+    ${showPets ? `<div class="fld" style="margin-top:10px"><span class="lbl">${esc(t('Which pet?'))}</span><div class="stripe" style="margin-top:6px">${pets.map((pt) => `<button type="button" class="chip ${chosenPet === pt.id ? 'on' : ''}" data-a="pick" data-k="sa_pet" data-v="${pt.id}">${svgIcon('pets', 13, 2)} ${esc(pt.name)}</button>`).join('')}</div></div>` : ''}
 
     ${!isReceiptItems && chosenDest !== 'food_label' ? `<div class="gl card s" style="margin-top:10px;padding:12px 14px">
       <div class="row2" style="align-items:flex-start">
         <div style="min-width:0;flex:1">
           <div class="lbl">${esc(t('Smart assignment'))}</div>
-          <div class="t2" style="font-size:14px;margin-top:2px">${esc(t('Assigned to {n}', { n: asgShort }))}${familyBackup ? ` · <span style="color:#166B58">${esc(t('Family backup ON'))}</span>` : ''}</div>
+          <div class="t2" style="font-size:14px;margin-top:2px">${esc(t('Assigned to {n}', { n: asgShort }))}${familyBackup ? ` · <span style="color:#FF5A1F">${esc(t('Family backup ON'))}</span>` : ''}</div>
           <div class="cp" style="font-size:11.5px;margin-top:2px">${esc(p.assignee?.reason || t('Family backup active if forgotten'))}</div>
         </div>
         ${ms.length > 1 ? toggle('sa_fam', familyBackup).replace('data-a="flip"', 'data-a="saFlipFam"') : ''}
@@ -304,7 +307,7 @@ function renderScanReview(ms, pets) {
       ${scanState.showRaw ? `<div style="margin-top:6px">${textarea('sa_raw_ocr', { rows: 4, def: F('sa_raw_ocr', p.cleanText || '') })}<button class="btn s g" data-a="saScanReparse" type="button" style="margin-top:6px">${esc(t('Re-analyze edited text'))}</button></div>` : ''}
     </div>
 
-    <div style="margin-top:14px">${btn(`${dm[2]} ${isReceiptItems ? t('Save all {n} items', { n: items.length }) : t('Save to {d}', { d: t(dm[1]) })}`, 'saCommitScan', { cls: 'w ac' })}</div>
+    <div style="margin-top:14px">${btn(`${svgIcon(dm[2], 15, 2.1)} ${isReceiptItems ? t('Save all {n} items', { n: items.length }) : t('Save to {d}', { d: t(dm[1]) })}`, 'saCommitScan', { cls: 'w ac' })}</div>
   </div>`;
 }
 
@@ -349,9 +352,9 @@ sheets.smartAdd = () => {
         </div>
       </button>
       <div class="lbl" style="margin-top:14px">${esc(t('1-tap usuals (zero typing)'))}</div>
-      <div class="stripe" style="margin-top:8px">${usuals.map((u) => `<button type="button" class="chip" data-a="saPick" data-v="${esc(u.rawText)}">${u.emoji} ${esc(u.label)}</button>`).join('')}</div>
+      <div class="stripe" style="margin-top:8px">${usuals.map((u) => `<button type="button" class="chip" data-a="saPick" data-v="${esc(u.rawText)}">${esc(u.label)}</button>`).join('')}</div>
       <div class="gl card s" style="margin-top:12px;padding:11px 14px">
-        <div class="cp" style="line-height:1.45;font-size:12px">✨ <b>${esc(t('Tip'))}:</b> ${esc(t('Type one item (“tea”, “dog biscuits”, “electricity bill 2450”) or a comma list (“milk, dog biscuits, wifi bill 999”) — Loci auto-sorts & assigns each one.'))}</div>
+        <div class="cp" style="line-height:1.45;font-size:12px"><b>${esc(t('Tip'))}:</b> ${esc(t('Type one item (“tea”, “dog biscuits”, “electricity bill 2450”) or a comma list (“milk, dog biscuits, wifi bill 999”) — Loci auto-sorts & assigns each one.'))}</div>
       </div>
     </div>`;
   } else if (isBatch) {
@@ -359,10 +362,10 @@ sheets.smartAdd = () => {
       <div class="row2"><div class="lbl">${esc(t('Auto-split {n} items across modules', { n: items.length }))}</div>${pill(t('Family backup ON'), 'ok')}</div>
       <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">${items.map((it) => {
         const dm = destMeta(it.dest);
-        return `<div class="gl card s kh-bento-${dm[3]}" style="padding:10px 13px">
+        return `<div class="gl card s " style="padding:10px 13px">
           <div class="row2" style="gap:8px">
             <div style="min-width:0;flex:1">
-              <div class="t2" style="font-size:14.5px">${it.emoji} ${esc(it.title)}${it.price != null ? ` · ${C.money(it.price)}` : ''}</div>
+              <div class="t2" style="font-size:14.5px">${svgIcon(dm[2], 14, 2.1)} ${esc(it.title)}${it.price != null ? ` · ${C.money(it.price)}` : ''}</div>
               <div class="cp" style="font-size:11.5px;margin-top:2px">${esc(it.destLabel)} · ${esc(t('Assigned to {n}', { n: it.assignee?.name || t('You') }))}</div>
             </div>
             ${pill(dm[1], 'ac')}
@@ -380,30 +383,40 @@ sheets.smartAdd = () => {
     const asgShort = chosenAsg === S.me?.id ? t('You') : (asgMember?.name?.split(' ')[0] || t('You'));
 
     previewHtml = `${acList.length ? `<div class="stripe" style="margin-top:8px">${acList.map((a) => `<button type="button" class="chip" data-a="saPick" data-v="${esc(a.fill)}" style="font-size:12px">${esc(a.title)} <span class="cp">· ${esc(a.meta)}</span></button>`).join('')}</div>` : ''}
-      ${one.dup ? `<div class="gl card s" style="margin-top:10px;padding:10px 13px;box-shadow:inset 0 0 0 1.5px rgba(245,158,11,.45) !important"><div class="row2"><div class="cp" style="color:#B45309;font-weight:700">⚠️ ${esc(one.dup.label)}</div><button class="btn s g" data-a="goto" data-to="${one.dup.to}" type="button" style="height:28px;padding:0 10px;font-size:11.5px">${esc(t('Open'))}</button></div></div>` : ''}
+      ${one.dup ? `<div class="gl card s" style="margin-top:10px;padding:10px 13px;box-shadow:inset 0 0 0 1.5px rgba(245,158,11,.45) !important"><div class="row2"><div class="cp" style="color:#111111;font-weight:700">${esc(one.dup.label)}</div><button class="btn s g" data-a="goto" data-to="${one.dup.to}" type="button" style="height:28px;padding:0 10px;font-size:11.5px">${esc(t('Open'))}</button></div></div>` : ''}
 
-      <div class="kh-hero kh-hero-${dm[3]}" style="margin:12px 0 0;padding:13px 14px">
+      <div class="kh-hero kh-hero" style="margin:12px 0 0;padding:13px 14px">
         <div class="row2" style="align-items:center">
           <div style="min-width:0;flex:1">
             <div class="lbl">${esc(t('Auto-detected destination'))}</div>
-            <div class="t2" style="font-size:16px;margin-top:2px">${dm[2]} ${esc(chosenDest === one.dest ? one.destLabel : t(dm[1]))}</div>
+            <div class="t2" style="font-size:16px;margin-top:2px">${svgIcon(dm[2], 15, 2.1)} ${esc(chosenDest === one.dest ? one.destLabel : t(dm[1]))}</div>
             <div class="cp" style="font-size:12px;margin-top:2px">${esc(one.reason)}${one.time ? ` · ${one.time}` : ''}${one.repeat !== 'once' ? ` · ${C.remindLabel({ repeat: one.repeat, every: one.every })}` : ''}</div>
           </div>
           <div class="row" style="gap:5px">${qtyVal ? pill(qtyVal, 'ac') : ''}${one.price != null ? pill(C.money(one.price), 'ok') : ''}</div>
         </div>
-        <div class="scroll-x" style="margin-top:10px;gap:6px">${DEST_OPTIONS.map(([k, l, em]) => `<button type="button" class="chip ${chosenDest === k ? 'on' : ''}" data-a="saSetDest" data-v="${k}" style="height:29px;padding:0 10px;font-size:11.5px">${em} ${esc(t(l))}</button>`).join('')}</div>
+        <div class="scroll-x" style="margin-top:10px;gap:6px">${DEST_OPTIONS.map(([k, l, em]) => `<button type="button" class="chip ${chosenDest === k ? 'on' : ''}" data-a="saSetDest" data-v="${k}" style="height:29px;padding:0 10px;font-size:11.5px">${svgIcon(em, 13, 2.1)} ${esc(t(l))}</button>`).join('')}</div>
       </div>
 
-      ${showPets ? `<div class="fld" style="margin-top:10px"><span class="lbl">${esc(t('Which pet?'))}</span><div class="stripe" style="margin-top:6px">${pets.map((p) => `<button type="button" class="chip ${chosenPet === p.id ? 'on' : ''}" data-a="pick" data-k="sa_pet" data-v="${p.id}">${C.petSpeciesInfo(p.species)[2]} ${esc(p.name)}</button>`).join('')}</div></div>` : ''}
+      ${showPets ? `<div class="fld" style="margin-top:10px"><span class="lbl">${esc(t('Which pet?'))}</span><div class="stripe" style="margin-top:6px">${pets.map((p) => `<button type="button" class="chip ${chosenPet === p.id ? 'on' : ''}" data-a="pick" data-k="sa_pet" data-v="${p.id}">${svgIcon('pets', 13, 2)} ${esc(p.name)}</button>`).join('')}</div></div>` : ''}
 
-      ${(showPrice || showQty) ? `<div class="grid2" style="margin-top:8px">${showQty ? field(t('Quantity / weight'), input('sa_qty', { ph: '5 kg, 1 L, 2 packs…', def: qtyVal })) : ''}${showPrice ? field(t('Price (₹, optional)'), input('sa_price', { type: 'number', inputmode: 'decimal', ph: priceVal || 'Optional', def: priceVal })) : ''}${!showQty && !showPrice ? '' : ''}</div>` : ''}
-      ${one.expiry && chosenDest === 'grocery_spend' ? `<div class="row2 gl card s" style="padding:9px 13px;margin-top:8px"><span class="cp" style="font-size:12.5px">🥗 ${esc(t('Also track expiry ({d})', { d: C.fmtDate(one.expiry) }))}</span>${toggle('sa_exp', addExp).replace('data-a="flip"', 'data-a="saFlipExp"')}</div>` : ''}
+      ${(showPrice || showQty) ? `<div class="grid2" style="margin-top:8px">${showQty ? field(t('Quantity / weight'), input('sa_qty', { ph: '5 kg, 1 L, 2 packs…', def: qtyVal })) : ''}${showPrice ? field(t('Price (₹, optional)'), input('sa_price', { type: 'number', inputmode: 'decimal', ph: priceVal || 'Optional', def: priceVal })) : ''}</div>` : ''}
+      ${['misc', 'bill', 'finance', 'medicine', 'pet', 'upkeep', 'baby'].includes(chosenDest) ? (() => {
+        const dVal = F('sa_date', '') !== '' ? F('sa_date', '') : (one.date || C.todayStr());
+        const tVal = F('sa_time', '') !== '' ? F('sa_time', '') : (one.time || '');
+        const rVal = F('sa_rep', '') || one.repeat || 'once';
+        return `<div class="grid2" style="margin-top:8px">
+          ${field(t('Date'), `<input class="inp" id="f_sa_date" data-f="sa_date" type="date" value="${esc(dVal)}">`)}
+          ${field(t('Time (optional)'), `<input class="inp" id="f_sa_time" data-f="sa_time" type="time" value="${esc(tVal)}">`)}
+        </div>
+        <div class="fld" style="margin-top:8px"><span class="lbl">${esc(t('Repeat'))}</span><div class="stripe" style="margin-top:6px">${[['once', t('Once')], ['daily', t('Daily')], ['weekly', t('Weekly')], ['monthly', t('Monthly')], ['m30', t('30m')], ['h1', t('1 hr')], ['h2', t('2 hr')]].map(([rk, rl]) => `<button type="button" class="chip ${rVal === rk ? 'on' : ''}" data-a="pick" data-k="sa_rep" data-v="${rk}" style="height:29px;padding:0 10px;font-size:11.5px">${esc(rl)}</button>`).join('')}</div></div>`;
+      })() : ''}
+      ${one.expiry && chosenDest === 'grocery_spend' ? `<div class="row2 gl card s" style="padding:9px 13px;margin-top:8px"><span class="cp" style="font-size:12.5px">${esc(t('Also track expiry ({d})', { d: C.fmtDate(one.expiry) }))}</span>${toggle('sa_exp', addExp).replace('data-a="flip"', 'data-a="saFlipExp"')}</div>` : ''}
 
       <div class="gl card s" style="margin-top:10px;padding:12px 14px">
         <div class="row2" style="align-items:flex-start">
           <div style="min-width:0;flex:1">
             <div class="lbl">${esc(t('Smart assignment'))}</div>
-            <div class="t2" style="font-size:14px;margin-top:2px">${esc(t('Assigned to {n}', { n: asgShort }))}${familyBackup ? ` · <span style="color:#166B58">${esc(t('Family backup ON'))}</span>` : ''}</div>
+            <div class="t2" style="font-size:14px;margin-top:2px">${esc(t('Assigned to {n}', { n: asgShort }))}${familyBackup ? ` · <span style="color:#FF5A1F">${esc(t('Family backup ON'))}</span>` : ''}</div>
             <div class="cp" style="font-size:11.5px;margin-top:2px">${esc(one.assignee?.reason || t('Anyone in family can step in if forgotten'))}</div>
           </div>
           ${ms.length > 1 ? toggle('sa_fam', familyBackup).replace('data-a="flip"', 'data-a="saFlipFam"') : ''}
@@ -411,19 +424,19 @@ sheets.smartAdd = () => {
         ${ms.length > 1 ? `<div class="stripe" style="margin-top:8px">${ms.map((m) => `<button type="button" class="chip ${chosenAsg === m.id ? 'on' : ''}" data-a="saSetAsg" data-v="${m.id}" style="height:29px;padding:0 10px;font-size:12px">${esc(m.id === S.me?.id ? t('You') : m.name.split(' ')[0])}</button>`).join('')}</div>` : ''}
       </div>
 
-      <div style="margin-top:14px">${btn(`${dm[2]} ${t('Add to {d}', { d: t(dm[1]) })}`, 'saCommitOne', { cls: 'w ac' })}</div>`;
+      <div style="margin-top:14px">${btn(`${svgIcon(dm[2], 15, 2.1)} ${t('Add to {d}', { d: t(dm[1]) })}`, 'saCommitOne', { cls: 'w ac' })}</div>`;
   }
 
   return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Smart Add'))}</div><button class="gb gl" data-a="saClose" type="button">${icon('x', 20, 2)}</button></div>
     <div class="sr gl" style="margin:12px 0 0">${icon('spark', 18, 2)}<input id="f_sa_q" data-f="sa_q" data-live="saType" value="${esc(raw)}" placeholder="${esc(t('5kg sugar, tea, dog biscuits, electricity bill…'))}" autocomplete="off" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--kh-ink);outline:none"><button class="gb" data-a="saPhotoPick" type="button" aria-label="${esc(t('Scan photo'))}" style="width:34px;height:34px;margin-right:4px">${icon('cam', 16, 2)}</button><button class="mk" data-a="saVoice" type="button" aria-label="${esc(t('Speak'))}" style="border:0">${icon('mic', 17, 2)}</button></div>
-    ${onMic ? `<div class="cp" style="text-align:center;margin-top:6px;color:var(--kh-ac);font-weight:700">🎙️ ${esc(t('Listening… speak one item or a comma list'))}</div>` : ''}
+    ${onMic ? `<div class="cp" style="text-align:center;margin-top:6px;color:var(--kh-ac);font-weight:700">${esc(t('Listening… speak one item or a comma list'))}</div>` : ''}
     ${previewHtml}`);
 };
 
 async function runPhotoScan() {
   const file = await pickFile('image/*', 'environment');
   if (!file) return;
-  resetF({ ...S.ui.f, sa_q: '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_qty: '', sa_price: '', sa_exp: null, sa_sc_title: '', sa_sc_date: '', sa_raw_ocr: '' });
+  resetF({ ...S.ui.f, sa_q: '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_qty: '', sa_price: '', sa_date: '', sa_time: '', sa_rep: '', sa_exp: null, sa_sc_title: '', sa_sc_date: '', sa_raw_ocr: '' });
   scanState = { busy: true, pct: 8, msg: t('Preparing photo in memory…'), parsed: null, showRaw: false, items: null };
   openSheet('smartAdd');
   emit();
@@ -450,7 +463,7 @@ async function runPhotoScan() {
 Object.assign(A, {
   smartAddOpen: (d = {}) => {
     resetScan();
-    resetF({ ...S.ui.f, sa_q: d.q || '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_qty: '', sa_price: '', sa_exp: null, sa_sc_title: '', sa_sc_date: '', sa_raw_ocr: '' });
+    resetF({ ...S.ui.f, sa_q: d.q || '', sa_dest: '', sa_asg: '', sa_fam: null, sa_pet: '', sa_qty: '', sa_price: '', sa_date: '', sa_time: '', sa_rep: '', sa_exp: null, sa_sc_title: '', sa_sc_date: '', sa_raw_ocr: '' });
     openSheet('smartAdd');
     setTimeout(() => document.getElementById('f_sa_q')?.focus?.(), 60);
   },
@@ -478,8 +491,8 @@ Object.assign(A, {
     emit();
     toast(t('Re-analyzed scanned text'));
   },
-  saType: () => { setF('sa_dest', ''); setF('sa_asg', ''); setF('sa_qty', ''); setF('sa_price', ''); emit(); },
-  saPick: (d) => { setF('sa_q', d.v || ''); setF('sa_dest', ''); setF('sa_asg', ''); setF('sa_qty', ''); setF('sa_price', ''); emit(); },
+  saType: () => { setF('sa_dest', ''); setF('sa_asg', ''); setF('sa_qty', ''); setF('sa_price', ''); setF('sa_date', ''); setF('sa_time', ''); setF('sa_rep', ''); emit(); },
+  saPick: (d) => { setF('sa_q', d.v || ''); setF('sa_dest', ''); setF('sa_asg', ''); setF('sa_qty', ''); setF('sa_price', ''); setF('sa_date', ''); setF('sa_time', ''); setF('sa_rep', ''); emit(); },
   saSetDest: (d) => { setF('sa_dest', d.v); emit(); },
   saSetAsg: (d) => { setF('sa_asg', d.v); emit(); },
   saFlipFam: () => {
@@ -527,6 +540,9 @@ Object.assign(A, {
       petId: F('sa_pet', '') || one.petMatch?.id || '',
       qty: F('sa_qty', ''),
       price: F('sa_price', ''),
+      date: F('sa_date', ''),
+      time: F('sa_time', ''),
+      repeat: F('sa_rep', ''),
       addFoodExpiry: F('sa_exp', null) !== null ? !!F('sa_exp', true) : !!one.shelfDays,
     };
     stopListen();

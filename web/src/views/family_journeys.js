@@ -21,7 +21,7 @@ function legRailHtml(legs) {
     const mi = J.modeInfo(l.mode);
     const cls = l.state === 'arrived' ? 'done' : ['moving', 'boarding', 'delayed'].includes(l.state) ? 'cur' : l.state === 'cancelled' ? 'bad' : '';
     const arrow = i > 0 ? '<span class="kh-leg-arr">→</span>' : '';
-    return `${arrow}<span class="kh-leg-chip ${cls}">${mi[2]} ${esc(l.number || l.to || t(mi[1]))}</span>`;
+    return `${arrow}<span class="kh-leg-chip ${cls}">${esc(l.number || l.to || t(mi[1]))}</span>`;
   }).join('')}</div>`;
 }
 
@@ -39,7 +39,7 @@ export function renderJourneysTab() {
     ? `<div class="kh-hero kh-hero-teal" style="margin-top:12px;padding:12px 14px">
         <div class="row2" style="gap:8px">
           <div style="min-width:0;flex:1">
-            <div style="font-size:11px;font-weight:800;letter-spacing:.04em;color:#166B58;text-transform:uppercase">🟢 ${esc(mySharing.ticketOnly ? t('Ticket-only sharing active') : t('Live trip sharing is ON'))}</div>
+            <div style="font-size:11px;font-weight:800;letter-spacing:.04em;color:#FF5A1F;text-transform:uppercase">${esc(mySharing.ticketOnly ? t('Ticket-only sharing active') : t('Live trip sharing is ON'))}</div>
             <div class="t2" style="font-size:14.5px;margin-top:1px">${esc(mySharing.title)}</div>
             <div class="cp" style="font-size:11.5px;margin-top:1px">${esc(J.estimateBatteryCost(mySharing).label)}</div>
           </div>
@@ -56,10 +56,10 @@ export function renderJourneysTab() {
     ? `<div class="kh-hero kh-hero-amber" style="margin-top:10px;padding:12px 14px">
         <div class="row2">
           <div style="min-width:0;flex:1">
-            <div class="lbl" style="color:#B45309">⏳ ${esc(t('Check-in before notifying family'))}</div>
+            <div class="lbl" style="color:#E0440D">${esc(t('Check-in before notifying family'))}</div>
             <div class="t2" style="font-size:14.5px;margin-top:2px">${esc(t('You’ve been stopped 20+ min. Are you OK?'))}</div>
           </div>
-          <button class="btn s ac" data-a="jImFine" data-id="${stopPrompt.id}" type="button" style="height:32px;padding:0 12px;font-size:12px">✅ ${esc(t('I’m OK'))}</button>
+          <button class="btn s ac" data-a="jImFine" data-id="${stopPrompt.id}" type="button" style="height:32px;padding:0 12px;font-size:12px">${esc(t('I’m OK'))}</button>
         </div>
       </div>`
     : '';
@@ -109,13 +109,13 @@ export function renderJourneysTab() {
             ${f.confidenceReason ? `<div class="cp" style="font-size:11.5px;margin-top:4px">${esc(f.confidenceReason)}</div>` : ''}
             ${legRailHtml(f.legs)}
           </button>
-          ${f.connectionAlert ? `<div class="gl card s" style="margin-top:8px;padding:9px 12px;box-shadow:inset 0 0 0 1.5px rgba(225,29,72,.36) !important"><div style="font-size:12.5px;font-weight:800;color:#C44536">⚠️ ${esc(f.connectionAlert.message)}</div>${f.connectionAlert.nextOptions?.length ? `<div class="cp" style="font-size:11.5px;margin-top:2px">${esc(f.connectionAlert.nextOptions.join(' · '))}</div>` : ''}</div>` : ''}
+          ${f.connectionAlert ? `<div class="gl card s" style="margin-top:8px;padding:9px 12px;box-shadow:inset 0 0 0 1.5px rgba(225,29,72,.36) !important"><div style="font-size:12.5px;font-weight:800;color:#111111">${esc(f.connectionAlert.message)}</div>${f.connectionAlert.nextOptions?.length ? `<div class="cp" style="font-size:11.5px;margin-top:2px">${esc(f.connectionAlert.nextOptions.join(' · '))}</div>` : ''}</div>` : ''}
           <div class="row" style="gap:6px;margin-top:11px;flex-wrap:wrap">
             <button class="btn s ac" data-a="jOpen" data-id="${trip.id}" type="button" style="height:32px;padding:0 12px;font-size:12px">${esc(t('Open trip'))}</button>
             <button class="btn s g" data-a="jShareOpen" data-id="${trip.id}" type="button" style="height:32px;padding:0 11px;font-size:12px">${icon('send', 12, 2)}${esc(t('Watcher link'))}</button>
-            <button class="btn s g" data-a="jOpenTab" data-id="${trip.id}" data-tab="pickup" type="button" style="height:32px;padding:0 11px;font-size:12px">🚗 ${esc(t('Pick-up'))}</button>
+            <button class="btn s g" data-a="jOpenTab" data-id="${trip.id}" data-tab="pickup" type="button" style="height:32px;padding:0 11px;font-size:12px">${esc(t('Pick-up'))}</button>
             ${trip.elderMode ? `<button class="btn s g" data-a="jElderOpen" data-id="${trip.id}" type="button" style="height:32px;padding:0 11px;font-size:12px">${esc(t('Elder view'))}</button>` : ''}
-            <button class="btn s g" data-a="jFinish" data-id="${trip.id}" type="button" style="height:32px;padding:0 11px;font-size:12px;color:#166B58">${icon('check', 12, 2.6)}${esc(t('Arrived'))}</button>
+            <button class="btn s g" data-a="jFinish" data-id="${trip.id}" type="button" style="height:32px;padding:0 11px;font-size:12px;color:#FF5A1F">${icon('check', 12, 2.6)}${esc(t('Arrived'))}</button>
           </div>
         </div>`;
       }).join('')}</div>`
@@ -156,7 +156,7 @@ views.journey = (p) => {
 
   // Minor transparency notice (COPPA / Kids privacy rule)
   const minorNotice = trip.minorMode
-    ? `<div class="gl card s" style="margin:10px 22px 0;padding:10px 14px;background:rgba(239,246,255,.92) !important"><div class="cp" style="color:#1E40AF;font-weight:700;font-size:12px">🛡️ ${esc(t('Family safety view: {n} can see who is watching this trip so everyone knows they arrived safely.', { n: trip.travelerName }))}</div></div>`
+    ? `<div class="gl card s" style="margin:10px 22px 0;padding:10px 14px;background:rgba(239,246,255,.92) !important"><div class="cp" style="color:#111111;font-weight:700;font-size:12px">${esc(t('Family safety view: {n} can see who is watching this trip so everyone knows they arrived safely.', { n: trip.travelerName }))}</div></div>`
     : '';
 
   // Sentence-First Hero Card
@@ -165,7 +165,7 @@ views.journey = (p) => {
       <div class="row" style="gap:6px">
         ${pill(arrived ? t('Arrived') : trip.status === 'paused' ? t('Paused') : t('Live'), arrived ? 'ok' : trip.status === 'paused' ? 'mg' : 'ac')}
         ${pill(`${f.confidence} ${t('confidence')}`, f.confidence === 'High' ? 'ok' : 'mg')}
-        ${trip.telemetry?.batteryPct != null && trip.telemetry.batteryPct <= 15 ? pill(`🔋 ${trip.telemetry.batteryPct}%`, 'bad') : ''}
+        ${trip.telemetry?.batteryPct != null && trip.telemetry.batteryPct <= 15 ? pill(`${trip.telemetry.batteryPct}%`, 'bad') : ''}
       </div>
       <span class="cp" style="font-size:11.5px">${esc(J.myTzName())}</span>
     </div>
@@ -174,10 +174,10 @@ views.journey = (p) => {
     ${legRailHtml(f.legs)}
     <div class="row" style="gap:6px;margin-top:11px;flex-wrap:wrap">
       <button class="btn s ac" data-a="jShareOpen" data-id="${trip.id}" type="button" style="height:32px;padding:0 12px;font-size:12px">${icon('send', 12, 2)}${esc(t('Share link'))}</button>
-      ${!arrived ? `<button class="btn s g" data-a="jImFine" data-id="${trip.id}" type="button" style="height:32px;padding:0 11px;font-size:12px">✅ ${esc(t('I’m fine'))}</button>` : ''}
+      ${!arrived ? `<button class="btn s g" data-a="jImFine" data-id="${trip.id}" type="button" style="height:32px;padding:0 11px;font-size:12px">${esc(t('I’m fine'))}</button>` : ''}
       ${!arrived ? `<button class="btn s g" data-a="jTogglePause" data-id="${trip.id}" type="button" style="height:32px;padding:0 11px;font-size:12px">${esc(trip.status === 'paused' ? t('Resume') : t('Pause'))}</button>` : ''}
       <button class="btn s g" data-a="jElderOpen" data-id="${trip.id}" type="button" style="height:32px;padding:0 11px;font-size:12px">${esc(t('Elder mode'))}</button>
-      ${!arrived ? `<button class="btn s g" data-a="jFinish" data-id="${trip.id}" type="button" style="height:32px;padding:0 11px;font-size:12px;color:#166B58">${esc(t('End & Arrive'))}</button>` : ''}
+      ${!arrived ? `<button class="btn s g" data-a="jFinish" data-id="${trip.id}" type="button" style="height:32px;padding:0 11px;font-size:12px;color:#FF5A1F">${esc(t('End & Arrive'))}</button>` : ''}
     </div>
   </div>`;
 
@@ -206,7 +206,7 @@ views.journey = (p) => {
 
     const hasMapPin = (trip.telemetry?.lat != null) || f.legs.some((l) => l.fromLat != null || l.toLat != null);
     const mapBlock = hasMapPin
-      ? `<div class="gl card" style="margin:12px 22px 0;padding:0;overflow:hidden;border-radius:26px"><div id="kh_jrn_map" style="height:200px;width:100%;position:relative;background:#EDE9F6"></div></div>`
+      ? `<div class="gl card" style="margin:12px 22px 0;padding:0;overflow:hidden;border-radius:26px"><div id="kh_jrn_map" style="height:200px;width:100%;position:relative;background:#FFF7F0"></div></div>`
       : '';
 
     const legsHtml = `<div class="sec"><div class="t2">${esc(t('Journey legs ({n})', { n: f.legs.length }))}</div><button class="btn s ac" data-a="jLegAdd" data-id="${trip.id}" type="button">${icon('plus', 14, 2.3)}${esc(t('Leg'))}</button></div>
@@ -225,18 +225,18 @@ views.journey = (p) => {
         return `<div class="gl card s" style="padding:13px 15px">
           <div class="row2" style="align-items:flex-start">
             <button type="button" data-a="jLegEdit" data-id="${trip.id}" data-lid="${l.id}" style="flex:1;text-align:left;min-width:0;background:none;border:0;padding:0;cursor:pointer">
-              <div class="t2" style="font-size:15px">${mi[2]} ${esc(l.from || t('Start'))} → ${esc(l.to || t('Destination'))}</div>
+              <div class="t2" style="font-size:15px">${esc(l.from || t('Start'))} → ${esc(l.to || t('Destination'))}</div>
               ${dets ? `<div class="cp" style="margin-top:2px;font-size:12px">${esc(dets)}</div>` : ''}
               <div class="cp" style="margin-top:2px;font-size:12px">${esc([l.estDep ? `Dep ${J.fmtLocalTime(l.estDep)}` : '', l.estArr ? `Arr ~${J.fmtLocalTime(l.estArr)}` : '', l.fromTz && l.toTz && l.fromTz !== l.toTz ? `${l.fromTz}→${l.toTz}` : ''].filter(Boolean).join(' · '))}</div>
-              ${delayTxt ? `<div class="cp" style="margin-top:3px;color:#B45309;font-weight:700;font-size:12px">⏱️ ${esc(delayTxt)}</div>` : ''}
-              ${l.liveNote ? `<div class="cp" style="margin-top:2px;color:#166B58;font-size:11.5px">${esc(l.liveNote)}</div>` : ''}
+              ${delayTxt ? `<div class="cp" style="margin-top:3px;color:#E0440D;font-weight:700;font-size:12px">${esc(delayTxt)}</div>` : ''}
+              ${l.liveNote ? `<div class="cp" style="margin-top:2px;color:#FF5A1F;font-size:11.5px">${esc(l.liveNote)}</div>` : ''}
             </button>
             ${pill(t(l.state || 'scheduled'), l.state === 'arrived' ? 'ok' : l.state === 'cancelled' ? 'bad' : l.delayMin >= 10 ? 'mg' : 'ac')}
           </div>
           <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">
             ${l.state === 'scheduled' || l.state === 'boarding' ? `<button class="btn s ac" data-a="jLegState" data-id="${trip.id}" data-lid="${l.id}" data-st="moving" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${esc(t('Departed'))}</button>` : ''}
             ${l.state !== 'arrived' ? `<button class="btn s g" data-a="jLegState" data-id="${trip.id}" data-lid="${l.id}" data-st="arrived" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${esc(t('Mark arrived'))}</button>` : ''}
-            ${l.number ? `<button class="btn s g" data-a="jLegLive" data-id="${trip.id}" data-lid="${l.id}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">📡 ${esc(t('Live status'))}</button>` : ''}
+            ${l.number ? `<button class="btn s g" data-a="jLegLive" data-id="${trip.id}" data-lid="${l.id}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${esc(t('Live status'))}</button>` : ''}
             <button class="btn s g" data-a="jLegEdit" data-id="${trip.id}" data-lid="${l.id}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${esc(t('Edit'))}</button>
           </div>
         </div>`;
@@ -258,7 +258,7 @@ views.journey = (p) => {
         }
         const pinLat = trip.telemetry?.lat ?? f.cur?.fromLat ?? f.finalLeg?.toLat;
         const pinLng = trip.telemetry?.lng ?? f.cur?.fromLng ?? f.finalLeg?.toLng;
-        const mems = pinLat != null ? [{ id: trip.travelerId || 't', name: trip.travelerName, shortName: trip.travelerName, isMe: true, lat: pinLat, lng: pinLng, place: trip.telemetry?.place || f.cur?.from || '', speedKmh: trip.telemetry?.speedKmh || 0, bg: '#E0E7FF', fg: '#3730A3' }] : [];
+        const mems = pinLat != null ? [{ id: trip.travelerId || 't', name: trip.travelerName, shortName: trip.travelerName, isMe: true, lat: pinLat, lng: pinLng, place: trip.telemetry?.place || f.cur?.from || '', speedKmh: trip.telemetry?.speedKmh || 0, bg: '#FFF1E6', fg: '#111111' }] : [];
         const rems = f.finalLeg?.toLat != null ? [{ id: 'dest', lat: f.finalLeg.toLat, lng: f.finalLeg.toLng, placeName: f.finalLeg.to, title: `ETA ~${etaTxt}` }] : [];
         mountLiveMap(box, { home: f.finalLeg?.toLat != null ? { lat: f.finalLeg.toLat, lng: f.finalLeg.toLng } : null, members: mems, trail, reminders: rems });
       };
@@ -267,7 +267,7 @@ views.journey = (p) => {
     const pk = jCache.pickup[trip.id];
     const learned = J.learnedEtaDoc();
     body = `<div class="kh-hero kh-hero-amber" style="margin-top:12px">
-        <div class="lbl">🚗 ${esc(t('Pick-up Mode (for the driver)'))}</div>
+        <div class="lbl">${esc(t('Pick-up Mode (for the driver)'))}</div>
         <div class="t1" style="font-size:20px;margin-top:4px">${esc(pk?.headline || (pk?.error ? pk.error : t('Calculate exact time to leave home')))}</div>
         <div class="cp" style="margin-top:4px">${esc(pk?.driveMin
           ? t('{d} min drive ({k} km) + {b} min learned exit/parking buffer to {p}', { d: pk.driveMin, k: pk.distKm, b: pk.bufferMin, p: pk.destName })
@@ -289,13 +289,13 @@ views.journey = (p) => {
         <div class="row2"><div class="lbl">${esc(t('Family travel preferences (saved once)'))}</div>${pill(t('Traveler only'), 'ac')}</div>
         <div class="stripe" style="margin-top:8px">
           ${[['any', t('Any food')], ['veg', t('Veg')], ['jain', t('Jain')], ['halal', t('Halal')]].map(([k, l]) => `<button type="button" class="chip ${prefs.diet === k ? 'on' : ''}" data-a="jPrefDiet" data-v="${k}" style="height:29px;padding:0 10px;font-size:12px">${esc(l)}</button>`).join('')}
-          <button type="button" class="chip ${prefs.kids ? 'on' : ''}" data-a="jPrefKids" style="height:29px;padding:0 10px;font-size:12px">🧒 ${esc(t('With kids'))}</button>
-          <button type="button" class="chip ${prefs.accessible ? 'on' : ''}" data-a="jPrefAcc" style="height:29px;padding:0 10px;font-size:12px">♿ ${esc(t('Accessible'))}</button>
+          <button type="button" class="chip ${prefs.kids ? 'on' : ''}" data-a="jPrefKids" style="height:29px;padding:0 10px;font-size:12px">${esc(t('With kids'))}</button>
+          <button type="button" class="chip ${prefs.accessible ? 'on' : ''}" data-a="jPrefAcc" style="height:29px;padding:0 10px;font-size:12px">${esc(t('Accessible'))}</button>
         </div>
       </div>
 
       <div class="sec"><div class="t2">${esc(t('Along the route (OSM)'))}</div><button class="btn s ac" data-a="jLoadDiscover" data-id="${trip.id}" type="button">${esc(t('Find stops'))}</button></div>
-      <div class="px scroll-x">${[['food', '🍽️ ' + t('Food')], ['fuel', '⛽ ' + t('Fuel')], ['rest', '☕ ' + t('Rest stops')], ['toilet', '🚻 ' + t('Toilets')], ['ev', '⚡ ' + t('EV Charge')]].map(([k, l]) => `<button type="button" class="chip ${dKind === k ? 'on' : ''}" data-a="jPickDiscKind" data-id="${trip.id}" data-v="${k}">${esc(l)}</button>`).join('')}</div>
+      <div class="px scroll-x">${[['food', '' + t('Food')], ['fuel', '' + t('Fuel')], ['rest', '' + t('Rest stops')], ['toilet', '' + t('Toilets')], ['ev', '' + t('EV Charge')]].map(([k, l]) => `<button type="button" class="chip ${dKind === k ? 'on' : ''}" data-a="jPickDiscKind" data-id="${trip.id}" data-v="${k}">${esc(l)}</button>`).join('')}</div>
       <div class="px" style="margin-top:10px;display:flex;flex-direction:column;gap:8px">${disc?.items?.length ? disc.items.map((pl) => `<div class="gl card s row2" style="padding:11px 14px;gap:8px">
         <div style="min-width:0;flex:1">
           <div class="t2" style="font-size:14.5px">${esc(pl.name)}</div>
@@ -311,18 +311,18 @@ views.journey = (p) => {
       <div class="px" style="display:flex;flex-direction:column;gap:9px">
         <div class="gl card s" style="padding:12px 14px">
           <div class="lbl">${esc(t('Arrival pack · {d}', { d: destName }))}</div>
-          <div class="cp" style="margin-top:4px;line-height:1.45">🚕 ${esc(t('Exit & ground transport: check station/terminal taxi stands or local metro.'))}<br>📶 ${esc(t('Connectivity: download offline map tiles before arrival; enable eSIM/roaming if crossing borders.'))}</div>
+          <div class="cp" style="margin-top:4px;line-height:1.45">${esc(t('Exit & ground transport: check station/terminal taxi stands or local metro.'))}<br>${esc(t('Connectivity: download offline map tiles before arrival; enable eSIM/roaming if crossing borders.'))}</div>
         </div>
         ${hist?.cards?.length ? hist.cards.map((hc) => `<div class="gl card s" style="padding:13px 14px">
           <div class="row2" style="align-items:flex-start;gap:8px">
             <div style="min-width:0;flex:1">
-              <div class="t2" style="font-size:15px">📖 ${esc(hc.title)}</div>
+              <div class="t2" style="font-size:15px">${esc(hc.title)}</div>
               ${hc.desc ? `<div class="cp" style="font-size:11.5px;font-weight:700;color:var(--kh-ac)">${esc(hc.desc)}</div>` : ''}
             </div>
-            <button class="btn s ${jCache.speaking === hc.title ? 'ac' : 'g'}" data-a="jSpeakHist" data-title="${esc(hc.title)}" data-txt="${esc(hc.extract)}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${jCache.speaking === hc.title ? '⏹ ' + esc(t('Stop')) : '🔊 ' + esc(t('Listen'))}</button>
+            <button class="btn s ${jCache.speaking === hc.title ? 'ac' : 'g'}" data-a="jSpeakHist" data-title="${esc(hc.title)}" data-txt="${esc(hc.extract)}" type="button" style="height:30px;padding:0 10px;font-size:11.5px">${jCache.speaking === hc.title ? '' + esc(t('Stop')) : '' + esc(t('Listen'))}</button>
           </div>
           <div class="cp" style="margin-top:6px;line-height:1.45">${esc(hc.extract)}</div>
-          ${hc.url ? `<div style="margin-top:8px"><a class="btn s g" href="${esc(hc.url)}" target="_blank" rel="noopener" style="height:29px;padding:0 11px;font-size:11.5px">📖 ${esc(t('Read Article'))}</a></div>` : ''}
+          ${hc.url ? `<div style="margin-top:8px"><a class="btn s g" href="${esc(hc.url)}" target="_blank" rel="noopener" style="height:29px;padding:0 11px;font-size:11.5px">${esc(t('Read Article'))}</a></div>` : ''}
         </div>`).join('') : `<div class="gl card s"><div class="cp">${esc(t('Tap “Load stories” for <1-minute local history cards & car audio narration about places along this journey.'))}</div></div>`}
       </div>`;
   } else if (tab === 'group') {
@@ -360,7 +360,7 @@ views.journey = (p) => {
     body = `<div class="gl card" style="margin:12px 22px 0;padding:14px 16px">
         <div class="row2"><div><div class="lbl">${esc(t('No-install watcher web link'))}</div><div class="cp" style="margin-top:2px">${esc(trip.watchUrl ? t('Anyone with this private link can follow this trip only — no app or account required.') : t('Generate a secure link to share via WhatsApp or SMS.'))}</div></div>${trip.watchUrl ? pill(t('Active'), 'ok') : ''}</div>
         <div class="row" style="gap:7px;margin-top:11px;flex-wrap:wrap">
-          ${trip.watchUrl ? `<a class="btn s ac" href="${esc(trip.watchUrl)}" target="_blank" rel="noopener">🧭 ${esc(t('Live Link'))}</a>` : ''}
+          ${trip.watchUrl ? `<a class="btn s ac" href="${esc(trip.watchUrl)}" target="_blank" rel="noopener">${esc(t('Live Link'))}</a>` : ''}
           <button class="btn s ${trip.watchUrl ? 'g' : 'ac'}" data-a="jShareOpen" data-id="${trip.id}" type="button">${icon('send', 13, 2)}${esc(t('Share'))}</button>
           ${trip.watchUrl ? `<button class="btn s warn" data-a="jRevokeWatch" data-id="${trip.id}" type="button">${esc(t('Revoke link'))}</button>` : ''}
         </div>
@@ -372,7 +372,7 @@ views.journey = (p) => {
         return `<div class="gl card s" style="padding:12px 14px">
           <div class="row2"><div class="t2" style="font-size:14.5px">${esc(m.name)}</div><div class="row" style="gap:6px"><span class="cp" style="font-size:11px">${esc(t('Quiet hrs'))}</span>${toggle('jwq_' + m.id, !!cfg.quietOn).replace('data-a="flip"', `data-a="jWatcherQuiet" data-id="${trip.id}" data-uid="${m.id}"`)}</div></div>
           <div class="stripe" style="margin-top:8px">${J.DETAIL_LEVELS.map(([k, l]) => `<button type="button" class="chip ${cfg.detail === k ? 'on' : ''}" data-a="jWatcherDetail" data-id="${trip.id}" data-uid="${m.id}" data-v="${k}" style="height:28px;padding:0 10px;font-size:11.5px">${esc(t(l))}</button>`).join('')}</div>
-          ${cfg.quietOn ? `<div class="cp" style="margin-top:5px;font-size:11px">🌙 ${esc(t('Quiet 22:30–07:00 (missed connections & safety alerts still break through)'))}</div>` : ''}
+          ${cfg.quietOn ? `<div class="cp" style="margin-top:5px;font-size:11px">${esc(t('Quiet 22:30–07:00 (missed connections & safety alerts still break through)'))}</div>` : ''}
         </div>`;
       }).join('') : `<div class="gl card s"><div class="cp">${esc(t('Invite family members or share the public watcher link above.'))}</div></div>`}</div>
 
@@ -381,14 +381,14 @@ views.journey = (p) => {
 
       <div class="sec"><div class="t2">${esc(t('Battery & background settings'))}</div></div>
       <div class="gl card" style="margin:0 22px;padding:13px 15px">
-        <div class="cp" style="margin-bottom:8px">🔋 ${esc(batEst.label)}</div>
+        <div class="cp" style="margin-bottom:8px">${esc(batEst.label)}</div>
         <div class="stripe">${J.BATTERY_MODES.map(([k, l]) => `<button type="button" class="chip ${(trip.batteryMode || 'balanced') === k ? 'on' : ''}" data-a="jSetBattery" data-id="${trip.id}" data-v="${k}" style="height:29px;padding:0 10px;font-size:11.5px">${esc(t(l))}</button>`).join('')}</div>
         <div style="margin-top:10px"><button class="btn s g" data-a="jAndroidGuide" type="button">${esc(t('Android background battery guide'))}</button></div>
       </div>
 
       <div class="sec"><div class="t2">${esc(t('Safety, consent & data controls'))}</div></div>
       <div class="gl card" style="margin:0 22px;padding:13px 15px;display:flex;flex-direction:column;gap:9px">
-        <div class="cp" style="line-height:1.4">🛡️ ${esc(t('Consent recorded {t}. Loci provides calm reassurance, not emergency dispatch — for emergencies dial 112 / 911 or use Loci SOS.', { t: J.fmtLocalDateTime(trip.consentAt) }))}</div>
+        <div class="cp" style="line-height:1.4">${esc(t('Consent recorded {t}. Loci provides calm reassurance, not emergency dispatch — for emergencies dial 112 / 911 or use Loci SOS.', { t: J.fmtLocalDateTime(trip.consentAt) }))}</div>
         <div class="row" style="gap:7px;flex-wrap:wrap">
           <button class="btn s g" data-a="jExport" data-id="${trip.id}" type="button">${icon('upl', 13, 2)}${esc(t('Export JSON'))}</button>
           <button class="btn s warn" data-a="jAbuseOpen" data-id="${trip.id}" type="button">${esc(t('Report misuse / Stop all'))}</button>
@@ -399,7 +399,7 @@ views.journey = (p) => {
 
   return {
     variant: 'fam', nav: 'f', title: trip.title, keepScroll: true,
-    html: backBar(t('Journeys'), `<button class="btn s g" data-a="goto" data-to="emergency" type="button" style="color:#C44536">🚨 SOS</button>`, 'family')
+    html: backBar(t('Journeys'), `<button class="btn s g" data-a="goto" data-to="emergency" type="button" style="color:#111111">SOS</button>`, 'family')
       + `<div class="px" style="margin-top:8px"><div class="h1 s" style="font-size:23px">${esc(trip.title)}</div></div>`
       + minorNotice + hero + subTabs + body,
     mounted: (el) => {
@@ -425,11 +425,11 @@ views.elderJourney = (p) => {
           <div class="kh-hero kh-hero-lav" style="margin:0;padding:22px 20px">
             <div class="lbl" style="font-size:13px">${esc(trip.ticketOnly ? t('Ticket-only tracking · No GPS needed') : t('Family is following safely'))}</div>
             <div class="h1 s" style="font-size:26px;line-height:1.25;margin-top:8px">${esc(f.storySentence)}</div>
-            ${f.eta ? `<div style="margin-top:12px;font-size:18px;font-weight:800;color:#166B58">${esc(t('Expected around {t}', { t: J.fmtLocalTime(f.eta) }))}</div>` : ''}
+            ${f.eta ? `<div style="margin-top:12px;font-size:18px;font-weight:800;color:#FF5A1F">${esc(t('Expected around {t}', { t: J.fmtLocalTime(f.eta) }))}</div>` : ''}
           </div>
           <div style="display:flex;flex-direction:column;gap:14px;margin-top:20px">
-            <button class="btn w" data-a="jImFine" data-id="${trip.id}" type="button" style="height:68px;font-size:21px;background:linear-gradient(135deg,#10B981,#059669) !important;color:#fff !important;box-shadow:0 12px 28px rgba(5,150,105,.30) !important">✅ ${esc(t('I’m Fine — Tell Family'))}</button>
-            <button class="btn w" data-a="goto" data-to="emergency" type="button" style="height:68px;font-size:21px;background:linear-gradient(135deg,#F43F5E,#C44536) !important;color:#fff !important;box-shadow:0 12px 28px rgba(225,29,72,.30) !important">🚨 ${esc(t('Need Help · Emergency SOS'))}</button>
+            <button class="btn w" data-a="jImFine" data-id="${trip.id}" type="button" style="height:68px;font-size:21px;background:linear-gradient(135deg,#FF5A1F,#FF5A1F) !important;color:#fff !important;box-shadow:0 12px 28px rgba(5,150,105,.30) !important">${esc(t('I’m Fine — Tell Family'))}</button>
+            <button class="btn w" data-a="goto" data-to="emergency" type="button" style="height:68px;font-size:21px;background:linear-gradient(135deg,#FF5A1F,#111111) !important;color:#fff !important;box-shadow:0 12px 28px rgba(225,29,72,.30) !important">${esc(t('Need Help · Emergency SOS'))}</button>
           </div>
         </div>`,
   };
@@ -445,7 +445,7 @@ sheets.jQuick = () => {
   return sheetFrame(`<div class="row2"><div class="t1">${esc(elder ? t('Elder ticket-only trip') : t('Going somewhere'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
     <div class="cp" style="margin-top:2px">${esc(elder ? t('Track an elder’s flight, train or bus by ticket number alone — zero location permission or phone operation needed.') : t('Share this trip in 1 tap. Sharing ends automatically on arrival.'))}</div>
     ${field(t('Destination'), input('jq_to', { ph: t('Mumbai Airport, Porto Station, Home…'), enter: 'jQuickGeo' }))}
-    <div class="row" style="gap:6px;margin-top:6px"><button class="btn s g" data-a="jQuickGeo" type="button">${icon('search', 13, 2)}${esc(t('Locate destination'))}</button>${F('jq_lat', '') ? pill('📍 GPS locked', 'ok') : ''}</div>
+    <div class="row" style="gap:6px;margin-top:6px"><button class="btn s g" data-a="jQuickGeo" type="button">${icon('search', 13, 2)}${esc(t('Locate destination'))}</button>${F('jq_lat', '') ? pill('GPS locked', 'ok') : ''}</div>
     ${jCache.geoPick.length ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:5px">${jCache.geoPick.slice(0, 4).map((g, idx) => `<button type="button" class="gl card s" data-a="jQuickPickGeo" data-idx="${idx}" style="padding:8px 11px;text-align:left"><div style="font-size:13.5px;font-weight:700">${esc(g.name)}</div><div class="cp" style="font-size:11px">${esc(g.area)}</div></button>`).join('')}</div>` : ''}
     <div class="fld"><span class="lbl">${esc(t('Transport mode'))}</span><div class="stripe" style="margin-top:6px">${J.MODES.map(([k, l, em]) => `<button type="button" class="chip ${mode === k ? 'on' : ''}" data-a="pick" data-k="jq_mode" data-v="${k}">${em} ${esc(t(l))}</button>`).join('')}</div></div>
     <div class="grid2">${field(t('Flight / Train # (optional)'), input('jq_num', { ph: '6E 204, 12951…' }))}${field(t('Who is travelling?'), select('jq_who', [...ms.map((m) => [m.id, m.name]), ['ext', t('Elder / Other')]], S.me?.id || '').replace('<select', '<select data-change="refresh"'))}</div>
@@ -465,7 +465,7 @@ sheets.jImport = () => {
     ${parsed ? `<div class="kh-hero kh-hero-lav" style="margin:10px 0 0;padding:12px 14px">
       <div class="lbl">${esc(t('Detected {n} leg(s)', { n: parsed.legs.length }))}</div>
       <div class="t2" style="margin-top:2px">${esc(parsed.title)}</div>
-      ${parsed.dup ? `<div class="cp" style="color:#B45309;font-weight:700;margin-top:4px">⚠️ ${esc(t('Duplicate booking detected: “{x}” is already active.', { x: parsed.dup.title }))}</div>` : ''}
+      ${parsed.dup ? `<div class="cp" style="color:#E0440D;font-weight:700;margin-top:4px">${esc(t('Duplicate booking detected: “{x}” is already active.', { x: parsed.dup.title }))}</div>` : ''}
       ${legRailHtml(parsed.legs)}
     </div>` : ''}
     <div style="margin-top:14px">${btn(t('Create multi-leg journey'), 'jImportSave', { cls: 'w ac' })}</div>`);
@@ -491,9 +491,9 @@ sheets.jShare = (sh) => {
     <div class="cp" style="margin-top:4px">${esc(t('Watchers open a live page in any browser — no app install or login needed. Sharing ends automatically on arrival.'))}</div>
     <div class="gl card s" style="margin-top:12px;padding:12px 14px"><div class="t2" style="font-size:14.5px">${esc(f.storySentence)}</div></div>
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
-      ${trip.watchUrl ? `<a class="btn ac w" href="${esc(trip.watchUrl)}" target="_blank" rel="noopener">🧭 ${esc(t('Open Live Link'))}</a>` : ''}
-      <a class="btn ${trip.watchUrl ? 'g' : 'ac'} w" href="${esc(J.whatsappShareUrl(trip))}" target="_blank" rel="noopener">💬 ${esc(t('Share via WhatsApp'))}</a>
-      <a class="btn g w" href="${esc(J.smsShareUrl(trip))}">✉️ ${esc(t('Send SMS update (no smartphone needed)'))}</a>
+      ${trip.watchUrl ? `<a class="btn ac w" href="${esc(trip.watchUrl)}" target="_blank" rel="noopener">${esc(t('Open Live Link'))}</a>` : ''}
+      <a class="btn ${trip.watchUrl ? 'g' : 'ac'} w" href="${esc(J.whatsappShareUrl(trip))}" target="_blank" rel="noopener">${esc(t('Share via WhatsApp'))}</a>
+      <a class="btn g w" href="${esc(J.smsShareUrl(trip))}">${esc(t('Send SMS update (no smartphone needed)'))}</a>
       <button class="btn g w" data-a="jCopyShare" data-id="${trip.id}" type="button">${icon('copy', 15, 2)}${esc(t('Copy live link & status'))}</button>
     </div>`);
 };
@@ -503,7 +503,7 @@ sheets.jPoll = (sh) => sheetFrame(`<div class="row2"><div class="t1">${esc(t('Ne
   ${field(t('Options (comma separated)'), input('jp_opts', { ph: t('Pizza, South Indian, Home dinner'), enter: 'jPollSave' }))}
   <div style="margin-top:16px">${btn(t('Create poll'), 'jPollSave', { cls: 'w ac', d: { id: sh.id } })}</div>`);
 
-sheets.jAbuse = (sh) => sheetFrame(`<div class="row2"><div class="t1" style="color:#C44536">${esc(t('Report misuse / Stop sharing'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
+sheets.jAbuse = (sh) => sheetFrame(`<div class="row2"><div class="t1" style="color:#111111">${esc(t('Report misuse / Stop sharing'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
   <div class="cp" style="margin-top:4px">${esc(t('Loci forbids covert or coercive tracking. Submitting this immediately revokes all your active watcher links and logs an abuse report for review.'))}</div>
   ${field(t('Reason'), select('ja_res', [['Unwanted tracking', t('Unwanted tracking')], ['Link shared without consent', t('Link shared without consent')], ['Harassment / coercion', t('Harassment / coercion')], ['Other safety concern', t('Other safety concern')]], 'Unwanted tracking'))}
   ${field(t('Details (optional)'), textarea('ja_det', { rows: 3 }))}

@@ -1,5 +1,5 @@
 // Care Hub data & logic (end-to-end encrypted in `records` with kind='care')
-import { S, emit, putRecord, deleteRecord, homeName, activeMembers, memberById, sendMsg, firstName, setPref } from './state.js';
+import { S, emit, putRecord, deleteRecord, homeName, activeMembers, memberById, sendMsg, firstName, setPref, putBlob, delBlob } from './state.js';
 import { api } from './api.js';
 import { t, getLang } from './i18n.js';
 import { uid, clamp, te, td, b64u, rnd } from './util.js';
@@ -1006,7 +1006,7 @@ export function careUpcoming(daysAhead = 14) {
   for (const td of todosList().filter((x) => !x.done)) { const d = daysUntil(td.date, today); if (d != null && d <= daysAhead) out.push({ icon: 'bell', title: td.title, sub: `${relDate(td.date)}${td.time ? ' · ' + td.time : ''}`, late: d < 0, to: 'bills', d }); }
   for (const v of vaultEntries()) { const d = daysUntil(v.expiry, today); if (d != null && d <= 30) out.push({ icon: 'lock', title: v.label, sub: d < 0 ? t('Expired') : t('Expires {x}', { x: relDate(v.expiry) }), late: d < 0, to: 'vault', d }); }
   const fcfg = festCfg(); for (const x of festUpcoming(daysAhead, today)) if (fcfg.follow?.[x.f.id]) out.push({ icon: 'lamp', title: x.f.n, sub: relDate(x.ds), late: false, to: 'festivals', d: x.days });
-  for (const m of miscList().filter((x) => !x.done && x.date)) { const d = daysUntil(m.date, today); if (d != null && d <= daysAhead) out.push({ icon: 'bell', title: `${m.emoji || '🔔'} ${m.title}`, sub: `${relDate(m.date)}${m.time ? ' · ' + m.time : ''}`, late: d < 0, to: 'misc', d }); }
+  for (const m of miscList().filter((x) => !x.done && x.date)) { const d = daysUntil(m.date, today); if (d != null && d <= daysAhead) out.push({ icon: 'bell', title: `${m.emoji || ''} ${m.title}`, sub: `${relDate(m.date)}${m.time ? ' · ' + m.time : ''}`, late: d < 0, to: 'misc', d }); }
   for (const pc of petCareList().filter((x) => !x.done && x.due)) { const d = daysUntil(pc.due, today); if (d != null && d <= daysAhead) { const pet = petById(pc.petId); out.push({ icon: 'heart', title: `${pet ? pet.name + ': ' : ''}${pc.title}`, sub: relDate(pc.due), late: d < 0, to: 'pets', d }); } }
   for (const v of babyVaccines().filter((x) => !x.done && x.due)) { const d = daysUntil(v.due, today); if (d != null && d <= daysAhead) out.push({ icon: 'heart', title: `${t('Vaccine')}: ${v.name}`, sub: relDate(v.due), late: d < 0, to: 'baby', d }); }
   return out.sort((a, b) => a.d - b.d).slice(0, 8);
@@ -1323,17 +1323,10 @@ export async function undoLocRem(id) {
 }
 
 // =========================================================================
-// 16. MISCELLANEOUS REMINDERS (Standalone quick reminders outside any fixed module)
+// 16. MISCELLANEOUS REMINDERS (Standalone quick reminders — fixed Done/Undo, date/time/repeat, Initiative claim)
 // =========================================================================
-export const MISC_EMOJIS = ['🔔', '📌', '📞', '🌱', '🚗', '✈️', '📦', '💡', '🎓', '🎯', '🧼', '🛠️'];
-export const MISC_TONES = [
-  ['lav', 'Iris'],
-  ['sky', 'Sky'],
-  ['rose', 'Rose'],
-  ['amber', 'Amber'],
-  ['green', 'Mint'],
-  ['teal', 'Teal'],
-];
+export const MISC_ICONS = ['misc', 'pin', 'phone', 'home', 'car', 'flight', 'errands', 'upkeep', 'projects', 'calendar', 'bills', 'star'];
+export const MISC_TONES = [['ac', 'Orange'], ['dark', 'Black']];
 export const miscList = () => careRecs('misc')
   .map((r) => ({ ...r.d, id: r.id, owner: r.owner, aud: r.aud }))
   .sort((a, b) => (a.done - b.done) || ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || (a.date || '9999').localeCompare(b.date || '9999') || (a.time || '99:99').localeCompare(b.time || '99:99'));
@@ -1351,19 +1344,23 @@ export async function saveMisc(id, d) {
   const obj = {
     mod: 'misc',
     title: String(d.title || '').trim().slice(0, 90),
-    emoji: String(d.emoji || '🔔').slice(0, 4),
-    tone: MISC_TONES.some((x) => x[0] === d.tone) ? d.tone : 'lav',
+    iconName: MISC_ICONS.includes(d.iconName) ? d.iconName : 'misc',
+    tone: d.tone === 'dark' ? 'dark' : 'ac',
     date,
     time,
     repeat: rep,
     every: every || undefined,
     notify,
     assignedTo: String(d.assignedTo || '').trim(),
+    claimedBy: String(d.claimedBy || '').trim(),
+    claimedLabel: String(d.claimedLabel || '').trim(),
+    claimedAt: d.claimedAt || 0,
     pinned: !!d.pinned,
     note: String(d.note || '').trim().slice(0, 140),
     done: !!d.done,
     doneAt: d.done ? (d.doneAt || Date.now()) : 0,
     doneBy: d.done ? (d.doneBy || S.me?.id || '') : '',
+    lastDoneDay: d.lastDoneDay || '',
     prevDate: d.prevDate || '',
     createdAt: d.createdAt || Date.now(),
   };
@@ -1381,7 +1378,7 @@ export async function saveMisc(id, d) {
     }
     const activeIds = activeMembers().map((m) => m.id);
     await syncCarePush(recId, {
-      text: `${obj.emoji} ${obj.title}`,
+      text: obj.title,
       at,
       repeat: every ? 'interval' : rep,
       every: every || undefined,
@@ -1389,7 +1386,7 @@ export async function saveMisc(id, d) {
       ask: !every,
       notify,
       toUsers: notify === 'family' ? activeIds : null,
-      extra: { miscId: recId, miscTone: obj.tone, assignedTo: obj.assignedTo || '' },
+      extra: { miscId: recId, assignedTo: obj.assignedTo || '' },
     });
   }
   return recId;
@@ -1397,26 +1394,40 @@ export async function saveMisc(id, d) {
 
 export async function completeMisc(id) {
   const m = miscById(id); if (!m) return;
-  if (m.done) { await saveMisc(id, { ...m, done: false, doneAt: 0, doneBy: '' }); return; }
-  await ackCarePush(id);
+  const ds = todayStr();
+  if (m.done) {
+    await saveMisc(id, { ...m, done: false, doneAt: 0, doneBy: '', lastDoneDay: '' });
+    return;
+  }
+  const endOfToday = new Date(`${ds}T23:59:59`).getTime();
+  await ackCarePushById(carePushId(id), { advanceBefore: endOfToday }).catch(() => {});
   const step = m.date
-    ? (m.repeat === 'daily' ? addDays(m.date, 1) : m.repeat === 'weekly' ? addDays(m.date, 7) : m.repeat === 'monthly' ? addMonths(m.date, 1, +m.date.slice(8)) : m.repeat === 'yearly' ? addMonths(m.date, 12, +m.date.slice(8)) : null)
+    ? (m.repeat === 'daily' ? addDays(m.date, 1)
+      : m.repeat === 'weekly' ? addDays(m.date, 7)
+      : m.repeat === 'monthly' ? addMonths(m.date, 1, +m.date.slice(8))
+      : m.repeat === 'yearly' ? addMonths(m.date, 12, +m.date.slice(8))
+      : null)
     : null;
   if (step) {
-    await saveMisc(id, { ...m, prevDate: m.date, date: step, done: false, doneAt: 0, doneBy: '' });
+    await saveMisc(id, { ...m, prevDate: m.date, date: step, done: false, doneAt: Date.now(), doneBy: S.me?.id || '', lastDoneDay: ds });
   } else {
-    await saveMisc(id, { ...m, done: true, doneAt: Date.now(), doneBy: S.me?.id || '' });
+    await saveMisc(id, { ...m, done: true, doneAt: Date.now(), doneBy: S.me?.id || '', lastDoneDay: ds });
   }
+  emit();
 }
 
 export async function undoMisc(id) {
   const m = miscById(id); if (!m) return false;
   if (m.done) {
-    await saveMisc(id, { ...m, done: false, doneAt: 0, doneBy: '' });
+    await saveMisc(id, { ...m, done: false, doneAt: 0, doneBy: '', lastDoneDay: '' });
+    await unackRecord(carePushId(id)).catch(() => {});
+    emit();
     return true;
   }
   if (m.prevDate) {
-    await saveMisc(id, { ...m, date: m.prevDate, prevDate: '', done: false });
+    await saveMisc(id, { ...m, date: m.prevDate, prevDate: '', done: false, lastDoneDay: '' });
+    await unackRecord(carePushId(id)).catch(() => {});
+    emit();
     return true;
   }
   return false;
@@ -1431,12 +1442,12 @@ export async function deleteMisc(id) {
 // 17. PET & PET CARE (Profiles, Daily Feeding/Walks, Vaccines/Vet/Grooming)
 // =========================================================================
 export const PET_SPECIES = [
-  ['dog', 'Dog', '🐶'],
-  ['cat', 'Cat', '🐱'],
-  ['bird', 'Bird', '🦜'],
-  ['rabbit', 'Rabbit', '🐰'],
-  ['fish', 'Fish', '🐠'],
-  ['other', 'Pet', '🐾'],
+  ['dog', 'Dog', 'Dog'],
+  ['cat', 'Cat', 'Cat'],
+  ['bird', 'Bird', 'Bird'],
+  ['rabbit', 'Rabbit', 'Rabbit'],
+  ['fish', 'Fish', 'Fish'],
+  ['other', 'Pet', 'Pet'],
 ];
 export const petSpeciesInfo = (k) => PET_SPECIES.find((x) => x[0] === k) || PET_SPECIES[0];
 export const PET_ROUTINES = [
@@ -1822,12 +1833,12 @@ export function computeHomePulse(today = todayStr()) {
   const harmony = Math.round((todayStats.pct * 0.45) + (medPct * 0.25) + (finPct * 0.15) + (kitchenPct * 0.15));
 
   const badges = [
-    { id: 'streak3', emoji: '🔥', title: t('3-Day Streak'), sub: t('Active home rhythm'), unlocked: streak >= 3 },
-    { id: 'meds', emoji: '💊', title: t('Med Champion'), sub: t('85%+ doses taken (7d)'), unlocked: wkMed.total > 0 && medPct >= 85 },
-    { id: 'bills', emoji: '💳', title: t('Zero Overdue'), sub: t('All EMIs & bills on time'), unlocked: finS.all.length > 0 && finOver === 0 },
-    { id: 'team', emoji: '🤝', title: t('Dream Team'), sub: t('2+ family helpers'), unlocked: team.filter((x) => x.wins > 0).length >= 2 },
-    { id: 'wins', emoji: '✨', title: t('Weekly Hero'), sub: t('10+ care wins in 7d'), unlocked: weekWins >= 10 },
-    { id: 'fresh', emoji: '🥗', title: t('Fresh Kitchen'), sub: t('Zero expired food'), unlocked: foods.length > 0 && foods.every((x) => (x.daysLeft ?? 1) >= 0) },
+    { id: 'streak3', emoji: '', title: t('3-Day Streak'), sub: t('Active home rhythm'), unlocked: streak >= 3 },
+    { id: 'meds', emoji: '', title: t('Med Champion'), sub: t('85%+ doses taken (7d)'), unlocked: wkMed.total > 0 && medPct >= 85 },
+    { id: 'bills', emoji: '', title: t('Zero Overdue'), sub: t('All EMIs & bills on time'), unlocked: finS.all.length > 0 && finOver === 0 },
+    { id: 'team', emoji: '', title: t('Dream Team'), sub: t('2+ family helpers'), unlocked: team.filter((x) => x.wins > 0).length >= 2 },
+    { id: 'wins', emoji: '', title: t('Weekly Hero'), sub: t('10+ care wins in 7d'), unlocked: weekWins >= 10 },
+    { id: 'fresh', emoji: '', title: t('Fresh Kitchen'), sub: t('Zero expired food'), unlocked: foods.length > 0 && foods.every((x) => (x.daysLeft ?? 1) >= 0) },
   ];
 
   return {
@@ -1852,7 +1863,7 @@ export function pulseWeeklyText() {
   const p = computeHomePulse();
   const top = p.team[0];
   return [
-    `✨ ${homeName()} — Weekly Home Pulse`,
+    `${homeName()} — Weekly Home Pulse`,
     `• Home Harmony: ${p.harmony}%`,
     `• Active Streak: ${p.streak} day${p.streak === 1 ? '' : 's'}`,
     `• Total Care Wins (7d): ${p.weekWins}`,
@@ -1918,7 +1929,7 @@ export async function activateSickScene({ who = '', addHydration = true, note = 
   if (addHydration && !hydrationId) {
     hydrationId = await saveMisc(null, {
       title: t('Warm water & rest check ({w})', { w: label }),
-      emoji: '💧',
+      emoji: '',
       tone: 'sky',
       date: todayStr(),
       time: `${pad2(Math.min(22, new Date().getHours() + 2))}:00`,
@@ -2056,9 +2067,9 @@ export async function exitCaregiverPass(pin) {
 // 22. REAL-TIME EMERGENCY SOS SYSTEM (War Room + Family Chat + Live GPS + Responders)
 // =========================================================================
 export const SOS_TYPES = [
-  ['medical', 'Medical', '🏥'],
-  ['road', 'Road / Accident', '🚗'],
-  ['home', 'Home Emergency', '🏠'],
+  ['medical', 'Medical', ''],
+  ['road', 'Road / Accident', ''],
+  ['home', 'Home Emergency', ''],
   ['help', 'Need Help Now', '🆘'],
 ];
 export const sosTypeInfo = (k) => SOS_TYPES.find((x) => x[0] === k) || SOS_TYPES[0];
@@ -2094,15 +2105,15 @@ export function sosShareText(s = sosActive()) {
   const ti = sosTypeInfo(s.kind);
   const mapUrl = s.lat != null && s.lng != null ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}` : '';
   const lines = [
-    `🚨 EMERGENCY SOS — ${ti[1]} (${s.whoName || homeName()})`,
+    `EMERGENCY SOS — ${ti[1]} (${s.whoName || homeName()})`,
     `Triggered by ${s.triggeredByName || firstName(s.triggeredBy)}`,
     s.note ? `Note: ${s.note}` : '',
-    s.place || s.area ? `📍 Location: ${[s.place, s.area].filter(Boolean).join(', ')}` : (s.lat != null ? `📍 GPS: ${s.lat}, ${s.lng}` : ''),
-    mapUrl ? `🗺️ Open Google Maps: ${mapUrl}` : '',
-    s.blood || s.allergies ? `🩸 Blood: ${s.blood || 'Unknown'}${s.allergies ? ' · Allergies: ' + s.allergies : ''}` : '',
-    s.conditions ? `📋 Conditions: ${s.conditions}` : '',
-    s.takenToday?.length ? `💊 Taken today: ${s.takenToday.map((x) => `${x.name} (${x.at})`).join(', ')}` : '',
-    s.doctor || s.doctorPhone ? `🩺 Doctor: ${[s.doctor, s.doctorPhone].filter(Boolean).join(' · ')}` : '',
+    s.place || s.area ? `Location: ${[s.place, s.area].filter(Boolean).join(', ')}` : (s.lat != null ? `GPS: ${s.lat}, ${s.lng}` : ''),
+    mapUrl ? `Open Google Maps: ${mapUrl}` : '',
+    s.blood || s.allergies ? `Blood: ${s.blood || 'Unknown'}${s.allergies ? ' · Allergies: ' + s.allergies : ''}` : '',
+    s.conditions ? `Conditions: ${s.conditions}` : '',
+    s.takenToday?.length ? `Taken today: ${s.takenToday.map((x) => `${x.name} (${x.at})`).join(', ')}` : '',
+    s.doctor || s.doctorPhone ? `Doctor: ${[s.doctor, s.doctorPhone].filter(Boolean).join(' · ')}` : '',
   ].filter(Boolean);
   return lines.join('\n');
 }
@@ -2164,7 +2175,7 @@ export async function triggerEmergencySos({ kind = 'medical', whoId = '', whoNam
     to: S.me.id,
     notify: 'family',
     toUsers: activeMembers().map((m) => m.id),
-    text: `🚨 ${ti[1]} SOS (${cleanName}) · ${locShort}${sos.note ? ' — ' + sos.note : ''}`,
+    text: `${ti[1]} SOS (${cleanName}) · ${locShort}${sos.note ? ' — ' + sos.note : ''}`,
     tpl: 'emergency',
     at: Date.now() + 1000,
     ask: true,
@@ -2186,9 +2197,9 @@ export async function respondToSos(status) {
     distText = m < 1000 ? `${m}m away` : `${(m / 1000).toFixed(1)} km away`;
   }
   const labels = {
-    omw: t('🚗 On my way'),
-    calling: t('📞 Calling now'),
-    doctor: t('🏥 Contacting Doctor / Hospital'),
+    omw: t('On my way'),
+    calling: t('Calling now'),
+    doctor: t('Contacting Doctor / Hospital'),
   };
   const label = labels[status] || status;
   const next = structuredClone(cur);
@@ -2215,7 +2226,7 @@ export async function updateSosLocation() {
   const next = { ...cur, lat: pos.lat, lng: pos.lng, place: pos.place || cur.place, area: pos.area || cur.area, updatedLocAt: Date.now() };
   await saveCare('care_sos_active', next, 'home');
   const mapUrl = `https://www.google.com/maps/dir/?api=1&destination=${pos.lat},${pos.lng}`;
-  await sendMsg({ k: 'text', t: `📍 Live SOS location updated: ${[pos.place, pos.area].filter(Boolean).join(', ') || `${pos.lat}, ${pos.lng}`}\n🗺️ ${mapUrl}` }).catch(() => {});
+  await sendMsg({ k: 'text', t: `Live SOS location updated: ${[pos.place, pos.area].filter(Boolean).join(', ') || `${pos.lat}, ${pos.lng}`}\n${mapUrl}` }).catch(() => {});
   emit();
   return next;
 }
@@ -2230,7 +2241,7 @@ export async function resolveEmergencySos() {
       await ackCarePushById(r.id).catch(() => {});
     }
   }
-  await sendMsg({ k: 'text', t: `✅ EMERGENCY RESOLVED — ${cur.whoName || t('Everyone')} is safe (marked by ${resolved.resolvedByName || t('Family')}).` }).catch(() => {});
+  await sendMsg({ k: 'text', t: `EMERGENCY RESOLVED — ${cur.whoName || t('Everyone')} is safe (marked by ${resolved.resolvedByName || t('Family')}).` }).catch(() => {});
   emit();
 }
 
@@ -2325,7 +2336,7 @@ export async function delegateReminderTo(rid, targetUid) {
   if (S.hid) {
     await api('POST', `/api/homes/${S.hid}/records/${rid}/snooze`, { delegateTo: targetUid }).catch(() => {});
   }
-  await sendMsg({ k: 'text', t: `🤝 Passed to ${targetName}: ${d.text || t('Reminder')}` }).catch(() => {});
+  await sendMsg({ k: 'text', t: `Passed to ${targetName}: ${d.text || t('Reminder')}` }).catch(() => {});
 }
 
 export async function refillMedFromReminder(rid) {
@@ -2336,4 +2347,151 @@ export async function refillMedFromReminder(rid) {
   if (r.d.medTime) await doseMark(r.d.medId, r.d.medTime, todayStr(), 'skipped', { skipPushSync: true }).catch(() => {});
   await ackCarePushById(rid, { advanceBefore: new Date(`${todayStr()}T23:59:59`).getTime() }).catch(() => {});
   return eid;
+}
+
+// =========================================================================
+// 24. FAMILY HOME PHOTO (Encrypted, displayed on Home Hero with Search Bar overlaid)
+// =========================================================================
+export const homePhotoDoc = () => careById('care_home_photo')?.d || null;
+export async function setHomePhoto(bytes) {
+  if (!S.hid || !bytes) return null;
+  const prev = homePhotoDoc();
+  const bid = await putBlob(bytes, 'home');
+  await saveCare('care_home_photo', { mod: 'home_photo', blob: bid, by: S.me?.id || '', at: Date.now() }, 'home');
+  if (prev?.blob && prev.blob !== bid) delBlob(prev.blob);
+  emit();
+  return bid;
+}
+export async function removeHomePhoto() {
+  const prev = homePhotoDoc();
+  if (prev?.blob) delBlob(prev.blob);
+  await delCare('care_home_photo').catch(() => {});
+  emit();
+}
+
+// =========================================================================
+// 25. FAMILY-ONLY STORIES (24-Hour E2EE Photo Stories — Instagram-style compact row)
+// =========================================================================
+const STORY_TTL_MS = 24 * 3600e3;
+export function storiesList(nowTs = Date.now()) {
+  return careRecs('story')
+    .map((r) => ({ ...r.d, id: r.id, owner: r.owner }))
+    .filter((s) => s.blob && nowTs - (s.at || 0) < STORY_TTL_MS)
+    .sort((a, b) => (a.at || 0) - (b.at || 0));
+}
+export function storiesByMember(nowTs = Date.now()) {
+  const all = storiesList(nowTs);
+  const me = S.me?.id || '';
+  const byUser = new Map();
+  for (const s of all) {
+    const u = s.by || s.owner || '';
+    if (!byUser.has(u)) byUser.set(u, []);
+    byUser.get(u).push(s);
+  }
+  const seenLocal = (() => {
+    try { return JSON.parse(localStorage.getItem(`loci.seenst.${S.hid || 'h'}`) || '{}'); } catch { return {}; }
+  })();
+  const out = [];
+  for (const [uidVal, items] of byUser.entries()) {
+    const m = memberById(uidVal);
+    const unseen = items.some((it) => !(it.seenBy || []).includes(me) && !seenLocal[it.id]);
+    out.push({
+      uid: uidVal,
+      name: uidVal === me ? t('Your story') : (m?.name?.split(' ')[0] || t('Family')),
+      avatar: m?.avatar || '',
+      items,
+      latest: items[items.length - 1],
+      unseen,
+    });
+  }
+  return out.sort((a, b) => (a.uid === me ? -1 : b.uid === me ? 1 : (b.unseen ? 1 : 0) - (a.unseen ? 1 : 0) || (b.latest.at - a.latest.at)));
+}
+
+export async function postFamilyStory(bytes, caption = '') {
+  if (!S.hid || !bytes) return null;
+  const bid = await putBlob(bytes, 'home');
+  const id = uid('care_st_');
+  await saveCare(id, {
+    mod: 'story',
+    blob: bid,
+    caption: String(caption || '').trim().slice(0, 120),
+    by: S.me?.id || '',
+    byName: S.me?.name?.split(' ')[0] || t('Family'),
+    seenBy: [S.me?.id || ''],
+    at: Date.now(),
+  }, 'home');
+  emit();
+  return id;
+}
+
+export async function markStorySeen(storyId) {
+  const me = S.me?.id || '';
+  try {
+    const k = `loci.seenst.${S.hid || 'h'}`;
+    const map = JSON.parse(localStorage.getItem(k) || '{}');
+    map[storyId] = Date.now();
+    localStorage.setItem(k, JSON.stringify(map));
+  } catch {}
+  const r = careById(storyId);
+  if (r?.d?.mod === 'story' && !(r.d.seenBy || []).includes(me)) {
+    const seenBy = [...new Set([...(r.d.seenBy || []), me])];
+    await saveCare(storyId, { ...r.d, seenBy }, 'home').catch(() => {});
+  }
+}
+
+export async function deleteFamilyStory(storyId) {
+  const r = careById(storyId);
+  if (r?.d?.blob) delBlob(r.d.blob);
+  await delCare(storyId).catch(() => {});
+  emit();
+}
+
+// =========================================================================
+// 26. FAMILY INITIATIVE ("I'll handle this" / "I'll buy this")
+// =========================================================================
+export async function takeInitiative(recId, actionLabel = '') {
+  const r = careById(recId);
+  if (!r || !r.d) return null;
+  const me = S.me?.id || '';
+  const myFirst = S.me?.name?.split(' ')[0] || t('Family');
+  const d = r.d;
+  const label = actionLabel || (d.mod === 'errand' ? t('will buy this') : d.mod === 'bill' || d.mod === 'finance' ? t('will pay this') : t('is handling this'));
+  const samePerson = d.claimedBy === me;
+  const next = {
+    ...d,
+    claimedBy: samePerson ? '' : me,
+    claimedLabel: samePerson ? '' : label,
+    claimedAt: samePerson ? 0 : Date.now(),
+  };
+  await saveCare(recId, next, r.aud || 'home');
+  const title = d.title || d.name || t('task');
+  if (!samePerson) {
+    await sendMsg({ k: 'text', t: `${myFirst} ${label}: ${title}` }).catch(() => {});
+  }
+  emit();
+  return !samePerson;
+}
+
+// =========================================================================
+// 27. 11:00 PM DAILY "PLAN A DAY" REMINDER
+// =========================================================================
+export const isDailyPlanEnabled = () => S.prefs.dailyPlan !== false;
+export async function syncDailyPlanReminder() {
+  if (!S.hid || !S.me?.id) return;
+  if (!isDailyPlanEnabled()) {
+    await syncCarePush('daily_plan_11pm', { at: null }).catch(() => {});
+    return;
+  }
+  const dt = new Date();
+  dt.setHours(23, 0, 0, 0);
+  if (dt.getTime() <= Date.now()) dt.setDate(dt.getDate() + 1);
+  await syncCarePush('daily_plan_11pm', {
+    text: t('Plan tomorrow — add your tasks, errands & reminders in 30 seconds'),
+    at: dt.getTime(),
+    repeat: 'daily',
+    tpl: 'plan_day',
+    ask: false,
+    notify: 'me',
+    extra: { planDay: true },
+  }).catch(() => {});
 }

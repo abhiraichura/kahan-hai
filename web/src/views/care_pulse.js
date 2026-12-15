@@ -4,14 +4,15 @@ import { A, views, icon, backBar, pill } from '../ui.js';
 import { t } from '../i18n.js';
 import { esc } from '../util.js';
 import { progressHeroCard } from '../art/orbital.js';
+import { svgIcon } from '../art/icons.js';
 import * as C from '../care.js';
 
 const BAR_GRADS = {
-  rose:  'linear-gradient(90deg,#FB7185,#E11D48)',
-  amber: 'linear-gradient(90deg,#FBBF24,#D97706)',
-  green: 'linear-gradient(90deg,#34D399,#059669)',
-  teal:  'linear-gradient(90deg,#29967D,#166B58)',
-  lav:   'linear-gradient(90deg,#726AF8,#5A52F2)',
+  rose:  'linear-gradient(90deg,#FF8238,#FF5A1F)',
+  amber: 'linear-gradient(90deg,#FF8238,#FF5A1F)',
+  green: 'linear-gradient(90deg,#FF8238,#FF5A1F)',
+  teal:  'linear-gradient(90deg,#FF8238,#FF5A1F)',
+  lav:   'linear-gradient(90deg,#FF8238,#FF5A1F)',
 };
 
 views.pulse = () => {
@@ -26,7 +27,7 @@ views.pulse = () => {
       : t('Fresh start — complete one quick task to spark today’s streak.');
 
   const hero = progressHeroCard({
-    eyebrow: p.streak > 0 ? `🔥 ${t('{n}-day home streak', { n: p.streak })}` : t('Daily home harmony'),
+    eyebrow: p.streak > 0 ? `${t('{n}-day home streak', { n: p.streak })}` : t('Daily home harmony'),
     title: `${p.harmony}% ${t('Home Harmony')}`,
     subtitle: moodLine,
     pct: p.harmony,
@@ -35,7 +36,7 @@ views.pulse = () => {
   });
 
   const statRow = `<div class="px stat3" style="margin-top:10px">
-    <div class="gl stat"><b>🔥 ${p.streak}</b><span>${esc(t('Day streak'))}</span></div>
+    <div class="gl stat"><b>${p.streak}</b><span>${esc(t('Day streak'))}</span></div>
     <div class="gl stat"><b>${p.todayWins}</b><span>${esc(t('Wins today'))}</span></div>
     <div class="gl stat"><b>${unlockedCnt}/${p.badges.length}</b><span>${esc(t('Badges'))}</span></div>
   </div>`;
@@ -47,12 +48,12 @@ views.pulse = () => {
         ${p.days.map((d) => {
           const h = d.wins > 0 ? Math.max(18, Math.round((d.wins / maxWins) * 86)) : 10;
           const fill = d.isToday
-            ? 'linear-gradient(180deg,#34D399,#059669)'
+            ? 'linear-gradient(180deg,#FF8238,#FF5A1F)'
             : d.wins > 0
-              ? 'linear-gradient(180deg,#726AF8,#5A52F2)'
+              ? 'linear-gradient(180deg,#FF8238,#FF5A1F)'
               : 'rgba(126,142,186,0.18)';
           return `<div style="display:flex;flex-direction:column;align-items:center;gap:5px">
-            <span style="font-size:11px;font-weight:700;color:${d.isToday ? '#166B58' : 'var(--kh-ink2)'}">${d.wins || ''}</span>
+            <span style="font-size:11px;font-weight:700;color:${d.isToday ? '#FF5A1F' : 'var(--kh-ink2)'}">${d.wins || ''}</span>
             <div style="width:100%;max-width:26px;height:${h}px;border-radius:999px;background:${fill};box-shadow:${d.wins > 0 ? '0 4px 12px rgba(91,108,246,.22)' : 'none'}"></div>
             <span style="font-size:11px;font-weight:${d.isToday ? 800 : 600};color:${d.isToday ? 'var(--kh-ink)' : 'var(--kh-ink2)'}">${esc(d.label)}</span>
           </div>`;
@@ -67,7 +68,7 @@ views.pulse = () => {
       ${p.team.map((tm, idx) => {
         const mem = memberById(tm.id), c = colorOf(mem);
         const pct = Math.round((tm.wins / maxTeam) * 100);
-        const medal = idx === 0 && tm.wins > 0 ? '👑 ' : '';
+        const medal = idx === 0 && tm.wins > 0 ? '' : '';
         return `<div>
           <div class="row2">
             <div class="row" style="gap:9px">
@@ -76,7 +77,7 @@ views.pulse = () => {
             </div>
             <span class="cp" style="font-weight:700;color:var(--kh-ink)">${tm.wins} ${esc(t('wins'))}</span>
           </div>
-          <div class="kh-bar" style="margin-top:6px;height:6px"><div class="kh-bar-fill" style="width:${Math.max(tm.wins ? 10 : 0, pct)}%;background:${idx === 0 ? 'linear-gradient(90deg,#34D399,#059669)' : 'linear-gradient(90deg,#726AF8,#5A52F2)'}"></div></div>
+          <div class="kh-bar" style="margin-top:6px;height:6px"><div class="kh-bar-fill" style="width:${Math.max(tm.wins ? 10 : 0, pct)}%;background:${idx === 0 ? 'linear-gradient(90deg,#FF8238,#FF5A1F)' : 'linear-gradient(90deg,#FF8238,#FF5A1F)'}"></div></div>
         </div>`;
       }).join('')}
     </div>` : '';
@@ -94,7 +95,7 @@ views.pulse = () => {
   const badgesHtml = `<div class="sec"><div class="t2">${esc(t('Milestones & badges'))}</div></div>
     <div class="px" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
       ${p.badges.map((b) => `<div class="gl card s" style="padding:13px;${b.unlocked ? 'background:radial-gradient(95% 95% at 0% 0%,rgba(220,243,238,.78) 0%,rgba(255,255,255,0) 65%),linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.80)) !important' : 'opacity:.58;filter:grayscale(.75)'}">
-        <div class="row2"><span style="font-size:22px">${b.emoji}</span>${b.unlocked ? pill(t('Earned'), 'ok') : pill(t('Locked'))}</div>
+        <div class="row2"><span class="ib" style="width:34px;height:34px;border-radius:11px">${svgIcon('trophy', 17, 2)}</span>${b.unlocked ? pill(t('Earned'), 'ok') : pill(t('Locked'))}</div>
         <div class="t2" style="font-size:14px;margin-top:8px">${esc(b.title)}</div>
         <div class="cp" style="font-size:11.5px;margin-top:2px">${esc(b.sub)}</div>
       </div>`).join('')}

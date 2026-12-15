@@ -202,20 +202,20 @@ export async function servePublicWatchPage(c) {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Loci · Live Family Journey</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap">
 <style>
-  :root{--ink:#181A2A;--ink2:#6A6F85;--ac:#5A52F2;--ac-s:#ECEBFF;--mint:#166B58;--mint-s:#DCF3EE;--rose:#C44536;--rose-s:#FCE4DF;--amber:#A86410;--amber-s:#FBF0D9}
+  :root{--ink:#111111;--ink2:#5C5C5C;--ac:#FF5A1F;--ac-s:#FFF1E6;--mint:#FF5A1F;--mint-s:#FFF1E6;--rose:#111111;--rose-s:#FFF1E6;--amber:#E0440D;--amber-s:#FFF1E6}
   *{box-sizing:border-box}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;color:var(--ink);min-height:100vh;background:
-    radial-gradient(85% 46% at 50% 0%,#E7E6FF,transparent 72%),
-    radial-gradient(75% 44% at 18% 96%,#FCEEE6,transparent 72%),
-    linear-gradient(180deg,#ECEBFF 0%,#F5F3FC 50%,#FBF5F1 100%);padding:18px 16px 40px}
+  body{margin:0;font-family:'Outfit',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);min-height:100vh;background:
+    radial-gradient(85% 44% at 50% 0%,#FFEFE2,transparent 70%),
+    linear-gradient(180deg,#FFF7F0 0%,#FFFBF8 50%,#FFFFFF 100%);padding:18px 16px 40px}
   .wrap{max-width:460px;margin:0 auto}
   .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
   .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px;letter-spacing:-.03em}
-  .card{background:#FFFFFF;border-radius:26px;padding:16px;box-shadow:0 12px 32px rgba(28,32,68,.06),inset 0 0 0 1px rgba(90,82,242,.08);margin-bottom:12px}
-  .hero{background:radial-gradient(110% 90% at 0% 0%,rgba(236,235,255,.72),#FFFFFF 65%)}
-  .hero.arrived{background:radial-gradient(110% 90% at 0% 0%,rgba(220,243,238,.78),#FFFFFF 65%)}
-  .hero.warn{background:radial-gradient(110% 90% at 0% 0%,rgba(252,228,223,.78),#FFFFFF 65%)}
+  .card{background:#FFFFFF;border-radius:26px;padding:16px;box-shadow:0 12px 32px rgba(28,32,68,.06),inset 0 0 0 1px rgba(255,90,31,.08);margin-bottom:12px}
+  .hero{background:radial-gradient(110% 90% at 0% 0%,rgba(255,241,230,.85),#FFFFFF 65%)}
+  .hero.arrived{background:radial-gradient(110% 90% at 0% 0%,rgba(255,241,230,.85),#FFFFFF 65%)}
+  .hero.warn{background:radial-gradient(110% 90% at 0% 0%,rgba(255,241,230,.85),#FFFFFF 65%)}
   .ey{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ac)}
   .sent{font-size:22px;font-weight:800;line-height:1.22;letter-spacing:-.028em;margin:6px 0}
   .cp{font-size:13px;color:var(--ink2);line-height:1.42}
@@ -225,12 +225,12 @@ export async function servePublicWatchPage(c) {
   .pill.mg{background:var(--amber-s);color:var(--amber)}
   .rail{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px 0 4px}
   .legchip{flex:0 0 auto;padding:7px 11px;border-radius:999px;background:#F4F4FB;font-size:12.5px;font-weight:700;color:var(--ink)}
-  .legchip.cur{background:var(--ac);color:#fff;box-shadow:0 6px 16px rgba(90,82,242,.26)}
+  .legchip.cur{background:var(--ac);color:#fff;box-shadow:0 6px 16px rgba(255,90,31,.26)}
   .legchip.done{background:var(--mint-s);color:var(--mint)}
   .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .row2{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .btn{border:0;border-radius:999px;padding:11px 16px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
-  .btn.ac{background:linear-gradient(180deg,#655DF7,#564EEB);color:#fff;box-shadow:0 8px 20px rgba(90,82,242,.26)}
+  .btn.ac{background:linear-gradient(135deg,#FF5A1F,#FF8238);color:#fff;box-shadow:0 8px 20px rgba(255,90,31,.26)}
   .btn.g{background:var(--ac-s);color:var(--ac)}
   .map{height:205px;border-radius:20px;overflow:hidden;position:relative;background:#EBF0F8;margin-top:10px}
   .legrow{padding:10px 0;border-top:1px solid rgba(126,142,186,.15)}
@@ -241,7 +241,7 @@ export async function servePublicWatchPage(c) {
 <div class="wrap">
   <div class="top">
     <div class="brand">
-      <svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="10" fill="#5A52F2"/><circle cx="16" cy="16" r="8" fill="none" stroke="#fff" stroke-width="2.2" opacity=".85"/><circle cx="16" cy="16" r="3.2" fill="#fff"/></svg>
+      <svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="10" fill="#FF5A1F"/><circle cx="16" cy="16" r="8" fill="none" stroke="#fff" stroke-width="2.2" opacity=".85"/><circle cx="16" cy="16" r="3.2" fill="#fff"/></svg>
       <span>Loci</span>
     </div>
     <span id="fresh" class="pill">Live</span>
@@ -250,7 +250,7 @@ export async function servePublicWatchPage(c) {
 </div>
 <script>
 const TOKEN = ${JSON.stringify(token)};
-const MODES = { flight:'✈️', train:'🚆', metro:'🚇', bus:'🚌', car:'🚗', ferry:'⛴️', taxi:'🚕', walk:'🚶' };
+const MODES = { flight:'Flight', train:'Train', metro:'Metro', bus:'Bus', car:'Car', ferry:'Ferry', taxi:'Taxi', walk:'Walk' };
 let viewerName = localStorage.getItem('loci_wn') || '';
 let pickupInfo = null;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -270,7 +270,7 @@ function renderTileMap(lat, lng, label) {
   const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
   const url = 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png';
   const dir = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
-  return '<div class="map"><img src="' + url + '" style="width:100%;height:100%;object-fit:cover" alt="Map"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#5A52F2;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;box-shadow:0 6px 18px rgba(20,24,43,.28)">' + esc(label || 'Traveler') + '</div><a href="' + dir + '" target="_blank" rel="noopener" class="btn g" style="position:absolute;right:10px;bottom:10px;padding:7px 12px;font-size:12px">Open Maps ↗</a></div>';
+  return '<div class="map"><img src="' + url + '" style="width:100%;height:100%;object-fit:cover" alt="Map"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#FF5A1F;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;box-shadow:0 6px 18px rgba(20,24,43,.28)">' + esc(label || 'Traveler') + '</div><a href="' + dir + '" target="_blank" rel="noopener" class="btn g" style="position:absolute;right:10px;bottom:10px;padding:7px 12px;font-size:12px">Open Maps ↗</a></div>';
 }
 function render(data) {
   const root = document.getElementById('root');
@@ -289,10 +289,10 @@ function render(data) {
     ? (fmtTime(t.etaMin) + ' – ' + fmtTime(t.etaMax))
     : (t.eta ? fmtTime(t.eta) : '');
   const confPill = t.confidence ? '<span class="pill ' + (t.confidence === 'High' ? 'ok' : 'mg') + '">' + esc(t.confidence) + ' confidence</span>' : '';
-  const batPill = t.batteryPct != null && t.batteryPct <= 15 ? '<span class="pill bad">🔋 Battery ' + t.batteryPct + '%</span>' : '';
+  const batPill = t.batteryPct != null && t.batteryPct <= 15 ? '<span class="pill bad">Battery ' + t.batteryPct + '%</span>' : '';
   const ticketPill = t.ticketOnly ? '<span class="pill">Ticket-only (no phone GPS needed)</span>' : '';
 
-  const rail = legs.map((l) => '<span class="legchip ' + (l.state === 'arrived' ? 'done' : (l.state === 'moving' || l.state === 'boarding' || l.state === 'delayed') ? 'cur' : '') + '">' + (MODES[l.mode] || '🚗') + ' ' + esc(l.number || l.to || l.mode) + '</span>').join('<span style="color:#94A3B8">→</span>');
+  const rail = legs.map((l) => '<span class="legchip ' + (l.state === 'arrived' ? 'done' : (l.state === 'moving' || l.state === 'boarding' || l.state === 'delayed') ? 'cur' : '') + '">' + (MODES[l.mode] || 'Car') + ' ' + esc(l.number || l.to || l.mode) + '</span>').join('<span style="color:#94A3B8">→</span>');
 
   const missedHtml = t.missedConnection
     ? '<div class="card" style="border:1.5px solid rgba(225,29,72,.35)"><div class="ey" style="color:var(--rose)">Connection Alert</div><div style="font-size:15px;font-weight:800;margin-top:3px">' + esc(t.missedConnection.message) + '</div>' + (t.missedConnection.nextOptions?.length ? '<div class="cp" style="margin-top:4px">Next options: ' + esc(t.missedConnection.nextOptions.join(' · ')) + '</div>' : '') + '</div>'
@@ -302,7 +302,7 @@ function render(data) {
 
   const legsHtml = legs.map((l) => {
     const info = [l.number, l.gate ? 'Gate ' + l.gate : '', l.platform ? 'Platform ' + l.platform : '', l.belt ? 'Belt ' + l.belt : '', l.delayMin > 0 ? ('+' + l.delayMin + 'm late' + (l.delayReason ? ' (' + l.delayReason + ')' : '')) : ''].filter(Boolean).join(' · ');
-    return '<div class="legrow"><div class="row2"><div><b>' + (MODES[l.mode] || '🚗') + ' ' + esc(l.from || 'Start') + ' → ' + esc(l.to || 'Destination') + '</b>' + (info ? '<div class="cp">' + esc(info) + '</div>' : '') + '</div><span class="pill ' + (l.state === 'arrived' ? 'ok' : l.delayMin >= 10 ? 'mg' : '') + '">' + esc(l.state || 'scheduled') + '</span></div><div class="cp" style="margin-top:3px">' + (l.estDep ? ('Dep ' + fmtTime(l.estDep)) : '') + (l.estArr ? (' · Arr ~' + fmtTime(l.estArr) + ' (your local time)') : '') + '</div></div>';
+    return '<div class="legrow"><div class="row2"><div><b>' + (MODES[l.mode] || 'Car') + ' ' + esc(l.from || 'Start') + ' → ' + esc(l.to || 'Destination') + '</b>' + (info ? '<div class="cp">' + esc(info) + '</div>' : '') + '</div><span class="pill ' + (l.state === 'arrived' ? 'ok' : l.delayMin >= 10 ? 'mg' : '') + '">' + esc(l.state || 'scheduled') + '</span></div><div class="cp" style="margin-top:3px">' + (l.estDep ? ('Dep ' + fmtTime(l.estDep)) : '') + (l.estArr ? (' · Arr ~' + fmtTime(l.estArr) + ' (your local time)') : '') + '</div></div>';
   }).join('');
 
   const pickupBlock = !arrived ? '<div class="card"><div class="row2"><div><div class="ey">Pick-up Mode</div><div style="font-weight:800;font-size:15px;margin-top:2px">' + (pickupInfo ? esc(pickupInfo.headline) : 'Picking ' + esc(t.travelerName || 'them') + ' up?') + '</div><div class="cp" style="margin-top:2px">' + (pickupInfo ? esc(pickupInfo.sub) : 'Uses your current drive time vs their live ETA to tell you when to leave.') + '</div></div><button class="btn ac" onclick="calcPickup()" style="padding:8px 13px;font-size:12.5px">' + (pickupInfo ? 'Refresh' : 'When to leave') + '</button></div></div>' : '';

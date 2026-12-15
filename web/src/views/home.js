@@ -1,5 +1,7 @@
-import { S, emit, toast, undoToast, setPref, memberById, firstName, nameOf, colorOf, homeName, isManager, activeMembers } from '../state.js';
-import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, go, sheetFrame, avById, memberAv, empty, input } from '../ui.js';
+import { S, emit, toast, undoToast, setPref, memberById, firstName, nameOf, colorOf, homeName, isManager, activeMembers, blobUrl, sendMsg } from '../state.js';
+import { A, views, sheets, F, setF, resetF, btn, gb, pill, icon, openSheet, closeSheet, go, sheetFrame, avById, memberAv, empty, input, field, seg } from '../ui.js';
+import { pickFile, shrinkImage } from '../media.js';
+import { svgIcon } from '../art/icons.js';
 import { t, getLang } from '../i18n.js';
 import { esc, longDate, clock, clockShort, greetingHour, ago, startOfDay, plural } from '../util.js';
 import { house, arc, objSvg, av, stack } from '../art/draw.js';
@@ -36,12 +38,12 @@ function remCategory(r) {
 }
 
 const PAL = {
-  rose:  { accent: '#C44536', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(252,228,223,.72)', pillBg: '#FCE4DF', ring: 'rgba(196,69,54,.14)', shadow: 'rgba(34,38,86,.07)', glow: 'rgba(196,69,54,.22)', text: '#C44536' },
-  amber: { accent: '#A86410', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(251,240,217,.75)', pillBg: '#FBF0D9', ring: 'rgba(168,100,16,.14)', shadow: 'rgba(34,38,86,.07)', glow: 'rgba(168,100,16,.22)', text: '#A86410' },
-  green: { accent: '#166B58', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(220,243,238,.72)', pillBg: '#DCF3EE', ring: 'rgba(22,107,88,.14)',  shadow: 'rgba(34,38,86,.07)', glow: 'rgba(22,107,88,.22)',  text: '#166B58' },
-  teal:  { accent: '#166B58', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(220,243,238,.72)', pillBg: '#DCF3EE', ring: 'rgba(22,107,88,.14)',  shadow: 'rgba(34,38,86,.07)', glow: 'rgba(22,107,88,.22)',  text: '#166B58' },
-  lav:   { accent: '#5A52F2', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(236,235,255,.78)', pillBg: '#ECEBFF', ring: 'rgba(90,82,242,.13)',  shadow: 'rgba(34,38,86,.07)', glow: 'rgba(90,82,242,.24)',  text: '#5A52F2' },
-  sky:   { accent: '#5A52F2', btnGrad: 'linear-gradient(180deg,#655DF7,#564EEB)', aura: 'rgba(236,235,255,.78)', pillBg: '#ECEBFF', ring: 'rgba(90,82,242,.13)',  shadow: 'rgba(34,38,86,.07)', glow: 'rgba(90,82,242,.24)',  text: '#5A52F2' },
+  rose:  { accent: '#FF5A1F', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.9)', pillBg: '#FFF1E6', ring: 'rgba(255,90,31,.16)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(255,90,31,.24)', text: '#E0440D' },
+  amber: { accent: '#FF5A1F', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.9)', pillBg: '#FFF1E6', ring: 'rgba(255,90,31,.16)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(255,90,31,.24)', text: '#E0440D' },
+  green: { accent: '#111111', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.75)', pillBg: '#F4F4F5', ring: 'rgba(17,17,17,.10)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(17,17,17,.18)', text: '#111111' },
+  teal:  { accent: '#111111', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.75)', pillBg: '#F4F4F5', ring: 'rgba(17,17,17,.10)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(17,17,17,.18)', text: '#111111' },
+  lav:   { accent: '#FF5A1F', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.9)', pillBg: '#FFF1E6', ring: 'rgba(255,90,31,.16)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(255,90,31,.24)', text: '#E0440D' },
+  sky:   { accent: '#111111', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.75)', pillBg: '#F4F4F5', ring: 'rgba(17,17,17,.10)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(17,17,17,.18)', text: '#111111' },
 };
 
 function remTheme(r) {
@@ -83,14 +85,14 @@ function attTheme(a) {
 }
 
 const glassSurface = (th, muted = false) => muted
-  ? 'background:rgba(255,255,255,.82);box-shadow:0 4px 14px rgba(34,38,86,.045),inset 0 0 0 1px rgba(90,82,242,.08);border-radius:22px'
-  : `background:radial-gradient(110% 90% at 0% 0%,${th.aura} 0%,#FFFFFF 62%);box-shadow:0 12px 30px ${th.shadow},inset 0 1px 0 #FFFFFF,inset 0 0 0 1px ${th.ring};border-radius:24px`;
+  ? 'background:#FAFAFA;box-shadow:0 4px 14px rgba(17,17,17,.04),inset 0 0 0 1px rgba(17,17,17,.07);border-radius:22px'
+  : 'background:linear-gradient(150deg,#FFF6EE 0%,#FFFFFF 62%);box-shadow:0 12px 28px rgba(17,17,17,.06),inset 0 0 0 1px rgba(255,90,31,.14);border-radius:24px';
 
 const catCapsule = (th) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 8px;border-radius:999px;background:${th.pillBg};color:${th.text};font-size:11.5px;font-weight:700"><span style="width:6px;height:6px;border-radius:50%;background:${th.accent}"></span>${icon(th.ic, 12, 2.2)}<span>${esc(th.label)}</span></span>`;
 
-const satPrimaryBtn = () => 'height:36px;padding:0 14px;font-size:13px;font-weight:700;border-radius:999px;background:linear-gradient(180deg,#655DF7,#564EEB);color:#FFFFFF;border:0;box-shadow:0 6px 16px rgba(90,82,242,.26)';
-const glassBtn = (th) => `height:34px;padding:0 13px;font-size:13px;background:${th.btnGrad};color:#fff;border:0;box-shadow:0 6px 14px rgba(90,82,242,.24)`;
-const softChipBtn = 'height:32px;padding:0 11px;font-size:12px;background:#ECEBFF;color:#5A52F2;border:0;box-shadow:none';
+const satPrimaryBtn = () => 'height:36px;padding:0 14px;font-size:13px;font-weight:700;border-radius:999px;background:linear-gradient(135deg,#FF5A1F,#FF8238);color:#FFFFFF;border:0;box-shadow:0 6px 16px rgba(255,90,31,.26)';
+const glassBtn = () => 'height:34px;padding:0 13px;font-size:13px;background:linear-gradient(135deg,#FF5A1F,#FF8238);color:#FFFFFF;border:0;box-shadow:0 6px 14px rgba(255,90,31,.24)';
+const softChipBtn = 'height:32px;padding:0 11px;font-size:12px;background:#FFF1E6;color:#E0440D;border:0;box-shadow:none';
 
 function splitRemText(r) {
   let text = String(r?.d?.text || '').trim();
@@ -145,55 +147,43 @@ const resultRow = (r) => {
   return `<button class="thing gl" data-a="${th ? 'thing' : 'mem'}" data-id="${r.id}" type="button"><span class="ib">${th ? objSvg(D.objKey(r.d.name), 34, 28) : icon(ty?.ic || 'mark', 20, 1.9)}</span><span class="tt"><div class="t2">${esc(r.d.name || r.d.title)}</div><div class="cp">${esc(th ? D.whereIs(r) : [ty && t(ty.one), r.d.area].filter(Boolean).join(', '))}</div></span>${icon('chev', 18, 2)}</button>`;
 };
 
+let storyViewer = null; // { groupIdx, itemIdx, groups }
+let pendingStoryPhoto = null; // { bytes, url }
+
 function softHomeModel(att, orbMembers) {
   const now = Date.now(), today = C.todayStr();
-  const actJrn = J.activeJourneys();
-  const doses = C.dosesOn(today);
+  const actJrn = LF.isModOn('journeys') ? J.activeJourneys() : [];
+  const doses = LF.isModOn('meds') ? C.dosesOn(today) : [];
   const nextDose = doses.find((d) => !d.state);
   const lowThings = D.things().filter((x) => x.d.low);
-  const outLeft = C.outingLeft();
+  const outLeft = LF.isModOn('errands') ? C.outingLeft() : [];
   const openTasksCount = att.length + outLeft.length;
   const nextStep = B.computeNextSteps()[0] || null;
 
-  // 1. Dynamic Hero Headline (matches Screen 1: "Meera needs a ride at 6:45")
   let heroTitle = t('Everything at home is in rhythm');
   if (actJrn.length) {
     const j0 = actJrn[0], f0 = J.fuseJourneyState(j0, now);
     const etaStr = f0.eta ? clockShort(f0.eta) : '';
-    heroTitle = etaStr
-      ? t('{n} arrives around {t}', { n: j0.travelerName, t: etaStr })
-      : f0.storySentence;
+    heroTitle = etaStr ? t('{n} arrives around {t}', { n: j0.travelerName, t: etaStr }) : f0.storySentence;
   } else if (nextDose) {
-    const who = C.medWhoName(nextDose.med);
-    heroTitle = t('{w}’s {m} at {t}', { w: who, m: nextDose.med.name, t: nextDose.time });
+    heroTitle = t('{w}’s {m} at {t}', { w: C.medWhoName(nextDose.med), m: nextDose.med.name, t: nextDose.time });
   } else if (nextStep) {
     heroTitle = nextStep.title;
   }
 
-  // 2. Pastel Quick-Status Pills ("💊 Dadi's tablet 8 pm", "☰ 2 tasks", "🛒 Milk low")
   const pills = [];
+  pills.push({ tone: 'dark', ic: 'plan', label: t('Plan a day'), act: 'planDayOpen' });
   if (nextDose && LF.isModOn('meds')) {
-    const who = C.medWhoName(nextDose.med);
-    pills.push({ tone: 'rose', ic: 'pill', label: `${who}’s ${nextDose.med.name} ${nextDose.time}`, to: 'meds' });
+    pills.push({ tone: 'ac', ic: 'meds', label: `${C.medWhoName(nextDose.med)} · ${nextDose.time}`, to: 'meds' });
   }
-  pills.push({
-    tone: 'mint',
-    ic: 'check',
-    label: openTasksCount === 1 ? t('1 task') : t('{n} tasks', { n: openTasksCount }),
-    act: att.length ? 'openBell' : 'goto',
-    to: 'autopilot',
-  });
+  pills.push({ tone: 'ac', ic: 'check', label: openTasksCount === 1 ? t('1 task') : t('{n} tasks', { n: openTasksCount }), act: att.length ? 'openBell' : 'goto', to: 'autopilot' });
   if (lowThings.length && LF.isModOn('errands')) {
-    pills.push({ tone: 'amber', ic: 'cart', label: t('{x} low', { x: lowThings[0].d.name }), to: 'errands' });
+    pills.push({ tone: 'ac', ic: 'groceries', label: t('{x} low', { x: lowThings[0].d.name }), to: 'errands' });
   } else if (outLeft.length && LF.isModOn('errands')) {
-    pills.push({ tone: 'amber', ic: 'bag', label: t('{n} to buy', { n: outLeft.length }), to: 'errands' });
-  } else {
-    const miscCnt = C.miscList().filter((x) => !x.done).length;
-    if (miscCnt) pills.push({ tone: 'lav', ic: 'bell', label: t('{n} quick', { n: miscCnt }), to: 'misc' });
-    else pills.push({ tone: 'lav', ic: 'search', label: t('Find item'), act: 'ask' });
+    pills.push({ tone: 'ac', ic: 'errands', label: t('{n} to buy', { n: outLeft.length }), to: 'errands' });
   }
+  pills.push({ tone: 'ac', ic: 'calendar', label: t('Today'), act: 'openToday' });
 
-  // 3. Bottom Smart Action Card ("Ravi can be there by 6:42 · Adds 9 min to his drive home" + "Ask Ravi" / "I'll go")
   let smartCard = null;
   const otherMembers = activeMembers().filter((m) => m.id !== S.me?.id);
   const helper = otherMembers[0] || null;
@@ -203,8 +193,6 @@ function softHomeModel(att, orbMembers) {
     const hName = helper.name.split(' ')[0];
     smartCard = {
       avatarChar: hName[0].toUpperCase(),
-      avatarBg: '#168772',
-      avatarFg: '#FFFFFF',
       title: t('{n} can be there by {t}', { n: hName, t: etaStr }),
       sub: t('On the way · tap to coordinate pickup'),
       priLabel: t('Ask {n}', { n: hName }),
@@ -215,11 +203,8 @@ function softHomeModel(att, orbMembers) {
       secData: { topic: j0.title },
     };
   } else if (nextStep) {
-    const c = colorOf(memberById(S.me?.id));
     smartCard = {
       avatarChar: (S.me?.name || 'L')[0].toUpperCase(),
-      avatarBg: c.bg || '#5A52F2',
-      avatarFg: c.fg || '#FFFFFF',
       title: nextStep.title,
       sub: `${nextStep.eyebrow} · ${nextStep.sub}`,
       priLabel: nextStep.cta,
@@ -234,8 +219,6 @@ function softHomeModel(att, orbMembers) {
     const hLive = orbMembers.find((x) => x.id === helper.id);
     smartCard = {
       avatarChar: hName[0].toUpperCase(),
-      avatarBg: '#168772',
-      avatarFg: '#FFFFFF',
       title: t('{n} is {s}', { n: hName, s: hLive?.status || t('connected') }),
       sub: t('Everyone at home is synced & calm'),
       priLabel: t('Message {n}', { n: hName }),
@@ -246,35 +229,132 @@ function softHomeModel(att, orbMembers) {
       secData: {},
     };
   }
-
-  pills.push({ tone: 'lav', ic: 'cal', label: t('Whole day'), act: 'openToday' });
   return { heroTitle, pills, smartCard };
+}
+
+function renderStoriesRow() {
+  const meMem = memberById(S.me?.id);
+  const groups = C.storiesByMember();
+  const myGroup = groups.find((g) => g.uid === S.me?.id);
+  const others = groups.filter((g) => g.uid !== S.me?.id);
+
+  const myAv = meMem?.avatar
+    ? `<img data-blob="${esc(meMem.avatar)}" data-aud="home" alt="">`
+    : esc((S.me?.name || 'Y')[0].toUpperCase());
+
+  const myTile = `<button type="button" class="kh-story-item" data-a="${myGroup ? 'storyOpen' : 'storyAddOpen'}" data-uid="${esc(S.me?.id || '')}">
+    <span class="kh-story-ring ${myGroup ? (myGroup.unseen ? 'unseen' : '') : 'add'}">
+      <span class="kh-story-av">${myAv}</span>
+      <span class="kh-story-plus" data-a="storyAddOpen">${svgIcon('plus', 10, 3)}</span>
+    </span>
+    <span class="kh-story-name">${esc(myGroup ? t('Your story') : t('Add story'))}</span>
+  </button>`;
+
+  const otherTiles = others.map((g) => {
+    const avInner = g.avatar
+      ? `<img data-blob="${esc(g.avatar)}" data-aud="home" alt="">`
+      : esc((g.name || 'F')[0].toUpperCase());
+    return `<button type="button" class="kh-story-item" data-a="storyOpen" data-uid="${esc(g.uid)}">
+      <span class="kh-story-ring ${g.unseen ? 'unseen' : ''}">
+        <span class="kh-story-av">${avInner}</span>
+      </span>
+      <span class="kh-story-name">${esc(g.name)}</span>
+    </button>`;
+  }).join('');
+
+  // Also show quiet add-story button if user already has a story so posting a 2nd photo is 1 tap
+  const addMoreTile = myGroup
+    ? `<button type="button" class="kh-story-item" data-a="storyAddOpen">
+        <span class="kh-story-ring add"><span class="kh-story-av" style="background:#FFF1E6;color:#FF5A1F">${svgIcon('cam', 18, 2.2)}</span></span>
+        <span class="kh-story-name">${esc(t('Post'))}</span>
+      </button>`
+    : '';
+
+  return `<div class="kh-stories-strip">${myTile}${addMoreTile}${otherTiles}</div>`;
+}
+
+function renderStoryOverlay() {
+  if (!storyViewer) return '';
+  const grp = storyViewer.groups[storyViewer.groupIdx];
+  const item = grp?.items?.[storyViewer.itemIdx];
+  if (!grp || !item) return '';
+  const isOwner = item.by === S.me?.id || isManager();
+  const seenCnt = Math.max(0, (item.seenBy || []).length - 1);
+  return `<div class="kh-sv-wrap">
+    <div class="kh-sv-bars">${grp.items.map((_, i) => `<div class="kh-sv-bar ${i < storyViewer.itemIdx ? 'done' : i === storyViewer.itemIdx ? 'cur' : ''}"><i></i></div>`).join('')}</div>
+    <div class="row2" style="padding:4px 16px 10px">
+      <div class="row" style="gap:9px">
+        <span class="kh-soft-av-circle" style="width:34px;height:34px;font-size:13px;background:#FF5A1F !important">${esc((item.byName || grp.name || 'F')[0].toUpperCase())}</span>
+        <div>
+          <div style="font-size:14.5px;font-weight:800;color:#FFFFFF">${esc(item.byName || grp.name)}</div>
+          <div style="font-size:11.5px;color:rgba(255,255,255,.72)">${esc(ago(item.at))}${seenCnt ? ` · ${esc(t('Seen by {n}', { n: seenCnt }))}` : ''}</div>
+        </div>
+      </div>
+      <div class="row" style="gap:8px">
+        ${isOwner ? `<button class="gb" data-a="storyDel" data-id="${item.id}" type="button" style="width:36px;height:36px">${svgIcon('trash', 16, 2)}</button>` : ''}
+        <button class="gb" data-a="storyClose" type="button" style="width:36px;height:36px">${svgIcon('x', 18, 2.2)}</button>
+      </div>
+    </div>
+    <div style="position:relative;flex:1;display:flex;align-items:center;justify-content:center;padding:8px 12px;overflow:hidden">
+      <img data-blob="${esc(item.blob)}" data-aud="home" alt="" style="max-width:100%;max-height:100%;border-radius:20px;object-fit:contain">
+      <button type="button" data-a="storyPrev" aria-label="${esc(t('Previous'))}" style="position:absolute;left:0;top:0;bottom:0;width:32%;background:none;border:0"></button>
+      <button type="button" data-a="storyNext" aria-label="${esc(t('Next'))}" style="position:absolute;right:0;top:0;bottom:0;width:68%;background:none;border:0"></button>
+    </div>
+    ${item.caption ? `<div style="text-align:center;padding:8px 20px 6px;font-size:15px;font-weight:600;color:#FFFFFF">${esc(item.caption)}</div>` : ''}
+    <div class="row" style="gap:8px;padding:10px 16px max(18px, env(safe-area-inset-bottom, 18px))">
+      <input id="f_st_rep" data-f="st_rep" value="${esc(F('st_rep', ''))}" placeholder="${esc(t('Reply to family chat…'))}" style="flex:1;height:42px;border-radius:999px;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.12);color:#FFFFFF;padding:0 16px;font:inherit;font-size:14px;outline:none">
+      <button class="btn s ac" data-a="storyReply" data-who="${esc(item.byName || grp.name)}" type="button" style="height:42px;padding:0 16px">${esc(t('Send'))}</button>
+    </div>
+  </div>`;
 }
 
 views.home = () => {
   if (C.isCaregiverActive()) return views.caregiver();
   if (Date.now() - homePushAt > 12000) { homePushAt = Date.now(); pushState().then((s) => { if (s !== homePush) { homePush = s; emit(); } }); }
-  const me = memberById(S.me.id), rs = roomsForHouse(), att = D.attention(), q = F('q', ''), found = q ? D.search(q) : [];
+  const rs = roomsForHouse(), att = D.attention(), q = F('q', ''), found = q ? D.search(q) : [];
   const total = D.things().length;
   const orbMembers = orbitalMembersData();
   const hasHomePin = !!L.homePlace();
   const showHouse = !!F('home_show_house', false);
+  const homePic = C.homePhotoDoc();
 
-  const lociMark = `<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" style="flex-shrink:0"><rect width="32" height="32" rx="10" fill="#5A52F2"/><circle cx="16" cy="16" r="8" fill="none" stroke="#FFFFFF" stroke-width="2.2" opacity="0.85"/><circle cx="16" cy="16" r="3.2" fill="#FFFFFF"/></svg>`;
+  const lociMark = `<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" style="flex-shrink:0"><defs><linearGradient id="lmOr" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FF7A2F"/><stop offset="100%" stop-color="#E6460E"/></linearGradient></defs><rect width="32" height="32" rx="10" fill="url(#lmOr)"/><circle cx="16" cy="16" r="8" fill="none" stroke="#FFFFFF" stroke-width="2.2" opacity="0.88"/><circle cx="16" cy="16" r="3.2" fill="#FFFFFF"/></svg>`;
   const head = `<div class="tr" style="align-items:center;padding-top:14px">
     <button type="button" data-a="openHomes" style="display:flex;align-items:center;gap:9px;background:none;border:0;padding:0;text-align:left;cursor:pointer">
       ${lociMark}
-      <span class="h1 s" style="font-size:21px;line-height:1.1;letter-spacing:-0.025em">Loci</span>
+      <span class="h1 s" style="font-size:23px !important;line-height:1.05">Loci</span>
       <span style="color:var(--kh-ink2);display:inline-flex;transform:rotate(90deg)">${icon('chev', 13, 2.4)}</span>
     </button>
-    <div class="row" style="gap:8px">${gb('plus', 'smartAddOpen', { label: t('Smart Add') })}${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}</div>
+    <div class="row" style="gap:8px">
+      <button class="gb" data-a="planDayOpen" aria-label="${esc(t('Plan a day'))}" type="button" style="width:40px;height:40px">${svgIcon('plan', 18, 2)}</button>
+      ${gb('plus', 'smartAddOpen', { label: t('Smart Add') })}
+      ${gb('bell', 'openBell', { label: t('Needs you'), dot: att.length > 0 })}
+    </div>
   </div>`;
 
-  const searchBar = `<div class="px" style="margin-top:12px"><div class="sr" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Where is the passport? Or ask anything…'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--kh-ink);outline:none"><button class="gb" data-a="smartScanOpen" aria-label="${esc(t('Scan bill or photo'))}" type="button" style="width:32px;height:32px;margin-right:4px;box-shadow:none !important">${icon('cam', 16, 2)}</button><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${icon('mic', 17, 2)}</button></div></div>`;
+  const searchCapsule = `<div class="sr" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Search home, bills, or ask anything…'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--kh-ink);outline:none"><button class="gb" data-a="smartScanOpen" aria-label="${esc(t('Scan bill or photo'))}" type="button" style="width:32px;height:32px;margin-right:4px;box-shadow:none !important">${svgIcon('cam', 16, 2)}</button><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${svgIcon('mic', 17, 2)}</button></div>`;
+
+  // Family Home Photo Banner with Search Bar overlaid right across the bottom of the image!
+  const familyPhotoHero = `<div class="kh-home-photo-wrap">
+    <div class="kh-home-photo-card">
+      ${homePic?.blob
+        ? `<img data-blob="${esc(homePic.blob)}" data-aud="home" alt=""><div class="kh-home-photo-scrim"></div>`
+        : `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px 20px;text-align:center">
+            <span class="ib" style="width:44px;height:44px;border-radius:15px;background:#FFFFFF !important;color:#FF5A1F !important">${svgIcon('image', 22, 2)}</span>
+            <div class="t2" style="margin-top:8px">${esc(homeName())}</div>
+            <button type="button" class="link cp" data-a="uploadHomePhoto" style="margin-top:3px;font-size:12.5px;font-weight:700;color:#FF5A1F !important">${esc(t('Add a family photo in Settings'))}</button>
+          </div>`}
+      <div class="kh-home-photo-meta">
+        <span class="kh-home-photo-tag">${esc(homeName())}</span>
+        ${homePic?.blob ? `<button type="button" data-a="uploadHomePhoto" class="kh-home-photo-tag" style="border:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px">${svgIcon('cam', 13, 2.2)}<span>${esc(t('Change'))}</span></button>` : ''}
+      </div>
+    </div>
+    <div class="kh-home-photo-search">${searchCapsule}</div>
+  </div>`;
 
   let body;
   if (q) {
-    body = searchBar + `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${found.length ? found.map(resultRow).join('') : `<div class="cp" style="padding:8px 6px">${esc(t('Nothing called that yet.'))} <button class="link" data-a="addNamed" type="button">${esc(t('Add “{x}”', { x: q }))}</button></div>`}</div>`;
+    body = `<div class="px" style="margin-top:12px">${searchCapsule}</div>` + `<div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${found.length ? found.map(resultRow).join('') : `<div class="cp" style="padding:8px 6px">${esc(t('Nothing called that yet.'))} <button class="link" data-a="addNamed" type="button">${esc(t('Add “{x}”', { x: q }))}</button></div>`}</div>`;
   } else {
     const extra = rs.slice(4), emptyHouse = rs.length === 0;
     const model = softHomeModel(att, orbMembers);
@@ -288,42 +368,40 @@ views.home = () => {
       liveBanner = `<div class="kh-sos-bar">
         <div class="row2" style="align-items:flex-start;gap:10px">
           <div style="min-width:0;flex:1">
-            <div style="font-size:11px;font-weight:900;letter-spacing:.05em;color:#BE123C;text-transform:uppercase">🚨 ${esc(t('LIVE EMERGENCY SOS · {t}', { t: ago(activeSos.triggeredAt) }))}</div>
-            <div class="t2" style="font-size:15.5px;margin-top:2px">${ti[2]} ${esc(t(ti[1]))} · ${esc(activeSos.whoName)}</div>
+            <div style="font-size:11px;font-weight:900;letter-spacing:.05em;color:#FF5A1F;text-transform:uppercase">${esc(t('LIVE EMERGENCY SOS · {t}', { t: ago(activeSos.triggeredAt) }))}</div>
+            <div class="t2" style="margin-top:2px">${esc(t(ti[1]))} · ${esc(activeSos.whoName)}</div>
           </div>
-          <button class="btn s" data-a="goto" data-to="emergency" type="button" style="background:#E11D48 !important;color:#fff !important;height:33px;padding:0 13px;font-size:12.5px">${esc(t('Respond'))}</button>
+          <button class="btn s warn" data-a="goto" data-to="emergency" type="button" style="height:33px;padding:0 13px;font-size:12.5px">${esc(t('Respond'))}</button>
         </div>
         <div class="row" style="gap:7px;margin-top:9px;flex-wrap:wrap">
-          ${mapUrl ? `<a class="btn s g" href="${esc(mapUrl)}" target="_blank" rel="noopener">${icon('nav', 13, 2)}${esc(t('Open Maps'))}</a>` : ''}
-          <button class="btn s g" data-a="goto" data-to="chat" type="button">${icon('chat', 13, 2)}${esc(t('Family Chat'))}</button>
+          ${mapUrl ? `<a class="btn s ac" href="${esc(mapUrl)}" target="_blank" rel="noopener">${svgIcon('nav', 13, 2)} ${esc(t('Open Maps'))}</a>` : ''}
+          <button class="btn s g" data-a="goto" data-to="chat" type="button">${svgIcon('chat', 13, 2)} ${esc(t('Family Chat'))}</button>
         </div>
       </div>`;
     } else if (S.ui.geoAlert) {
       const g = S.ui.geoAlert, dir = L.directionsUrl(g.lat, g.lng);
-      liveBanner = `<div class="gl card s" style="margin:8px 22px 0;padding:12px 14px"><div class="row2"><div class="t2" style="font-size:14.5px">📍 ${esc(g.body)}</div><button class="gb" data-a="dismissGeo" type="button" style="width:28px;height:28px">${icon('x', 14, 2)}</button></div><div class="row" style="gap:7px;margin-top:8px">${g.locRemId ? `<button class="btn s ac" data-a="lrDoneDismiss" data-id="${esc(g.locRemId)}" type="button">${esc(t('Bought / Done'))}</button>` : ''}${dir ? `<a class="btn s g" href="${esc(dir)}" target="_blank" rel="noopener">${esc(t('Directions'))}</a>` : ''}</div></div>`;
+      liveBanner = `<div class="gl card s" style="margin:8px 20px 0;padding:12px 14px"><div class="row2"><div class="t2">${svgIcon('pin', 15, 2.2)} ${esc(g.body)}</div><button class="gb" data-a="dismissGeo" type="button" style="width:28px;height:28px">${svgIcon('x', 14, 2)}</button></div><div class="row" style="gap:7px;margin-top:8px">${g.locRemId ? `<button class="btn s ac" data-a="lrDoneDismiss" data-id="${esc(g.locRemId)}" type="button">${esc(t('Bought / Done'))}</button>` : ''}${dir ? `<a class="btn s g" href="${esc(dir)}" target="_blank" rel="noopener">${esc(t('Directions'))}</a>` : ''}</div></div>`;
     } else if (homePush === 'off') {
-      liveBanner = `<div class="gl card s" style="margin:8px 22px 0;padding:11px 14px"><div class="row2"><div class="cp" style="font-size:12.5px">🔔 ${esc(t('Enable notifications so reminders reach this phone'))}</div><button class="btn s ac" data-a="homeEnablePush" type="button">${esc(t('Enable'))}</button></div></div>`;
+      liveBanner = `<div class="gl card s" style="margin:8px 20px 0;padding:11px 14px"><div class="row2"><div class="cp" style="font-size:12.5px">${esc(t('Enable notifications so reminders reach this phone'))}</div><button class="btn s ac" data-a="homeEnablePush" type="button">${esc(t('Enable'))}</button></div></div>`;
     }
 
-    // Editorial Hero Headline + Pastel Quick-Status Pills (matches Screen 1)
-    const heroBlock = `<div class="px" style="margin-top:12px">
-      <div class="cp" style="font-size:13px;font-weight:600">${esc(weekdayTime)}</div>
-      <div class="h1" style="font-size:29px;line-height:1.12;margin-top:4px;max-width:290px">${esc(model.heroTitle)}</div>
+    const storiesHtml = renderStoriesRow();
+
+    const heroBlock = `<div class="px" style="margin-top:4px">
+      <div class="cp" style="font-size:13px;font-weight:700">${esc(weekdayTime)}</div>
+      <div class="h1" style="margin-top:4px;max-width:310px">${esc(model.heroTitle)}</div>
     </div>
     <div class="kh-soft-pills">${model.pills.map((p) => {
       const attrs = p.act ? `data-a="${p.act}"${p.to ? ` data-to="${p.to}"` : ''}` : `data-a="goto" data-to="${p.to}"`;
-      return `<button type="button" class="kh-soft-pill ${p.tone}" ${attrs}>${icon(p.ic, 14, 2.2)}<span>${esc(p.label)}</span></button>`;
+      return `<button type="button" class="kh-soft-pill ${p.tone}" ${attrs}>${svgIcon(p.ic, 14, 2.2)}<span>${esc(p.label)}</span></button>`;
     }).join('')}</div>`;
 
-    // Centerpiece Concentric Radar + Isometric House Diorama + Orbiting Member Pins (Homepage Only)
     const orbitalRing = homeOrbitalRing({
       homeTitle: homeName(),
-      safeSubtitle: hasHomePin ? t('200m safe') : t('{r} rooms · {n} things', { r: rs.length, n: total }),
       members: orbMembers,
       onCoreAction: 'toggleHousePod',
     });
 
-    // Bottom White Smart Action Card (matches Screen 1: "Ravi can be there by 6:42" + "Ask Ravi" / "I'll go")
     const sc = model.smartCard;
     const bottomActionCard = sc
       ? (() => {
@@ -331,9 +409,9 @@ views.home = () => {
           const sAttrs = Object.entries(sc.secData || {}).map(([k, v]) => `data-${k}="${esc(String(v))}"`).join(' ');
           return `<div class="kh-soft-action-card">
             <div class="row" style="gap:11px;align-items:center">
-              <span class="kh-soft-av-circle" style="background:${sc.avatarBg};color:${sc.avatarFg}">${esc(sc.avatarChar)}</span>
+              <span class="kh-soft-av-circle">${esc(sc.avatarChar)}</span>
               <div style="min-width:0;flex:1">
-                <div class="t2" style="font-size:16px;font-weight:800">${esc(sc.title)}</div>
+                <div class="t2">${esc(sc.title)}</div>
                 <div class="cp" style="font-size:12.5px;margin-top:2px">${esc(sc.sub)}</div>
               </div>
             </div>
@@ -345,48 +423,26 @@ views.home = () => {
         })()
       : '';
 
-    // Live & Quick Reminders Section (cleanly styled & titled right below Hero Action Card!)
-    syncNativeLiveActivity();
-    const liveCards = getActiveLiveCards();
-    const liveRecIds = new Set(liveCards.map((c) => c.recId).filter(Boolean));
-    const swiggyDeck = renderSwiggyLiveDeck(liveCards);
-    const remainingAtt = att.filter((a) => !(a.k === 'done' && a.r?.id && liveRecIds.has(a.r.id)));
-    const satDeck = attentionCard(remainingAtt);
-    const remindersSection = (swiggyDeck || satDeck)
-      ? `<div class="sec" style="margin-top:14px !important"><div class="t2" style="font-size:15px">${esc(t('Pinned & active'))}</div><button type="button" class="kh-soft-pill lav" data-a="smartAddOpen" style="padding:4px 10px;font-size:11.5px">${icon('plus', 12, 2.5)}<span>${esc(t('Quick'))}</span></button></div>${swiggyDeck}${satDeck}`
-      : '';
-
-    // Optional Expandable Rooms Cupboard Drawer (toggled by tapping the Isometric House)
-    const housePod = showHouse
-      ? `<div class="gl card" style="margin:12px 22px 0;padding:12px 12px 10px">
-          <div class="row2" style="padding:2px 6px 0">
-            <div><div class="t2">${esc(homeName())}</div><div class="cp" style="margin-top:1px">${esc(t('{r} rooms · {n} things', { r: rs.length, n: total }))}</div></div>
-            <button class="gb" data-a="toggleHousePod" type="button" style="width:30px;height:30px">${icon('x', 15, 2)}</button>
-          </div>
-          <div style="height:210px;margin-top:2px">${house(rs, null, '4 8 332 286')}</div>
-          ${emptyHouse ? `<div style="padding:0 6px 6px">${btn(t('Add your first room'), 'openRooms', { cls: 'w s' })}</div>` : (extra.length || isManager()) ? `<div class="stripe" style="padding:0 4px 4px">${extra.map((r) => `<button class="chip" data-a="room" data-id="${r.id}" type="button">${esc(r.name)} <span class="cp">${r.n}</span></button>`).join('')}${isManager() ? `<button class="chip" data-a="openRooms" type="button">${icon('plus', 14, 2.2)}${esc(t('Room'))}</button>` : ''}</div>` : ''}
-        </div>`
-      : '';
-
-    // Daily Planner Card ("Where we are · What's next" — restores & upgrades the Whole Day planner!)
+    // Daily Planner Card ("Today's timeline" + "Coming up" count + 1-tap Plan a Day)
     const dayAll = D.dayItems(), nowMs = Date.now();
     const dayDoneCnt = dayAll.filter((x) => x.done).length;
     const nextUp = dayAll.find((x) => !x.done && x.at >= nowMs - 30 * 60e3) || dayAll.find((x) => !x.done);
     const nowDate = new Date();
     const dayPct = Math.max(6, Math.min(96, Math.round(((nowDate.getHours() * 60 + nowDate.getMinutes() - 360) / (16 * 60)) * 100)));
-    const upcomingPreview = dayAll.filter((x) => !x.done).slice(0, 3);
-    const dailyPlannerCard = `<button type="button" data-a="openToday" class="kh-planner-card">
+    const upcomingPreview = dayAll.filter((x) => !x.done).slice(0, 2);
+    const soonCnt = C.careUpcoming(14).length;
+    const dailyPlannerCard = `<div class="kh-planner-card">
       <div class="row2" style="align-items:center">
-        <div class="row" style="gap:7px">
-          <span class="ib lav" style="width:30px;height:30px;border-radius:10px">${icon('cal', 15, 2.1)}</span>
-          <div style="text-align:left">
-            <div style="font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#5A52F2">${esc(t('Today’s timeline · Now {t}', { t: clock(nowMs).toLowerCase() }))}</div>
-            <div class="t2" style="font-size:15px;font-weight:800;margin-top:1px">${nextUp ? `${esc(clockShort(nextUp.at))} · ${esc(nextUp.a)}` : esc(dayAll.length ? t('All caught up for today!') : t('Your day is wide open'))}</div>
+        <button type="button" data-a="openToday" class="row" style="gap:9px;flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;cursor:pointer">
+          <span class="ib" style="width:34px;height:34px;border-radius:11px">${svgIcon('calendar', 17, 2.1)}</span>
+          <div style="min-width:0;flex:1">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#FF5A1F">${esc(t('Today’s timeline · {t}', { t: clock(nowMs).toLowerCase() }))}${soonCnt ? ` · ${esc(t('{n} coming up', { n: soonCnt }))}` : ''}</div>
+            <div class="t2" style="margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${nextUp ? `${esc(clockShort(nextUp.at))} · ${esc(nextUp.a)}` : esc(dayAll.length ? t('All caught up for today!') : t('Your day is wide open'))}</div>
           </div>
-        </div>
-        <span class="pill ${dayAll.length && dayDoneCnt === dayAll.length ? 'ok' : 'ac'}" style="font-size:11.5px">${dayAll.length ? `${dayDoneCnt}/${dayAll.length}` : t('Open')}</span>
+        </button>
+        <button type="button" class="btn s ac" data-a="planDayOpen" style="height:31px;padding:0 11px;font-size:11.5px;flex-shrink:0">${esc(t('Plan a day'))}</button>
       </div>
-      <div class="kh-day-rail">
+      <div class="kh-day-rail" data-a="openToday">
         <span class="kh-day-lbl">6am</span>
         <div class="kh-day-track">
           <div class="kh-day-past" style="width:${dayPct}%"></div>
@@ -394,17 +450,49 @@ views.home = () => {
           ${dayAll.slice(0, 12).map((it) => {
             const dObj = new Date(it.at);
             const p = Math.max(2, Math.min(98, Math.round(((dObj.getHours() * 60 + dObj.getMinutes() - 360) / (16 * 60)) * 100)));
-            return `<b class="kh-day-dot ${it.done ? 'done' : ''}" style="left:${p}%;background:${it.done ? '#10B981' : (it.color || '#5A52F2')}"></b>`;
+            return `<b class="kh-day-dot ${it.done ? 'done' : ''}" style="left:${p}%"></b>`;
           }).join('')}
         </div>
         <span class="kh-day-lbl">10pm</span>
       </div>
-      ${upcomingPreview.length > 1 ? `<div class="kh-day-next-row">${upcomingPreview.slice(0, 2).map((u) => `<span><b>${esc(clockShort(u.at))}</b> ${esc(u.a.slice(0, 26))}</span>`).join('')}</div>` : ''}
-    </button>`;
+      ${upcomingPreview.length ? `<div class="kh-day-next-row" data-a="openToday">${upcomingPreview.map((u) => `<span><b>${esc(clockShort(u.at))}</b> ${esc(u.a.slice(0, 28))}</span>`).join('')}</div>` : ''}
+    </div>`;
 
-    body = liveBanner + heroBlock + orbitalRing + bottomActionCard + dailyPlannerCard + remindersSection + searchBar + housePod + '<div style="height:96px" aria-hidden="true"></div>';
+    syncNativeLiveActivity();
+    const liveCards = getActiveLiveCards();
+    const liveRecIds = new Set(liveCards.map((c) => c.recId).filter(Boolean));
+    const swiggyDeck = renderSwiggyLiveDeck(liveCards);
+    const remainingAtt = att.filter((a) => !(a.k === 'done' && a.r?.id && liveRecIds.has(a.r.id)));
+    const satDeck = attentionCard(remainingAtt);
+    const remindersSection = (swiggyDeck || satDeck)
+      ? `<div class="sec" style="margin-top:16px !important"><div class="t2">${esc(t('Pinned & active'))}</div><button type="button" class="kh-soft-pill ac" data-a="smartAddOpen" style="padding:4px 11px;font-size:11.5px">${svgIcon('plus', 12, 2.5)}<span>${esc(t('Quick'))}</span></button></div>${swiggyDeck}${satDeck}`
+      : '';
+
+    const housePod = showHouse
+      ? `<div class="gl card" style="margin:12px 20px 0;padding:12px 12px 10px">
+          <div class="row2" style="padding:2px 6px 0">
+            <div><div class="t2">${esc(homeName())}</div><div class="cp" style="margin-top:1px">${esc(t('{r} rooms · {n} things', { r: rs.length, n: total }))}</div></div>
+            <button class="gb" data-a="toggleHousePod" type="button" style="width:30px;height:30px">${svgIcon('x', 15, 2)}</button>
+          </div>
+          <div style="height:210px;margin-top:2px">${house(rs, null, '4 8 332 286')}</div>
+          ${emptyHouse ? `<div style="padding:0 6px 6px">${btn(t('Add your first room'), 'openRooms', { cls: 'w s' })}</div>` : (extra.length || isManager()) ? `<div class="stripe" style="padding:0 4px 4px">${extra.map((r) => `<button class="chip" data-a="room" data-id="${r.id}" type="button">${esc(r.name)} <span class="cp">${r.n}</span></button>`).join('')}${isManager() ? `<button class="chip" data-a="openRooms" type="button">${svgIcon('plus', 14, 2.2)}${esc(t('Room'))}</button>` : ''}</div>` : ''}
+        </div>`
+      : '';
+
+    body = storiesHtml + liveBanner + familyPhotoHero + heroBlock + orbitalRing + bottomActionCard + dailyPlannerCard + remindersSection + housePod + renderStoryOverlay() + '<div style="height:96px" aria-hidden="true"></div>';
   }
-  return { html: head + body, nav: 'h', variant: '', title: 'Loci', keepScroll: true };
+  return {
+    html: head + body,
+    nav: 'h',
+    variant: '',
+    title: 'Loci',
+    keepScroll: true,
+    mounted: (el) => {
+      el.querySelectorAll('img[data-blob]').forEach(async (im) => {
+        try { im.src = await blobUrl(im.dataset.blob, im.dataset.aud || 'home'); } catch {}
+      });
+    },
+  };
 };
 
 function attentionCard(att) {
@@ -419,7 +507,7 @@ function attentionCard(att) {
       ? (a.snoozedUntil
           ? `<button class="kh-sat-snooze" data-a="bellUnsnooze" data-id="${a.r.id}" type="button">${esc(t('Wake now'))}</button>`
           : a.checkin
-            ? `<button class="kh-sat-snooze" data-a="checkinOpen" data-id="${a.r.id}" type="button" style="color:#5A52F2">💬 ${esc(t('What happened?'))}</button>`
+            ? `<button class="kh-sat-snooze" data-a="checkinOpen" data-id="${a.r.id}" type="button" style="color:#FF5A1F">${esc(t('What happened?'))}</button>`
             : `<button class="kh-sat-snooze" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button">${esc(t('Snooze 10m'))}</button>`)
       : '';
     return `<div class="kh-sat-wrap ${single ? 'single' : ''}">
@@ -447,21 +535,27 @@ function attItem(a, themeOverride, isOrbitalSat = false) {
     const timeStr = su ? t('Snoozed until {t} ({m}m left)', { t: clock(su), m: snzMin }) : (a.r.firedAt ? ago(a.r.firedAt) : '');
     const asgStr = a.r.d?.assignedTo ? t('For {n}', { n: firstName(a.r.d.assignedTo) }) : '';
     const metaParts = [who, asgStr, a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }), timeStr].filter(Boolean);
-    return `<div><div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--kh-ink,#14182B)">${esc(text)}</div>
-      <div class="cp" style="margin-top:2px;font-size:12px;${su ? 'color:#5A52F2;font-weight:700' : ''}">${esc(metaParts.join(' · '))}</div></div>
+    return `<div><div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--kh-ink,#111111)">${esc(text)}</div>
+      <div class="cp" style="margin-top:2px;font-size:12px;${su ? 'color:#FF5A1F;font-weight:700' : ''}">${esc(metaParts.join(' · '))}</div></div>
       ${isOrbitalSat
         ? `<div style="margin-top:10px"><button class="btn s w" data-a="bellAct" data-id="${a.r.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(th.act)}</button></div>`
         : `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">
             <button class="btn s" data-a="bellAct" data-id="${a.r.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(th.act)}</button>
             ${su ? `<button class="btn s g" data-a="bellUnsnooze" data-id="${a.r.id}" type="button" style="${softChipBtn}">${esc(t('Wake'))}</button>` : ''}
-            <button class="btn s g" data-a="checkinOpen" data-id="${a.r.id}" type="button" style="${softChipBtn};color:#5A52F2;font-weight:800">💬 ${esc(t('What happened?'))}</button>
+            <button class="btn s g" data-a="checkinOpen" data-id="${a.r.id}" type="button" style="${softChipBtn};color:#FF5A1F;font-weight:800">${esc(t('What happened?'))}</button>
             <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button" style="${softChipBtn}">${esc(su ? '+10m' : t('10m'))}</button>
             ${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}
           </div>`}`;
   }
   if (a.k === 'misc') {
-    const m = a.m, sub = [m.date ? C.relDate(m.date) : '', m.time || '', m.notify === 'family' ? t('Family') : t('Pinned')].filter(Boolean).join(' · ');
-    return `<div><div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--kh-ink)">${esc(m.emoji || '🔔')} ${esc(m.title)}</div>${sub ? `<div class="cp" style="margin-top:2px;font-size:12px">${esc(sub)}</div>` : ''}</div><div style="margin-top:10px"><button class="btn s w" data-a="msToggle" data-id="${m.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(t('Done'))}</button></div>`;
+    const m = a.m;
+    const claimedTxt = m.claimedBy ? (m.claimedBy === S.me?.id ? t('You are handling this') : t('{n} {l}', { n: firstName(m.claimedBy), l: m.claimedLabel || t('is handling this') })) : '';
+    const sub = [m.date ? C.relDate(m.date) : '', m.time || '', claimedTxt, m.notify === 'family' ? t('Family') : t('Pinned')].filter(Boolean).join(' · ');
+    return `<div><div style="font-size:15px;font-weight:700;line-height:1.3;color:var(--kh-ink)">${esc(m.title)}</div>${sub ? `<div class="cp" style="margin-top:2px;font-size:12px;${claimedTxt ? 'color:#FF5A1F !important;font-weight:700' : ''}">${esc(sub)}</div>` : ''}</div>
+      <div class="row" style="gap:7px;margin-top:10px">
+        <button class="btn s" data-a="msToggle" data-id="${m.id}" type="button" style="${primaryStyle};flex:1">${svgIcon('check', 13, 2.6)} ${esc(t('Done'))}</button>
+        ${m.notify === 'family' ? `<button class="btn s g" data-a="takeInit" data-id="${m.id}" type="button" style="${softChipBtn}">${esc(m.claimedBy === S.me?.id ? t('Release') : t('I’ll handle'))}</button>` : ''}
+      </div>`;
   }
   if (a.k === 'low') return `<div style="font-size:14.5px;font-weight:700;line-height:1.3">${esc(t('{x} is running low', { x: a.th.d.name }))}</div><div style="margin-top:10px"><button class="btn s w" data-a="bought" data-id="${a.th.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(t('I got it'))}</button></div>`;
   return '';
@@ -482,9 +576,15 @@ sheets.today = () => {
   }
   if (!placed) rows += nowRow;
   for (const th of low) rows += `<div class="e"><span class="tm"></span><i class="dt" style="background:var(--mg);border-color:var(--mg)"></i><div class="need"><div class="a">${esc(t('{x} is running low', { x: th.d.name }))}</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn s" data-a="bought" data-id="${th.id}" type="button">${esc(t('I got it'))}</button></div></div></div>`;
-  return sheetFrame(`<div class="row2" style="margin-bottom:8px"><div><div class="t1">${esc(t('Today'))}</div><div class="cp">${esc(longDate(Date.now()))}</div></div><button class="gb gl" data-a="closeSheet" type="button" aria-label="${esc(t('Close'))}">${icon('x', 20, 2)}</button></div>
-    <div style="height:150px;margin:6px 0 14px">${arc(nowH, dots)}</div>
-    <div class="tl"><i class="rail"></i>${rows}${!items.length ? `<div class="e"><span class="tm"></span><i class="dt"></i><div class="a" style="color:var(--ink2)">${esc(t('Nothing planned yet. Add a reminder from Family.'))}</div></div>` : ''}</div>`);
+  const comingUp = C.careUpcoming(14);
+  const comingHtml = comingUp.length
+    ? `<div class="sec" style="margin-top:18px !important"><div class="t2">${esc(t('Coming up next'))}</div><span class="cp">${esc(t('{n} items', { n: comingUp.length }))}</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px">${comingUp.map((x) => `<button type="button" data-a="goto" data-to="${x.to}" class="gl card s row2" style="padding:11px 14px;text-align:left;width:100%"><div style="min-width:0;flex:1"><div class="t2" style="font-size:14.5px">${esc(x.title)}</div><div class="cp" style="font-size:12px">${esc(x.sub)}</div></div>${x.late ? pill(t('Overdue'), 'bad') : icon('chev', 16, 2)}</button>`).join('')}</div>`
+    : '';
+  return sheetFrame(`<div class="row2" style="margin-bottom:8px"><div><div class="t1">${esc(t('Today’s timeline'))}</div><div class="cp">${esc(longDate(Date.now()))}</div></div><div class="row" style="gap:7px"><button class="btn s ac" data-a="planDayOpen" type="button">${esc(t('Plan a day'))}</button><button class="gb gl" data-a="closeSheet" type="button" aria-label="${esc(t('Close'))}">${icon('x', 20, 2)}</button></div></div>
+    <div style="height:140px;margin:6px 0 12px">${arc(nowH, dots)}</div>
+    <div class="tl"><i class="rail"></i>${rows}${!items.length ? `<div class="e"><span class="tm"></span><i class="dt"></i><div class="a" style="color:var(--ink2)">${esc(t('Nothing scheduled yet today.'))}</div></div>` : ''}</div>
+    ${comingHtml}`);
 };
 
 sheets.bell = () => {
@@ -506,8 +606,8 @@ sheets.bell = () => {
     const statusPill = doneAt ? pill(doneLbl, 'ok') : snoozedUntil ? pill(t('Until {t}', { t: clock(snoozedUntil) }), 'ac') : pill(t('New'), 'mg');
     return `<div class="card s" style="padding:12px 14px;${glassSurface(th, !!doneAt || !!snoozedUntil)};margin-bottom:9px">
       <div class="row2" style="align-items:center;margin-bottom:6px">${catCapsule(th)}${statusPill}</div>
-      <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--kh-ink,#14182B)">${esc(text)}</div>
-      <div class="cp" style="margin-top:2px;font-size:12px;${snoozedUntil ? 'color:#5A52F2;font-weight:700' : ''}">${esc(metaParts.join(' · '))}</div>
+      <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--kh-ink,#111111)">${esc(text)}</div>
+      <div class="cp" style="margin-top:2px;font-size:12px;${snoozedUntil ? 'color:#FF5A1F;font-weight:700' : ''}">${esc(metaParts.join(' · '))}</div>
       <div class="row" style="gap:6px;margin-top:9px;flex-wrap:wrap">${!doneAt ? `<button class="btn s" data-a="bellAct" data-id="${r.id}" type="button" style="${glassBtn(th)}">${esc(th.act)}</button>${snoozedUntil ? `<button class="btn s g" data-a="bellUnsnooze" data-id="${r.id}" type="button" style="${softChipBtn}">${esc(t('Wake'))}</button>` : ''}<button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button" style="${softChipBtn}">${esc(snoozedUntil ? '+15m' : t('15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button" style="${softChipBtn}">${esc(t('Undo'))}</button>`}${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}</div>
     </div>`;
   }).join('')}` : '';
@@ -541,41 +641,82 @@ sheets.checkin = (sh) => {
     <div class="lbl" style="margin-top:14px">${esc(t('Reschedule or adjust'))}</div>
     <div class="kh-ci-grid">
       <button type="button" class="kh-ci-opt" data-a="ciSnooze" data-id="${r.id}" data-m="60">
-        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">🕒 ${esc(t('Later (+1 hr)'))}</span>
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">${esc(t('Later (+1 hr)'))}</span>
         <span class="cp" style="font-size:11.5px">${esc(t('Nudge me in 1 hour'))}</span>
       </button>
       <button type="button" class="kh-ci-opt" data-a="ciTonight" data-id="${r.id}">
-        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">🌙 ${esc(t('Tonight 8 PM'))}</span>
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">${esc(t('Tonight 8 PM'))}</span>
         <span class="cp" style="font-size:11.5px">${esc(t('Handle it this evening'))}</span>
       </button>
       <button type="button" class="kh-ci-opt" data-a="ciDelay" data-id="${r.id}" data-days="1">
-        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">📅 ${esc(t('Delay 1 day'))}</span>
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">${esc(t('Delay 1 day'))}</span>
         <span class="cp" style="font-size:11.5px">${esc(t('Move to tomorrow'))}</span>
       </button>
       <button type="button" class="kh-ci-opt" data-a="ciDelay" data-id="${r.id}" data-days="2">
-        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">📆 ${esc(t('Delay 2 days'))}</span>
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">${esc(t('Delay 2 days'))}</span>
         <span class="cp" style="font-size:11.5px">${esc(t('Move +2 days'))}</span>
       </button>
       ${isMed ? `<button type="button" class="kh-ci-opt" data-a="ciRefill" data-id="${r.id}">
-        <span style="font-size:14px;font-weight:800;color:#BE123C">💊 ${esc(t('Ran out'))}</span>
+        <span style="font-size:14px;font-weight:800;color:#111111">${esc(t('Ran out'))}</span>
         <span class="cp" style="font-size:11.5px">${esc(t('Add refill to Outing'))}</span>
       </button>` : ''}
       ${isDaily ? `<button type="button" class="kh-ci-opt" data-a="ciSkipToday" data-id="${r.id}">
-        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">⏭️ ${esc(t('Skip today'))}</span>
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">${esc(t('Skip today'))}</span>
         <span class="cp" style="font-size:11.5px">${esc(t('Keep tomorrow intact'))}</span>
       </button>` : ''}
       <button type="button" class="kh-ci-opt" data-a="ciNotUrgent" data-id="${r.id}">
-        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">🪶 ${esc(t('Not urgent'))}</span>
+        <span style="font-size:14px;font-weight:800;color:var(--kh-ink)">${esc(t('Not urgent'))}</span>
         <span class="cp" style="font-size:11.5px">${esc(t('Stop follow-up nudges'))}</span>
       </button>
       <button type="button" class="kh-ci-opt" data-a="ciDrop" data-id="${r.id}">
-        <span style="font-size:14px;font-weight:800;color:#BE123C">🗑️ ${esc(t('Changed my mind'))}</span>
+        <span style="font-size:14px;font-weight:800;color:#111111">${esc(t('Changed my mind'))}</span>
         <span class="cp" style="font-size:11.5px">${esc(t('Drop this reminder'))}</span>
       </button>
     </div>
 
     ${others.length ? `<div class="lbl" style="margin-top:14px">${esc(t('Pass to family member'))}</div>
-      <div class="stripe" style="margin-top:8px">${others.map((m) => `<button type="button" class="chip" data-a="ciDelegate" data-id="${r.id}" data-to="${m.id}">🤝 ${esc(t('Pass to {n}', { n: m.name.split(' ')[0] }))}</button>`).join('')}</div>` : ''}`);
+      <div class="stripe" style="margin-top:8px">${others.map((m) => `<button type="button" class="chip" data-a="ciDelegate" data-id="${r.id}" data-to="${m.id}">${esc(t('Pass to {n}', { n: m.name.split(' ')[0] }))}</button>`).join('')}</div>` : ''}`);
+};
+
+
+sheets.planDay = () => {
+  const tom = C.addDays(C.todayStr(), 1);
+  const dayAfter = C.addDays(C.todayStr(), 2);
+  const pdDate = F('pd_date', tom);
+  const pdKind = F('pd_kind', 'misc');
+  const pdScope = F('pd_scope', 'family');
+  const existing = D.dayItems(new Date(`${pdDate}T12:00:00`).getTime());
+
+  return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Plan a day'))}</div><button class="gb gl" data-a="closeSheet" type="button">${svgIcon('x', 20, 2)}</button></div>
+    <div class="cp" style="margin-top:2px">${esc(t('Add tasks, errands or bills for tomorrow or any upcoming day in one flow.'))}</div>
+    <div class="stripe" style="margin-top:10px">
+      <button type="button" class="chip ${pdDate === tom ? 'on' : ''}" data-a="pick" data-k="pd_date" data-v="${tom}">${esc(t('Tomorrow'))}</button>
+      <button type="button" class="chip ${pdDate === C.todayStr() ? 'on' : ''}" data-a="pick" data-k="pd_date" data-v="${C.todayStr()}">${esc(t('Today'))}</button>
+      <button type="button" class="chip ${pdDate === dayAfter ? 'on' : ''}" data-a="pick" data-k="pd_date" data-v="${dayAfter}">${esc(C.fmtDate(dayAfter))}</button>
+    </div>
+    <div class="grid2" style="margin-top:8px">
+      ${field(t('Pick date'), `<input class="inp" id="f_pd_date" data-f="pd_date" data-change="refresh" type="date" value="${esc(pdDate)}">`)}
+      ${field(t('Time (optional)'), `<input class="inp" id="f_pd_time" data-f="pd_time" type="time" value="${esc(F('pd_time', '09:00'))}">`)}
+    </div>
+    ${field(t('Task / errand / reminder'), input('pd_title', { ph: t('Call electrician, Buy vegetables, Pay society bill…'), enter: 'planDayAdd' }))}
+    <div class="row2" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+      <div class="row" style="gap:6px">${[['misc', t('Task')], ['errand', t('Buy / Errand')], ['bill', t('Bill')]].map(([k, l]) => `<button type="button" class="chip ${pdKind === k ? 'on' : ''}" data-a="pick" data-k="pd_kind" data-v="${k}" style="height:30px;padding:0 11px;font-size:12px">${esc(l)}</button>`).join('')}</div>
+      <div>${seg('pd_scope', [['family', t('Family')], ['me', t('Only me')]], pdScope)}</div>
+    </div>
+    <div style="margin-top:12px">${btn(t('Add to {d}', { d: pdDate === tom ? t('Tomorrow') : C.fmtDate(pdDate) }), 'planDayAdd', { cls: 'w ac' })}</div>
+
+    <div class="sec" style="margin-top:16px !important"><div class="t2">${esc(t('Planned for {d} ({n})', { d: pdDate === tom ? t('Tomorrow') : C.fmtDate(pdDate), n: existing.length }))}</div></div>
+    <div style="display:flex;flex-direction:column;gap:7px;max-height:190px;overflow:auto">
+      ${existing.length ? existing.map((it) => `<div class="gl card s row2" style="padding:9px 12px"><div style="min-width:0;flex:1"><div class="t2" style="font-size:14px">${esc(it.a)}</div><div class="cp" style="font-size:11.5px">${esc([clockShort(it.at), it.b].filter(Boolean).join(' · '))}</div></div>${it.done ? pill(t('Done'), 'ac') : ''}</div>`).join('') : `<div class="cp" style="padding:6px 2px">${esc(t('Nothing planned for this day yet — add your first item above.'))}</div>`}
+    </div>`);
+};
+
+sheets.storyAdd = () => {
+  const ph = pendingStoryPhoto;
+  return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Post family story'))}</div><button class="gb gl" data-a="storyAddClose" type="button">${svgIcon('x', 20, 2)}</button></div>
+    <div class="cp" style="margin-top:2px">${esc(t('Visible only to your family for 24 hours. End-to-end encrypted.'))}</div>
+    ${ph ? `<img src="${esc(ph.url)}" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:20px;margin-top:12px">` : `<div style="margin-top:14px"><button class="btn g w" data-a="storyPickPhoto" type="button">${svgIcon('cam', 17, 2)} ${esc(t('Choose or take a photo'))}</button></div>`}
+    ${ph ? `${field(t('Caption (optional)'), input('st_cap', { ph: t('Sunday chai, evening walk…'), enter: 'storyPublish' }))}<div style="margin-top:14px">${btn(t('Share story with family'), 'storyPublish', { cls: 'w ac' })}</div>` : ''}`);
 };
 
 sheets.homes = () => `${sheetFrame(`<div class="t1" style="margin-bottom:12px">${esc(t('Your homes'))}</div>${S.homes.filter((h) => h.status === 'active').map((h) => `<button class="thing gl" data-a="pickHome" data-id="${h.id}" type="button" style="margin-bottom:10px"><span class="ib">${icon('home', 21, 1.9)}</span><span class="tt"><div class="t2">${esc(h.name || t('Home'))}</div><div class="cp">${esc(t(h.role === 'owner' ? 'Owner' : h.role === 'adult' ? 'Adult' : h.role === 'elder' ? 'Elder' : 'Child'))} · ${esc(h.plan === 'plus' ? 'Plus' : 'Free')}</div></span>${h.id === S.hid ? icon('check', 20, 2.4) : ''}</button>`).join('')}
@@ -609,7 +750,7 @@ views.ask = () => {
     showcaseHtml = isometricFindDiorama({ itemName: previewThing.d.name, shelfLabel: sName || rName, roomName: rName })
       + `<div class="kh-soft-action-card" style="margin-top:2px">
           <div style="display:flex;align-items:center;gap:6px">
-            <span style="width:8px;height:8px;border-radius:50%;background:#5A52F2"></span>
+            <span style="width:8px;height:8px;border-radius:50%;background:#FF5A1F"></span>
             <span style="font-size:13px;font-weight:700;color:var(--kh-ink2)">${esc(previewThing.d.name)}</span>
           </div>
           <div class="h1 s" style="font-size:21px;line-height:1.22;margin-top:5px">${esc(locTitle)}</div>
@@ -642,7 +783,7 @@ views.ask = () => {
           <button class="mk ${on ? 'live' : ''}" data-a="toggleListen" type="button" aria-label="${esc(t('Speak'))}" style="border:0;width:32px;height:32px">${icon('mic', 16, 2)}</button>
         </div>
       </div>
-      ${on ? `<div class="cp" style="text-align:center;margin-top:6px;color:var(--kh-ac);font-weight:700">🎙️ ${esc(t('Listening…'))}</div>` : ''}
+      ${on ? `<div class="cp" style="text-align:center;margin-top:6px;color:var(--kh-ac);font-weight:700">${esc(t('Listening…'))}</div>` : ''}
       ${cmdCard}${showcaseHtml}`,
     nav: 'h',
     variant: 'bed',
@@ -671,7 +812,7 @@ Object.assign(A, {
   },
   homeIllGo: async (d) => {
     const { sendMsg } = await import('../state.js');
-    await sendMsg({ k: 'text', t: `✓ ${t('I’ll handle it: {x}', { x: d.topic || t('on my way') })}` }).catch(() => {});
+    await sendMsg({ k: 'text', t: `${t('I’ll handle it: {x}', { x: d.topic || t('on my way') })}` }).catch(() => {});
     toast(t('Confirmed in Family Chat!'));
     go('chat');
   },
@@ -892,5 +1033,116 @@ Object.assign(A, {
     undoToast(t('Marked bought'), () => D.saveThing(th.id, { ...th.d, low: true }, th.aud));
   },
   openInvite: () => { closeSheet(); go('invite'); },
+  planDayOpen: (d = {}) => {
+    resetF({ ...S.ui.f, pd_date: d.date || C.addDays(C.todayStr(), 1), pd_time: '09:00', pd_title: '', pd_kind: 'misc', pd_scope: 'family' });
+    openSheet('planDay');
+  },
+  planDayAdd: async () => {
+    const title = F('pd_title', '').trim();
+    if (!title) { toast(t('Enter a task first')); return; }
+    const date = F('pd_date', C.addDays(C.todayStr(), 1));
+    const time = F('pd_time', '09:00');
+    const kind = F('pd_kind', 'misc');
+    const scope = F('pd_scope', 'family');
+    setF('pd_title', '');
+    if (kind === 'errand') {
+      await C.saveErrand(null, { title, kind: 'buy', urgency: 2, due: date, note: t('Planned for {d}', { d: C.fmtDate(date) }) });
+    } else if (kind === 'bill') {
+      await C.saveBill(null, { name: title, due: date, every: 'once', notify: scope });
+    } else {
+      await C.saveMisc(null, { title, date, time, repeat: 'once', notify: scope, pinned: true });
+    }
+    toast(t('Added to {d}!', { d: C.fmtDate(date) }));
+    emit();
+  },
+  storyAddOpen: async () => {
+    pendingStoryPhoto = null;
+    resetF({ ...S.ui.f, st_cap: '' });
+    openSheet('storyAdd');
+    await A.storyPickPhoto();
+  },
+  storyPickPhoto: async () => {
+    const file = await pickFile('image/*', 'environment');
+    if (!file) return;
+    try {
+      const bytes = await shrinkImage(file, 1280);
+      if (pendingStoryPhoto?.url) URL.revokeObjectURL(pendingStoryPhoto.url);
+      pendingStoryPhoto = { bytes, url: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })) };
+      emit();
+    } catch (e) { toast(e?.message || t('Could not read photo')); }
+  },
+  storyAddClose: () => {
+    if (pendingStoryPhoto?.url) URL.revokeObjectURL(pendingStoryPhoto.url);
+    pendingStoryPhoto = null;
+    closeSheet();
+  },
+  storyPublish: async () => {
+    if (!pendingStoryPhoto) return;
+    const { bytes, url } = pendingStoryPhoto;
+    const cap = F('st_cap', '').trim();
+    pendingStoryPhoto = null;
+    closeSheet();
+    toast(t('Sharing family story…'));
+    try {
+      await C.postFamilyStory(bytes, cap);
+      toast(t('Story posted for 24 hours!'));
+    } catch (e) { toast(e?.message || t('Could not post story')); }
+    finally { URL.revokeObjectURL(url); }
+  },
+  storyOpen: (d) => {
+    const groups = C.storiesByMember();
+    const gIdx = groups.findIndex((g) => g.uid === d.uid);
+    if (gIdx < 0) { A.storyAddOpen(); return; }
+    storyViewer = { groups, groupIdx: gIdx, itemIdx: 0 };
+    const first = groups[gIdx]?.items?.[0];
+    if (first) C.markStorySeen(first.id);
+    setF('st_rep', '');
+    emit();
+  },
+  storyClose: () => { storyViewer = null; emit(); },
+  storyNext: () => {
+    if (!storyViewer) return;
+    const grp = storyViewer.groups[storyViewer.groupIdx];
+    if (storyViewer.itemIdx + 1 < grp.items.length) {
+      storyViewer.itemIdx++;
+    } else if (storyViewer.groupIdx + 1 < storyViewer.groups.length) {
+      storyViewer.groupIdx++;
+      storyViewer.itemIdx = 0;
+    } else {
+      storyViewer = null;
+      emit();
+      return;
+    }
+    const cur = storyViewer.groups[storyViewer.groupIdx]?.items?.[storyViewer.itemIdx];
+    if (cur) C.markStorySeen(cur.id);
+    emit();
+  },
+  storyPrev: () => {
+    if (!storyViewer) return;
+    if (storyViewer.itemIdx > 0) storyViewer.itemIdx--;
+    else if (storyViewer.groupIdx > 0) {
+      storyViewer.groupIdx--;
+      storyViewer.itemIdx = Math.max(0, storyViewer.groups[storyViewer.groupIdx].items.length - 1);
+    }
+    emit();
+  },
+  storyDel: async (d) => {
+    storyViewer = null;
+    await C.deleteFamilyStory(d.id);
+    toast(t('Story deleted'));
+  },
+  storyReply: async (d) => {
+    const txt = F('st_rep', '').trim();
+    if (!txt) return;
+    setF('st_rep', '');
+    await sendMsg({ k: 'text', t: `${t('Replied to {n}’s story', { n: d.who || t('Family') })}: ${txt}` }).catch(() => {});
+    storyViewer = null;
+    toast(t('Sent reply to Family Chat'));
+    emit();
+  },
+  takeInit: async (d) => {
+    const claimed = await C.takeInitiative(d.id, d.lbl || '');
+    toast(claimed ? t('You took initiative — family notified!') : t('Released task'));
+  },
   homeEnablePush: async () => { await enablePush(); homePush = 'on'; emit(); toast(t('Notifications are on for this phone!')); },
 });

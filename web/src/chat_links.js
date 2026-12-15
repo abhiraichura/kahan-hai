@@ -4,7 +4,7 @@ import { views, sheets } from './ui.js';
 import { t } from './i18n.js';
 import { esc } from './util.js';
 
-const LABELED_URL_RE = /(?:(?:🗺️\s*)?(?:Open\s+Google\s+Maps\s*:?\s*)|(?:🧭\s*)?(?:Live\s+(?:link|map(?:\s*(?:&amp;|&)\s*ETA)?(?:\s*\(no app needed\))?)\s*:?\s*)|🗺️\s+)?(https?:\/\/[^\s<>"']+)/gi;
+const LABELED_URL_RE = /(?:(?:\s*)?(?:Open\s+Google\s+Maps\s*:?\s*)|(?:\s*)?(?:Live\s+(?:link|map(?:\s*(?:&amp;|&)\s*ETA)?(?:\s*\(no app needed\))?)\s*:?\s*)|\s+)?(https?:\/\/[^\s<>"']+)/gi;
 
 function splitTrailingPunct(url) {
   let u = url, trail = '';
@@ -18,26 +18,26 @@ function splitTrailingPunct(url) {
 function classifyUrlButton(escapedUrl) {
   const decoded = escapedUrl.replace(/&amp;/g, '&').toLowerCase();
   if (/google\.com\/maps|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps/.test(decoded)) {
-    return { cls: 'kh-url-btn kh-url-map', label: `🗺️ ${t('Open Google Maps')}` };
+    return { cls: 'kh-url-btn kh-url-map', label: `${t('Open Google Maps')}` };
   }
   if (/\/w\/[a-z0-9_-]{8,}/i.test(decoded)) {
-    return { cls: 'kh-url-btn kh-url-live', label: `🧭 ${t('Live Link')}` };
+    return { cls: 'kh-url-btn kh-url-live', label: `${t('Live Link')}` };
   }
   if (/\/join\/|#\/join\//i.test(decoded)) {
-    return { cls: 'kh-url-btn kh-url-live', label: `🏠 ${t('Open Invite')}` };
+    return { cls: 'kh-url-btn kh-url-live', label: `${t('Open Invite')}` };
   }
   if (/wikipedia\.org/.test(decoded)) {
-    return { cls: 'kh-url-btn', label: `📖 ${t('Read Article')}` };
+    return { cls: 'kh-url-btn', label: `${t('Read Article')}` };
   }
   if (/wa\.me|whatsapp\.com/.test(decoded)) {
-    return { cls: 'kh-url-btn kh-url-live', label: `💬 ${t('Open WhatsApp')}` };
+    return { cls: 'kh-url-btn kh-url-live', label: `${t('Open WhatsApp')}` };
   }
-  return { cls: 'kh-url-btn', label: `🔗 ${t('Open Link')}` };
+  return { cls: 'kh-url-btn', label: `${t('Open Link')}` };
 }
 
 export function replaceRawUrlsWithButtons(textChunk) {
   if (!textChunk || (!textChunk.includes('http://') && !textChunk.includes('https://'))) return textChunk;
-  const isSosChunk = /🚨\s*EMERGENCY\s*SOS/i.test(textChunk);
+  const isSosChunk = /\s*EMERGENCY\s*SOS/i.test(textChunk);
   let addedSosBtn = false;
   let out = textChunk.replace(LABELED_URL_RE, (full, rawUrl) => {
     const { url, trail } = splitTrailingPunct(rawUrl);
@@ -46,7 +46,7 @@ export function replaceRawUrlsWithButtons(textChunk) {
     const mapBtn = `<a class="${meta.cls}" href="${url}" target="_blank" rel="noopener noreferrer">${esc(meta.label)}</a>`;
     if (isSosChunk && !addedSosBtn && meta.cls.includes('kh-url-map')) {
       addedSosBtn = true;
-      return `${mapBtn}<button type="button" class="kh-url-btn kh-url-sos" data-a="goto" data-to="emergency">🚨 ${esc(t('Open SOS'))}</button>${trail}`;
+      return `${mapBtn}<button type="button" class="kh-url-btn kh-url-sos" data-a="goto" data-to="emergency">${esc(t('Open SOS'))}</button>${trail}`;
     }
     return `${mapBtn}${trail}`;
   });
@@ -77,8 +77,8 @@ export function linkifyHtmlToButtons(html) {
 
 export function stripUrlsForPreview(str) {
   return String(str || '')
-    .replace(/(?:🗺️\s*)?(?:Open\s+Google\s+Maps\s*:?\s*)?https?:\/\/(?:www\.)?(?:google\.com\/maps|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps)\S*/gi, '🗺️ Open Google Maps')
-    .replace(/(?:🧭\s*)?(?:Live\s+(?:link|map(?:\s*&\s*ETA)?(?:\s*\(no app needed\))?)\s*:?\s*)?https?:\/\/\S*\/w\/[A-Za-z0-9_-]+\S*/gi, '🧭 Live Link')
+    .replace(/(?:\s*)?(?:Open\s+Google\s+Maps\s*:?\s*)?https?:\/\/(?:www\.)?(?:google\.com\/maps|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps)\S*/gi, 'Open Google Maps')
+    .replace(/(?:\s*)?(?:Live\s+(?:link|map(?:\s*&\s*ETA)?(?:\s*\(no app needed\))?)\s*:?\s*)?https?:\/\/\S*\/w\/[A-Za-z0-9_-]+\S*/gi, 'Live Link')
     .replace(/https?:\/\/\S+/gi, 'Open Link')
     .replace(/\s+/g, ' ')
     .trim();

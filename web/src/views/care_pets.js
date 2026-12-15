@@ -33,8 +33,8 @@ views.pets = () => {
       return `<div class="gl row-item" style="padding:12px 14px;${tk.done ? 'opacity:.66' : ''}">
         <button type="button" class="tick ${tk.done ? 'on' : ''}" data-a="ptTask" data-pid="${tk.pet.id}" data-rk="${tk.rk}">${icon('check', 14, 2.7)}</button>
         <div class="tt" style="text-align:left">
-          <div class="t2" style="font-size:15px;${tk.done ? 'text-decoration:line-through' : ''}">${sp[2]} ${esc(tk.pet.name)} · ${esc(t(tk.label))}</div>
-          <div class="cp" style="font-size:12px;${tk.done ? 'color:#166B58;font-weight:700' : ''}">${esc(whoDone)}</div>
+          <div class="t2" style="font-size:15px;${tk.done ? 'text-decoration:line-through' : ''}">${esc(tk.pet.name)} · ${esc(t(tk.label))}</div>
+          <div class="cp" style="font-size:12px;${tk.done ? 'color:#FF5A1F;font-weight:700' : ''}">${esc(whoDone)}</div>
         </div>
         ${tk.done ? `<button class="btn s g" data-a="ptTask" data-pid="${tk.pet.id}" data-rk="${tk.rk}" type="button" style="padding:0 10px;height:30px;font-size:12px">${esc(t('Undo'))}</button>` : ''}
       </div>`;
@@ -69,7 +69,7 @@ views.pets = () => {
       return `<div class="gl card s" style="padding:15px 16px">
         <div class="row2">
           <div class="row" style="gap:11px;min-width:0;flex:1">
-            <span class="ib teal" style="width:44px;height:44px;font-size:22px">${sp[2]}</span>
+            <span class="ib teal" style="width:44px;height:44px;font-size:22px">${esc(p.name[0]?.toUpperCase() || 'P')}</span>
             <div style="min-width:0;flex:1">
               <div class="t2" style="font-size:16.5px">${esc(p.name)}</div>
               <div class="cp">${esc([t(sp[1]), p.breed, p.weight ? `${p.weight} kg` : '', p.dob ? C.babyAgeLabel(p.dob) : ''].filter(Boolean).join(' · '))}</div>
@@ -77,8 +77,8 @@ views.pets = () => {
           </div>
           <button class="btn s g" data-a="ptEdit" data-id="${p.id}" type="button">${esc(t('Edit'))}</button>
         </div>
-        ${p.food ? `<div class="cp" style="margin-top:9px">🥣 <b>${esc(t('Food'))}:</b> ${esc(p.food)}</div>` : ''}
-        ${p.vet || p.vetPhone ? `<div class="row2" style="margin-top:8px"><div class="cp">🩺 <b>${esc(t('Vet'))}:</b> ${esc([p.vet, p.vetPhone].filter(Boolean).join(' · '))}</div>${p.vetPhone ? `<a class="btn s g" href="tel:${esc(p.vetPhone)}" style="height:30px;padding:0 11px;font-size:12px">${esc(t('Call'))}</a>` : ''}</div>` : ''}
+        ${p.food ? `<div class="cp" style="margin-top:9px"><b>${esc(t('Food'))}:</b> ${esc(p.food)}</div>` : ''}
+        ${p.vet || p.vetPhone ? `<div class="row2" style="margin-top:8px"><div class="cp"><b>${esc(t('Vet'))}:</b> ${esc([p.vet, p.vetPhone].filter(Boolean).join(' · '))}</div>${p.vetPhone ? `<a class="btn s g" href="tel:${esc(p.vetPhone)}" style="height:30px;padding:0 11px;font-size:12px">${esc(t('Call'))}</a>` : ''}</div>` : ''}
         ${p.note ? `<div class="cp" style="margin-top:6px">${esc(p.note)}</div>` : ''}
       </div>`;
     }).join('')}</div>`;

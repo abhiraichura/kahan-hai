@@ -1,23 +1,22 @@
-// Loci Fluent Motion Engine (v13) — 60/120fps GPU-composited spring transitions.
-// Uses native WAAPI + real CSS spring physics curves, post-DOM-commit MutationObserver,
-// and exact pixel-settled FLIP gliding for the expanding color-morphing bottom navigation pill.
+// Loci Fluent Motion Engine (v15) — Per-Item FLIP Pull-In Bottom Navigation + 60fps GPU Transitions.
+// When a tab opens, the orange pill glides & expands with crisp white text while every sibling icon
+// smoothly pulls inward to frame the active tab.
 import { S } from './state.js';
 import { views, sheets } from './ui.js';
 
 const REDUCED = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-// True spring easing (stiffness ~340, damping ~28) — smooth overshoot & crisp settle
-const SPRING = 'cubic-bezier(0.22, 1.12, 0.36, 1)';
+const SPRING = 'cubic-bezier(0.22, 1.14, 0.36, 1)';
 const SPRING_SNAPPY = 'cubic-bezier(0.2, 1.08, 0.34, 1)';
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const TAB_KEYS = ['fam_tab', 'care_flt', 'md_tab', 'md_scope', 'bl_tab', 'gd_tab', 'pt_tab', 'bb_mode', 'bb_sub', 'jt_tab', 'ap_tab', 'fin_flt', 'ms_flt', 'er_grp', 'ci_tab', 'gm_tab', 'ln_flt'];
 
-const NAV_THEMES = {
-  home:   { idx: 0, bg: '#EBF1FF', fg: '#4D6BF5', border: 'rgba(77, 107, 245, 0.22)',  label: 'Home' },
-  care:   { idx: 1, bg: '#DCF3EE', fg: '#166B58', border: 'rgba(22, 107, 88, 0.22)',   label: 'Care' },
-  find:   { idx: 2, bg: '#FFF1D4', fg: '#C77710', border: 'rgba(199, 119, 16, 0.26)',  label: 'Find' },
-  chat:   { idx: 3, bg: '#EEEBFF', fg: '#5A52F2', border: 'rgba(90, 82, 242, 0.24)',   label: 'Chat' },
-  family: { idx: 4, bg: '#FCE4DF', fg: '#C44536', border: 'rgba(196, 69, 54, 0.22)',   label: 'Family' },
+const NAV_TABS = {
+  home:   { idx: 0, label: 'Home' },
+  care:   { idx: 1, label: 'Care' },
+  find:   { idx: 2, label: 'Find' },
+  chat:   { idx: 3, label: 'Chat' },
+  family: { idx: 4, label: 'Family' },
 };
 
 const ROUTE_TO_TAB = {
@@ -40,9 +39,9 @@ let lastRootTab = 'home';
 let lastTabSig = '';
 let lastSheetKey = '';
 let pendingNavAnim = false;
-let pendingPageMode = null; // { mode, dir }
+let pendingPageMode = null;
 let pendingSheetName = '';
-let prevNavSnap = null;     // { left, width, tab, bg }
+let prevNavSnap = null; // { tab, left, width, itemLefts: { key -> offsetLeft } }
 const prevSegSnaps = new Map();
 let activePageAnim = null;
 let flushScheduled = false;
@@ -58,7 +57,6 @@ function currentTabSig() {
   return TAB_KEYS.map((k) => (f[k] != null ? `${k}=${f[k]}` : '')).filter(Boolean).join('&');
 }
 
-// ---------- 1. Exact Pixel-Settled Expanding Pill Bottom Navigation ----------
 function classifyNavButton(btn, idx) {
   const to = String(btn.dataset?.to || btn.getAttribute('href') || '').toLowerCase();
   const act = String(btn.dataset?.a || '').toLowerCase();
@@ -87,7 +85,7 @@ function ensureNavLabel(btn, tabKey) {
     span.textContent = textNodes.map((n) => n.textContent.trim()).join(' ');
     for (const n of textNodes) n.remove();
   } else {
-    span.textContent = NAV_THEMES[tabKey]?.label || '';
+    span.textContent = NAV_TABS[tabKey]?.label || '';
   }
   btn.appendChild(span);
   return span;
@@ -98,30 +96,24 @@ function syncBottomNav(animate = false) {
   if (!nav) return;
   nav.classList.add('kh-nav-morph');
 
-  const rootKey = routeRoot(currentRoute());
-  const activeKey = ROUTE_TO_TAB[rootKey] || 'home';
+  const activeKey = ROUTE_TO_TAB[routeRoot(currentRoute())] || 'home';
   const items = [...nav.querySelectorAll(':scope > button, :scope > a')];
   if (!items.length) return;
 
   let activeBtn = null;
+  const mapped = [];
   items.forEach((btn, idx) => {
     const key = classifyNavButton(btn, idx);
-    const theme = NAV_THEMES[key] || NAV_THEMES.home;
     btn.dataset.khTab = key;
     btn.classList.add('kh-nav-item');
     ensureNavLabel(btn, key);
     const isAct = key === activeKey;
     btn.classList.toggle('kh-nav-active', isAct);
-    if (isAct) {
-      activeBtn = btn;
-      btn.style.setProperty('--nav-fg', theme.fg);
-    } else {
-      btn.style.removeProperty('--nav-fg');
-    }
+    if (isAct) activeBtn = btn;
+    mapped.push({ key, btn, isAct });
   });
   if (!activeBtn) return;
 
-  // Because .kh-nav-active has ZERO CSS transition on padding/max-width, layout is 100% settled right now!
   let glider = nav.querySelector(':scope > .kh-nav-glider');
   if (!glider) {
     glider = document.createElement('i');
@@ -130,51 +122,70 @@ function syncBottomNav(animate = false) {
     nav.insertBefore(glider, nav.firstChild);
   }
 
-  const theme = NAV_THEMES[activeKey] || NAV_THEMES.home;
   const targetLeft = activeBtn.offsetLeft;
   const targetWidth = activeBtn.offsetWidth;
   if (!targetWidth) return;
 
+  const newLefts = {};
+  for (const it of mapped) newLefts[it.key] = it.btn.offsetLeft;
+
   glider.style.left = `${targetLeft}px`;
   glider.style.width = `${targetWidth}px`;
-  glider.style.background = theme.bg;
-  glider.style.boxShadow = `inset 0 0 0 1px ${theme.border}`;
 
   const tabChanged = !!(prevNavSnap && prevNavSnap.tab !== activeKey);
   if (!REDUCED() && (animate || tabChanged) && prevNavSnap) {
-    // Smooth, distortion-free pill glide (animates real left + width + color with spring easing!)
+    // 1. Orange pill glides smoothly from old tab to newly opened tab
     glider.getAnimations().forEach((a) => a.cancel());
     glider.animate([
-      { left: `${prevNavSnap.left}px`, width: `${prevNavSnap.width}px`, background: prevNavSnap.bg },
-      { left: `${targetLeft}px`, width: `${targetWidth}px`, background: theme.bg },
-    ], {
-      duration: 320,
-      easing: SPRING,
-    });
+      { left: `${prevNavSnap.left}px`, width: `${prevNavSnap.width}px` },
+      { left: `${targetLeft}px`, width: `${targetWidth}px` },
+    ], { duration: 340, easing: SPRING });
 
+    // 2. EVERY sibling icon smoothly pulls inward / shifts to its new resting spot around the highlighted tab!
+    for (const it of mapped) {
+      const oldL = prevNavSnap.itemLefts?.[it.key];
+      const newL = newLefts[it.key];
+      it.btn.getAnimations().forEach((a) => a.cancel());
+      if (oldL != null && Math.abs(oldL - newL) > 1) {
+        const dx = oldL - newL;
+        it.btn.animate([
+          { transform: `translate3d(${dx}px, 0, 0) scale(${it.isAct ? 0.94 : 1.04})` },
+          { transform: 'translate3d(0, 0, 0) scale(1)' },
+        ], { duration: 340, easing: SPRING });
+      } else if (!it.isAct) {
+        // Gentle pull-in nudge toward active tab even when edge-pinned
+        const pull = it.btn.offsetLeft < targetLeft ? 4 : -4;
+        it.btn.animate([
+          { transform: 'translate3d(0, 0, 0)' },
+          { transform: `translate3d(${pull}px, 0, 0)`, offset: 0.45 },
+          { transform: 'translate3d(0, 0, 0)' },
+        ], { duration: 320, easing: SPRING });
+      }
+    }
+
+    // 3. Crisp icon pop + clear text reveal on the highlighted active tab
     const ico = activeBtn.querySelector('svg');
     if (ico) {
       ico.getAnimations().forEach((a) => a.cancel());
       ico.animate([
         { transform: 'scale(0.84)' },
-        { transform: 'scale(1.14)', offset: 0.55 },
+        { transform: 'scale(1.16)', offset: 0.55 },
         { transform: 'scale(1)' },
-      ], { duration: 300, easing: SPRING });
+      ], { duration: 320, easing: SPRING });
     }
     const lbl = activeBtn.querySelector('.kh-nav-lbl');
     if (lbl) {
       lbl.getAnimations().forEach((a) => a.cancel());
       lbl.animate([
-        { opacity: 0, transform: 'translate3d(-6px, 0, 0)' },
+        { opacity: 0, transform: 'translate3d(-8px, 0, 0)' },
         { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-      ], { duration: 240, delay: 30, easing: EASE_OUT, fill: 'both' });
+      ], { duration: 260, delay: 45, easing: EASE_OUT, fill: 'both' });
     }
   }
 
-  prevNavSnap = { left: targetLeft, width: targetWidth, tab: activeKey, bg: theme.bg };
+  prevNavSnap = { tab: activeKey, left: targetLeft, width: targetWidth, itemLefts: newLefts };
 }
 
-// ---------- 2. Smooth FLIP Gliding Segmented Controls (.seg) ----------
 function syncSegments(animate = false) {
   if (REDUCED()) return;
   document.querySelectorAll('.seg').forEach((seg, sIdx) => {
@@ -183,8 +194,7 @@ function syncSegments(animate = false) {
     const key = onBtn.dataset?.k || `seg_${sIdx}`;
     const val = onBtn.dataset?.v || onBtn.textContent.trim();
     const left = onBtn.offsetLeft;
-    const width = onBtn.offsetWidth;
-    if (!width) return;
+    if (!onBtn.offsetWidth) return;
 
     const prev = prevSegSnaps.get(key);
     if (animate && prev && prev.val !== val) {
@@ -195,11 +205,10 @@ function syncSegments(animate = false) {
         { transform: 'translate3d(0, 0, 0)' },
       ], { duration: 260, easing: SPRING_SNAPPY });
     }
-    prevSegSnaps.set(key, { left, width, val });
+    prevSegSnaps.set(key, { left, val });
   });
 }
 
-// ---------- 3. Single-Layer GPU-Only Page & Sheet Transitions ----------
 function runPendingAnimations() {
   flushScheduled = false;
   syncBottomNav(pendingNavAnim);
@@ -245,14 +254,11 @@ function runPendingAnimations() {
       lastSheetKey = sig;
       const sh = document.querySelector('.sheet');
       const bd = document.querySelector('.backdrop, .mask');
-      if (bd) {
-        bd.getAnimations().forEach((a) => a.cancel());
-        bd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
-      }
+      if (bd) { bd.getAnimations().forEach((a) => a.cancel()); bd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); }
       if (sh) {
         sh.getAnimations().forEach((a) => a.cancel());
         sh.animate([
-          { opacity: 0.8, transform: 'translate3d(0, 48px, 0)' },
+          { opacity: 0.82, transform: 'translate3d(0, 48px, 0)' },
           { opacity: 1, transform: 'translate3d(0, 0, 0)' },
         ], { duration: 280, easing: SPRING_SNAPPY });
       }
@@ -263,7 +269,6 @@ function runPendingAnimations() {
 function scheduleFlush() {
   if (flushScheduled) return;
   flushScheduled = true;
-  // Microtask -> then 1 rAF guarantees render() has committed DOM before we measure & animate!
   Promise.resolve().then(() => requestAnimationFrame(runPendingAnimations));
 }
 
@@ -279,7 +284,7 @@ function noteViewRender() {
     const prevIdx = histStack.lastIndexOf(route);
     if (ROOT_TABS.has(rootKey) && ROOT_TABS.has(routeRoot(lastRoute))) {
       mode = 'tab';
-      dir = (NAV_THEMES[newRootTab]?.idx ?? 0) >= (NAV_THEMES[lastRootTab]?.idx ?? 0) ? 1 : -1;
+      dir = (NAV_TABS[newRootTab]?.idx ?? 0) >= (NAV_TABS[lastRootTab]?.idx ?? 0) ? 1 : -1;
       histStack.length = 0;
       histStack.push(route);
     } else if (prevIdx >= 0 && prevIdx < histStack.length - 1) {
@@ -302,22 +307,8 @@ function noteViewRender() {
   scheduleFlush();
 }
 
-function spawnTapBurst(target) {
-  if (REDUCED() || !target) return;
-  const tick = target.closest?.('.tick');
-  if (tick) {
-    tick.getAnimations().forEach((a) => a.cancel());
-    tick.animate([
-      { transform: 'scale(0.82)' },
-      { transform: 'scale(1.18)', offset: 0.55 },
-      { transform: 'scale(1)' },
-    ], { duration: 280, easing: SPRING });
-  }
-}
-
 export function installMotion() {
   if (typeof document === 'undefined') return;
-
   for (const k of Object.keys(views)) {
     const fn = views[k];
     if (typeof fn !== 'function' || fn.__khMotionWrapped) continue;
@@ -329,28 +320,25 @@ export function installMotion() {
     wrapped.__khMotionWrapped = true;
     views[k] = wrapped;
   }
-
   for (const k of Object.keys(sheets)) {
     const fn = sheets[k];
     if (typeof fn !== 'function' || fn.__khMotionWrapped) continue;
     const wrapped = function (...args) {
       const res = fn.apply(this, args);
-      if (res) {
-        pendingSheetName = k;
-        scheduleFlush();
-      }
+      if (res) { pendingSheetName = k; scheduleFlush(); }
       return res;
     };
     wrapped.__khMotionWrapped = true;
     sheets[k] = wrapped;
   }
-
-  // Re-sync nav glider cleanly on viewport resize / orientation change
   window.addEventListener('resize', () => { prevNavSnap = null; scheduleFlush(); }, { passive: true });
   document.addEventListener('click', (ev) => {
     if (ev.target?.closest?.('[data-a="closeSheet"], .backdrop, .mask')) lastSheetKey = '';
-    spawnTapBurst(ev.target);
+    const tick = ev.target?.closest?.('.tick');
+    if (tick && !REDUCED()) {
+      tick.getAnimations().forEach((a) => a.cancel());
+      tick.animate([{ transform: 'scale(0.8)' }, { transform: 'scale(1.18)', offset: 0.55 }, { transform: 'scale(1)' }], { duration: 280, easing: SPRING });
+    }
   }, true);
-
   scheduleFlush();
 }

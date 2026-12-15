@@ -12,29 +12,29 @@ import * as J from './journey.js';
 // 0. TURN ON WHAT YOU NEED — FAMILY-WIDE SELECTABLE MODULE VISIBILITY
 // =========================================================================
 export const APP_MODULES = [
-  ['meds',      'Medicines',           '💊', true],
-  ['errands',   'Heading out',         '🛍️', true],
-  ['groceries', 'Groceries',           '🛒', true],
-  ['meals',     'Meals',               '🍲', true],
-  ['finances',  'Finances & EMIs',     '💳', true],
-  ['bills',     'Bills & to-dos',      '⚡', true],
-  ['misc',      'Quick reminders',     '🔔', true],
-  ['journeys',  'Journeys',            '🧭', true],
-  ['calendar',  'Family calendar',     '📅', true],
-  ['projects',  'Mini projects',       '📋', true],
-  ['habits',    'Habits',              '🔥', true],
-  ['splits',    'Split & settle',      '🤝', true],
-  ['warranty',  'Warranties & AMC',    '🛡️', true],
-  ['vehicles',  'Vehicles & fuel',     '🚗', true],
-  ['lent',      'Borrowed & lent',     '💸', true],
-  ['games',     'Family games',        '🎲', true],
-  ['pets',      'Pet care',            '🐾', true],
-  ['baby',      'Maternity & baby',    '👶', true],
-  ['staff',     'Helpers & salary',    '🧹', true],
-  ['vault',     'Document vault',      '🔐', true],
-  ['upkeep',    'Home upkeep',         '🛠️', true],
-  ['festivals', 'Festivals',           '🪔', true],
-  ['memory',    'Memory Bank',         '📌', true],
+  ['meds',      'Medicines',           '', true],
+  ['errands',   'Heading out',         '', true],
+  ['groceries', 'Groceries',           '', true],
+  ['meals',     'Meals',               '', true],
+  ['finances',  'Finances & EMIs',     '', true],
+  ['bills',     'Bills & to-dos',      '', true],
+  ['misc',      'Quick reminders',     '', true],
+  ['journeys',  'Journeys',            '', true],
+  ['calendar',  'Family calendar',     '', true],
+  ['projects',  'Mini projects',       '', true],
+  ['habits',    'Habits',              '', true],
+  ['splits',    'Split & settle',      '', true],
+  ['warranty',  'Warranties & AMC',    '', true],
+  ['vehicles',  'Vehicles & fuel',     '', true],
+  ['lent',      'Borrowed & lent',     '', true],
+  ['games',     'Family games',        '', true],
+  ['pets',      'Pet care',            '', true],
+  ['baby',      'Maternity & baby',    '', true],
+  ['staff',     'Helpers & salary',    '', true],
+  ['vault',     'Document vault',      '', true],
+  ['upkeep',    'Home upkeep',         '', true],
+  ['festivals', 'Festivals',           '', true],
+  ['memory',    'Memory Bank',         '', true],
 ];
 export const ESSENTIAL_MODULES = ['meds', 'errands', 'groceries', 'bills', 'finances', 'misc', 'journeys', 'calendar'];
 
@@ -74,7 +74,7 @@ export async function saveProject(id, d) {
   const obj = {
     mod: 'project',
     title: String(d.title || prev?.title || '').trim().slice(0, 60),
-    emoji: String(d.emoji || prev?.emoji || '📋').slice(0, 4),
+    emoji: String(d.emoji || prev?.emoji || '').slice(0, 4),
     due: /^\d{4}-\d{2}-\d{2}$/.test(d.due || '') ? d.due : (d.due === '' ? '' : (prev?.due || '')),
     budget: d.budget === '' || d.budget == null ? (prev?.budget ?? null) : Math.max(0, +d.budget || 0),
     scope: aud === 'me' ? 'me' : 'family',
@@ -116,7 +116,7 @@ export async function projectTaskToOuting(projectId, tid) {
   const p = projectById(projectId);
   const tk = p?.tasks?.find((x) => x.id === tid);
   if (!p || !tk) return null;
-  return C.saveErrand(null, { title: tk.text, kind: 'buy', urgency: 2, assignedTo: tk.assignedTo || '', note: `${p.emoji || '📋'} ${p.title}` });
+  return C.saveErrand(null, { title: tk.text, kind: 'buy', urgency: 2, assignedTo: tk.assignedTo || '', note: `${p.emoji || ''} ${p.title}` });
 }
 
 export async function projectTaskToSpend(projectId, tid) {
@@ -133,11 +133,11 @@ export async function projectTaskToSpend(projectId, tid) {
 // 2. HABIT TRACKER (Personal & Family Streaks + Sick Day Protection)
 // =========================================================================
 export const HABIT_STARTERS = [
-  ['💧', 'Drink 2L water', 'daily'],
-  ['🚶', '20-min evening walk', 'daily'],
-  ['📖', 'Read 10 pages', 'daily'],
-  ['📵', 'No phones at dinner', 'daily'],
-  ['🧘', '10-min stretch / yoga', 'daily'],
+  ['', 'Drink 2L water', 'daily'],
+  ['', '20-min evening walk', 'daily'],
+  ['', 'Read 10 pages', 'daily'],
+  ['', 'No phones at dinner', 'daily'],
+  ['', '10-min stretch / yoga', 'daily'],
 ];
 export const habitsList = () => C.careRecs('habit')
   .map((r) => ({ ...r.d, id: r.id, owner: r.owner, aud: r.aud }))
@@ -151,7 +151,7 @@ export async function saveHabit(id, d) {
   await C.saveCare(recId, {
     mod: 'habit',
     title: String(d.title || '').trim().slice(0, 60),
-    emoji: String(d.emoji || '✨').slice(0, 4),
+    emoji: String(d.emoji || '').slice(0, 4),
     freq: d.freq || 'daily', // 'daily' | 'weekdays' | '3pw'
     scope: aud === 'me' ? 'me' : 'family',
     createdAt: d.createdAt || Date.now(),
@@ -291,8 +291,8 @@ export function wordleShareGrid(ds = C.todayStr()) {
   const cur = wordleDoc(ds).players?.[me];
   if (!cur?.guesses?.length) return '';
   const ans = dailyWordleAnswer(ds);
-  const rows = cur.guesses.map((g) => scoreWordleGuess(g, ans).map((s) => s === 'hit' ? '🟩' : s === 'near' ? '🟨' : '⬜').join(''));
-  return `🎲 Loci Daily Word (${ds}) — ${cur.status === 'won' ? `${cur.guesses.length}/6` : 'X/6'}\n${rows.join('\n')}`;
+  const rows = cur.guesses.map((g) => scoreWordleGuess(g, ans).map((s) => s === 'hit' ? '' : s === 'near' ? '' : '⬜').join(''));
+  return `Loci Daily Word (${ds}) — ${cur.status === 'won' ? `${cur.guesses.length}/6` : 'X/6'}\n${rows.join('\n')}`;
 }
 
 export async function submitFamilyPromptAnswer(text, ds = C.todayStr()) {
@@ -387,7 +387,7 @@ export async function saveWarranty(id, d) {
   const at = new Date(`${alertDs}T09:30:00`).getTime();
   const finalAt = at > Date.now() ? at : new Date(`${expiry}T09:30:00`).getTime();
   await C.syncCarePush(recId, {
-    text: `🛡️ ${obj.name} ${obj.kind === 'amc' ? 'AMC' : 'warranty'} expires ${C.fmtDate(expiry)}`,
+    text: `${obj.name} ${obj.kind === 'amc' ? 'AMC' : 'warranty'} expires ${C.fmtDate(expiry)}`,
     at: finalAt > Date.now() ? finalAt : null,
     tpl: 'upkeep',
     notify: 'family',
@@ -483,10 +483,10 @@ export function computeSplitBalances() {
 // 6. VEHICLE CARE LOG (Mileage km/L, PUC, Insurance, Service & Parking Spot)
 // =========================================================================
 export const VEHICLE_KINDS = [
-  ['car', 'Car', '🚗'],
-  ['scooter', 'Scooter', '🛵'],
-  ['bike', 'Bike', '🏍️'],
-  ['ev', 'EV', '⚡'],
+  ['car', 'Car', ''],
+  ['scooter', 'Scooter', ''],
+  ['bike', 'Bike', ''],
+  ['ev', 'EV', ''],
 ];
 export const vehiclesList = () => C.careRecs('vehicle')
   .map((r) => ({ ...r.d, id: r.id }))
@@ -515,7 +515,7 @@ export async function saveVehicle(id, d) {
     if (!due) { await C.syncCarePush(pushKey, { at: null }); continue; }
     const at = new Date(`${C.addDays(due, -7)}T09:00:00`).getTime();
     await C.syncCarePush(pushKey, {
-      text: `🚗 ${obj.name} ${label} due ${C.fmtDate(due)}`,
+      text: `${obj.name} ${label} due ${C.fmtDate(due)}`,
       at: at > Date.now() ? at : new Date(`${due}T09:00:00`).getTime(),
       tpl: 'upkeep',
       notify: 'family',
@@ -584,8 +584,8 @@ export async function saveLent(id, d) {
     const at = new Date(`${obj.due}T10:00:00`).getTime();
     await C.syncCarePush(recId, {
       text: obj.dir === 'lent'
-        ? `💸 Follow up with ${obj.person}: ${obj.kind === 'money' ? C.money(obj.amount - obj.returned) : obj.title}`
-        : `💸 Return to ${obj.person}: ${obj.kind === 'money' ? C.money(obj.amount - obj.returned) : obj.title}`,
+        ? `Follow up with ${obj.person}: ${obj.kind === 'money' ? C.money(obj.amount - obj.returned) : obj.title}`
+        : `Return to ${obj.person}: ${obj.kind === 'money' ? C.money(obj.amount - obj.returned) : obj.title}`,
       at: at > Date.now() ? at : null,
       tpl: 'own',
       notify: aud === 'home' ? 'family' : 'me',
@@ -608,7 +608,7 @@ export async function settleLent(id, partialAmt = null) {
 export function lentNudgeUrl(x) {
   const bal = x.kind === 'money' ? C.money(Math.max(0, (x.amount || 0) - (x.returned || 0))) : x.title;
   const msg = x.dir === 'lent'
-    ? `Hi ${x.person}, just a gentle reminder about ${bal} (${x.title}). Whenever convenient! 🙂`
+    ? `Hi ${x.person}, just a gentle reminder about ${bal} (${x.title}). Whenever convenient! `
     : `Hi ${x.person}, planning to return ${bal} (${x.title}) soon — let me know a good time!`;
   const cleanPh = String(x.phone || '').replace(/\D/g, '');
   return cleanPh ? `https://wa.me/${cleanPh}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
@@ -625,52 +625,52 @@ export function calendarEventsForMonth(ym = C.ymOf(C.todayStr())) {
   };
 
   if (isModOn('finances')) {
-    for (const f of C.finList().filter((x) => !x.done)) add(f.due, { kind: 'finance', tone: 'amber', ic: '💳', title: f.name, sub: C.money(f.amount), to: 'finances', time: '10:00' });
+    for (const f of C.finList().filter((x) => !x.done)) add(f.due, { kind: 'finance', tone: 'amber', ic: 'finances', title: f.name, sub: C.money(f.amount), to: 'finances', time: '10:00' });
   }
   if (isModOn('bills')) {
-    for (const b of C.billsList().filter((x) => !x.done)) add(b.due, { kind: 'bill', tone: 'amber', ic: '⚡', title: b.name, sub: b.amount ? C.money(b.amount) : t('Bill'), to: 'bills', time: '10:00' });
-    for (const o of C.occasionsList()) add(o.nextDate, { kind: 'occasion', tone: 'rose', ic: '🎂', title: o.title, sub: t('Occasion'), to: 'bills' });
-    for (const td of C.todosList().filter((x) => !x.done)) add(td.date, { kind: 'todo', tone: 'lav', ic: '✓', title: td.title, sub: td.time || t('To-do'), to: 'bills', time: td.time || '' });
+    for (const b of C.billsList().filter((x) => !x.done)) add(b.due, { kind: 'bill', tone: 'amber', ic: 'bills', title: b.name, sub: b.amount ? C.money(b.amount) : t('Bill'), to: 'bills', time: '10:00' });
+    for (const o of C.occasionsList()) add(o.nextDate, { kind: 'occasion', tone: 'rose', ic: 'festivals', title: o.title, sub: t('Occasion'), to: 'bills' });
+    for (const td of C.todosList().filter((x) => !x.done)) add(td.date, { kind: 'todo', tone: 'lav', ic: 'check', title: td.title, sub: td.time || t('To-do'), to: 'bills', time: td.time || '' });
   }
   if (isModOn('misc')) {
-    for (const m of C.miscList().filter((x) => !x.done && x.date)) add(m.date, { kind: 'misc', tone: 'lav', ic: m.emoji || '🔔', title: m.title, sub: m.time || t('Quick'), to: 'misc', time: m.time || '' });
+    for (const m of C.miscList().filter((x) => !x.done && x.date)) add(m.date, { kind: 'misc', tone: 'lav', ic: m.iconName || 'misc', title: m.title, sub: m.time || t('Quick'), to: 'misc', time: m.time || '' });
   }
   if (isModOn('meds')) {
-    for (const mr of C.medRecords()) if (mr.followUp) add(mr.followUp, { kind: 'doctor', tone: 'rose', ic: '🩺', title: mr.title, sub: mr.doctor || t('Follow-up'), to: 'meds', time: '11:00' });
+    for (const mr of C.medRecords()) if (mr.followUp) add(mr.followUp, { kind: 'doctor', tone: 'rose', ic: 'meds', title: mr.title, sub: mr.doctor || t('Follow-up'), to: 'meds', time: '11:00' });
   }
   if (isModOn('pets')) {
     for (const pc of C.petCareList().filter((x) => !x.done && x.due)) {
       const pet = C.petById(pc.petId);
-      add(pc.due, { kind: 'pet', tone: 'teal', ic: '🐾', title: `${pet ? pet.name + ': ' : ''}${pc.title}`, sub: t('Pet care'), to: 'pets' });
+      add(pc.due, { kind: 'pet', tone: 'teal', ic: 'pets', title: `${pet ? pet.name + ': ' : ''}${pc.title}`, sub: t('Pet care'), to: 'pets' });
     }
   }
   if (isModOn('baby')) {
-    for (const v of C.babyVaccines().filter((x) => !x.done && x.due)) add(v.due, { kind: 'baby', tone: 'rose', ic: '👶', title: `${t('Vaccine')}: ${v.stage}`, sub: v.name, to: 'baby' });
-    for (const bm of C.babyMilestones().filter((x) => x.kind === 'visit')) add(bm.date, { kind: 'baby', tone: 'rose', ic: '🩺', title: bm.title, sub: t('Maternity/Baby visit'), to: 'baby' });
+    for (const v of C.babyVaccines().filter((x) => !x.done && x.due)) add(v.due, { kind: 'baby', tone: 'rose', ic: 'baby', title: `${t('Vaccine')}: ${v.stage}`, sub: v.name, to: 'baby' });
+    for (const bm of C.babyMilestones().filter((x) => x.kind === 'visit')) add(bm.date, { kind: 'baby', tone: 'rose', ic: 'baby', title: bm.title, sub: t('Maternity/Baby visit'), to: 'baby' });
   }
   if (isModOn('projects')) {
-    for (const p of projectsList().filter((x) => !x.archived && x.due)) add(p.due, { kind: 'project', tone: 'lav', ic: p.emoji || '📋', title: p.title, sub: t('Project target'), to: 'projects' });
+    for (const p of projectsList().filter((x) => !x.archived && x.due)) add(p.due, { kind: 'project', tone: 'lav', ic: 'projects', title: p.title, sub: t('Project target'), to: 'projects' });
   }
   if (isModOn('warranty')) {
-    for (const w of warrantiesList()) add(w.expiry, { kind: 'warranty', tone: 'amber', ic: '🛡️', title: `${w.name} ${t('expires')}`, sub: w.kind.toUpperCase(), to: 'warranty' });
+    for (const w of warrantiesList()) add(w.expiry, { kind: 'warranty', tone: 'amber', ic: 'warranty', title: `${w.name} ${t('expires')}`, sub: w.kind.toUpperCase(), to: 'warranty' });
   }
   if (isModOn('vehicles')) {
     for (const v of vehiclesList()) {
-      if (v.pucDue) add(v.pucDue, { kind: 'vehicle', tone: 'teal', ic: '🚗', title: `${v.name} PUC`, sub: v.reg, to: 'vehicles' });
-      if (v.insDue) add(v.insDue, { kind: 'vehicle', tone: 'amber', ic: '🚗', title: `${v.name} ${t('Insurance')}`, sub: v.reg, to: 'vehicles' });
+      if (v.pucDue) add(v.pucDue, { kind: 'vehicle', tone: 'teal', ic: 'vehicles', title: `${v.name} PUC`, sub: v.reg, to: 'vehicles' });
+      if (v.insDue) add(v.insDue, { kind: 'vehicle', tone: 'amber', ic: 'vehicles', title: `${v.name} ${t('Insurance')}`, sub: v.reg, to: 'vehicles' });
     }
   }
   if (isModOn('lent')) {
-    for (const l of lentList().filter((x) => !x.settled && x.due)) add(l.due, { kind: 'lent', tone: 'amber', ic: '💸', title: `${l.person}: ${l.title}`, sub: l.kind === 'money' ? C.money(l.amount - l.returned) : t('Return'), to: 'lent' });
+    for (const l of lentList().filter((x) => !x.settled && x.due)) add(l.due, { kind: 'lent', tone: 'amber', ic: 'lent', title: `${l.person}: ${l.title}`, sub: l.kind === 'money' ? C.money(l.amount - l.returned) : t('Return'), to: 'lent' });
   }
   if (isModOn('festivals')) {
     const fcfg = C.festCfg();
-    for (const x of C.festUpcoming(120, ym + '-01')) if (fcfg.follow?.[x.f.id]) add(x.ds, { kind: 'fest', tone: 'amber', ic: '🪔', title: x.f.n, sub: t('Festival'), to: 'festivals' });
+    for (const x of C.festUpcoming(120, ym + '-01')) if (fcfg.follow?.[x.f.id]) add(x.ds, { kind: 'fest', tone: 'amber', ic: 'festivals', title: x.f.n, sub: t('Festival'), to: 'festivals' });
   }
   if (isModOn('journeys')) {
     for (const j of J.activeJourneys()) {
       const dep = j.legs?.[0]?.schedDep;
-      if (dep) add(C.todayStr(new Date(dep)), { kind: 'journey', tone: 'lav', ic: '🧭', title: j.title, sub: j.travelerName, to: 'journey/' + j.id });
+      if (dep) add(C.todayStr(new Date(dep)), { kind: 'journey', tone: 'lav', ic: 'journeys', title: j.title, sub: j.travelerName, to: 'journey/' + j.id });
     }
   }
 

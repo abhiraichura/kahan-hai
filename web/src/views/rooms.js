@@ -68,7 +68,7 @@ views.thing = (p) => {
       + visualStage
       + `<div class="kh-soft-action-card" style="margin-top:4px">
           <div style="display:flex;align-items:center;gap:6px">
-            <span style="width:8px;height:8px;border-radius:50%;background:#5A52F2"></span>
+            <span style="width:8px;height:8px;border-radius:50%;background:#FF5A1F"></span>
             <span style="font-size:13px;font-weight:700;color:var(--kh-ink2)">${esc(th.d.name)}</span>
             ${th.aud === 'me' ? pill(t('Only you'), '') : ''}
             ${th.d.low ? pill(t('Low'), 'mg') : ''}

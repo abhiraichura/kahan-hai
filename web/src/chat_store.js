@@ -15,22 +15,20 @@ export const EMOJI_GROUPS = [
   ['Actions', ['👍', '👎', '👌', '🤝', '💪', '🙌', '✅', '❌', '⚠️', '🚨', '📍', '📞', '💳', '🧾', '📌', '⏰']],
 ];
 export const STICKERS = [
-  { id: 'st_omw', emoji: '🚗', label: 'On my way!', bg: 'linear-gradient(135deg,#DBEAFE,#C7D2FE)', fg: '#1E3A8A' },
-  { id: 'st_home', emoji: '🏠', label: 'Reached home!', bg: 'linear-gradient(135deg,#D1FAE5,#A7F3D0)', fg: '#065F46' },
-  { id: 'st_love', emoji: '❤️', label: 'Love you!', bg: 'linear-gradient(135deg,#FFE4E6,#FECDD3)', fg: '#9F1239' },
-  { id: 'st_ok', emoji: '👌', label: 'Done & sorted!', bg: 'linear-gradient(135deg,#EDE9FE,#DDD6FE)', fg: '#4C1D95' },
-  { id: 'st_food', emoji: '🍲', label: 'Dinner ready!', bg: 'linear-gradient(135deg,#FEF3C7,#FDE68A)', fg: '#92400E' },
-  { id: 'st_call', emoji: '📞', label: 'Call me soon', bg: 'linear-gradient(135deg,#CFFAFE,#A5F3FC)', fg: '#155E75' },
-  { id: 'st_med', emoji: '💊', label: 'Took medicine', bg: 'linear-gradient(135deg,#FCE7F3,#FBCFE8)', fg: '#831843' },
-  { id: 'st_thx', emoji: '🙏', label: 'Thank you!', bg: 'linear-gradient(135deg,#E0E7FF,#C7D2FE)', fg: '#312E81' },
+  { id: 'st_omw', emoji: '🚗', label: 'On my way!', bg: 'linear-gradient(135deg,#FFF1E6,#FFE0C7)', fg: '#111111' },
+  { id: 'st_home', emoji: '🏠', label: 'Reached home!', bg: 'linear-gradient(135deg,#FFF1E6,#FFE0C7)', fg: '#111111' },
+  { id: 'st_love', emoji: '❤️', label: 'Love you!', bg: 'linear-gradient(135deg,#FFF1E6,#FFE0C7)', fg: '#111111' },
+  { id: 'st_ok', emoji: '👌', label: 'Done & sorted!', bg: 'linear-gradient(135deg,#FFF1E6,#FFE0C7)', fg: '#111111' },
+  { id: 'st_food', emoji: '🍲', label: 'Dinner ready!', bg: 'linear-gradient(135deg,#FFF1E6,#FFE0C7)', fg: '#111111' },
+  { id: 'st_call', emoji: '📞', label: 'Call me soon', bg: 'linear-gradient(135deg,#FFF1E6,#FFE0C7)', fg: '#111111' },
+  { id: 'st_med', emoji: '💊', label: 'Took medicine', bg: 'linear-gradient(135deg,#FFF1E6,#FFE0C7)', fg: '#111111' },
+  { id: 'st_thx', emoji: '🙏', label: 'Thank you!', bg: 'linear-gradient(135deg,#FFF1E6,#FFE0C7)', fg: '#111111' },
 ];
 export const WALLPAPERS = [
-  ['pearl', 'Daylight Pearl', 'linear-gradient(180deg,#F7F9FD,#F1F4FB)'],
-  ['sunrise', 'Warm Sunrise', 'linear-gradient(160deg,#FFF7ED,#FEF2F2 55%,#F5F3FF)'],
-  ['mint', 'Mint Dew', 'linear-gradient(160deg,#ECFDF5,#F0FDFA 55%,#F7F9FD)'],
-  ['lavender', 'Iris Mist', 'linear-gradient(160deg,#F5F3FF,#EFF6FF 60%,#FDF2F8)'],
-  ['linen', 'Soft Linen', 'linear-gradient(180deg,#FAF8F5,#F3EFEA)'],
-  ['doodle', 'Subtle Dots', 'radial-gradient(rgba(91,108,246,0.11) 1.2px, transparent 1.2px), #F7F9FD'],
+  ['pearl', 'Warm White', 'linear-gradient(180deg,#FFFBF7,#FFFFFF)'],
+  ['sunrise', 'Soft Orange', 'linear-gradient(160deg,#FFF2E6,#FFFBF7 60%,#FFFFFF)'],
+  ['linen', 'Clean Gray', 'linear-gradient(180deg,#F7F7F7,#FFFFFF)'],
+  ['doodle', 'Subtle Dots', 'radial-gradient(rgba(255,90,31,0.12) 1.2px, transparent 1.2px), #FFFBF7'],
 ];
 export const DISAPPEAR_OPTS = [
   [0, 'Off'],

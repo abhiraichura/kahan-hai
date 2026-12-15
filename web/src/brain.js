@@ -453,7 +453,7 @@ export function computeNextSteps() {
       score: topMisc.pinned ? 74 : 60,
       tone: topMisc.tone || 'lav',
       eyebrow: t('Quick reminder'),
-      title: `${topMisc.emoji || '🔔'} ${topMisc.title}`,
+      title: `${topMisc.emoji || ''} ${topMisc.title}`,
       sub: [topMisc.date ? C.relDate(topMisc.date) : '', topMisc.time].filter(Boolean).join(' · ') || t('Tap Done when finished'),
       cta: t('Done'),
       act: 'msToggle',
@@ -962,7 +962,7 @@ export function classifySmartInput(raw) {
   let dest = 'misc';
   let destLabel = t('Quick Reminder');
   let tone = 'lav';
-  let emoji = '🔔';
+  let emoji = '';
   let petMatch = null;
   let forWho = '';
   let shelfDays = 0;
@@ -986,7 +986,7 @@ export function classifySmartInput(raw) {
       ? (isSupply ? t('Pet Supply · {p}', { p: petMatch.name }) : t('Pet Care · {p}', { p: petMatch.name }))
       : (isSupply ? t('Pet Supply') : t('Pet Care'));
     tone = 'teal';
-    emoji = petMatch ? C.petSpeciesInfo(petMatch.species)[2] : '🐾';
+    emoji = petMatch ? C.petSpeciesInfo(petMatch.species)[2] : '';
     reason = petMatch
       ? t('Matched your pet {p}', { p: petMatch.name })
       : t('Detected pet item');
@@ -996,7 +996,7 @@ export function classifySmartInput(raw) {
     dest = 'finance';
     destLabel = t('Finances & EMIs');
     tone = 'amber';
-    emoji = '💳';
+    emoji = '';
     const ex = C.finList().find((f) => titleLow.includes(f.name.toLowerCase()) || f.name.toLowerCase().includes(titleLow));
     if (ex && lastPrice == null && ex.amount) lastPrice = ex.amount;
     reason = t('Recurring EMI / card payment');
@@ -1006,7 +1006,7 @@ export function classifySmartInput(raw) {
     dest = 'bill';
     destLabel = t('Bills');
     tone = 'amber';
-    emoji = '⚡';
+    emoji = '';
     const ex = C.billsList().find((b) => titleLow.includes(b.name.toLowerCase()) || b.name.toLowerCase().includes(titleLow));
     if (ex && lastPrice == null && ex.amount) lastPrice = ex.amount;
     if (dt.repeat === 'once') dt.repeat = 'monthly';
@@ -1017,7 +1017,7 @@ export function classifySmartInput(raw) {
     dest = 'baby';
     destLabel = t('Maternity & Baby');
     tone = 'rose';
-    emoji = '🍼';
+    emoji = '';
     reason = t('Detected baby / maternity care');
   }
   // 5. Check Medicine
@@ -1025,7 +1025,7 @@ export function classifySmartInput(raw) {
     dest = 'medicine';
     destLabel = t('Medicines');
     tone = 'rose';
-    emoji = '💊';
+    emoji = '';
     for (const role of ['dadi', 'grandmother', 'dada', 'grandfather', 'papa', 'father', 'mom', 'mother', 'nani', 'nana']) {
       if (new RegExp(`\\b${role}\\b`, 'i').test(low)) { forWho = role[0].toUpperCase() + role.slice(1); break; }
     }
@@ -1040,7 +1040,7 @@ export function classifySmartInput(raw) {
     dest = 'upkeep';
     destLabel = t('Home Upkeep');
     tone = 'amber';
-    emoji = '🛠️';
+    emoji = '';
     reason = t('Home maintenance schedule');
   }
   // 7. Check Groceries / Kitchen / Past Grocery History / Grocery Weight Units (e.g. "5kg sugar", "5 kg sugar", "500g paneer")
@@ -1056,7 +1056,7 @@ export function classifySmartInput(raw) {
       dest = wantsBuyList ? 'grocery' : 'grocery_spend';
       destLabel = wantsBuyList ? t('Heading Out (To Buy)') : t('Groceries & Deliveries');
       tone = wantsBuyList ? 'teal' : 'green';
-      emoji = wantsBuyList ? '🛍️' : '🛒';
+      emoji = wantsBuyList ? '' : '';
       for (const [k, days] of Object.entries(GROCERY_SHELF_DAYS)) {
         if (new RegExp(`\\b${k}\\b`, 'i').test(low)) { shelfDays = days; break; }
       }
@@ -1071,11 +1071,11 @@ export function classifySmartInput(raw) {
         : pastGroc ? t('Matches your grocery history ({p})', { p: C.money(pastGroc.price) }) : t('Groceries & Deliveries item');
     } else {
       // Smart emoji for Misc reminders
-      if (/\b(call|phone|ring)\b/i.test(low)) { emoji = '📞'; tone = 'sky'; }
-      else if (/\b(plant|water|garden)\b/i.test(low)) { emoji = '🌱'; tone = 'green'; }
-      else if (/\b(car|bike|fuel|petrol|wash)\b/i.test(low)) { emoji = '🚗'; tone = 'teal'; }
-      else if (/\b(flight|train|ticket|pack|travel)\b/i.test(low)) { emoji = '✈️'; tone = 'sky'; }
-      else if (/\b(parcel|amazon|flipkart|courier|return)\b/i.test(low)) { emoji = '📦'; tone = 'amber'; }
+      if (/\b(call|phone|ring)\b/i.test(low)) { emoji = ''; tone = 'sky'; }
+      else if (/\b(plant|water|garden)\b/i.test(low)) { emoji = ''; tone = 'green'; }
+      else if (/\b(car|bike|fuel|petrol|wash)\b/i.test(low)) { emoji = ''; tone = 'teal'; }
+      else if (/\b(flight|train|ticket|pack|travel)\b/i.test(low)) { emoji = ''; tone = 'sky'; }
+      else if (/\b(parcel|amazon|flipkart|courier|return)\b/i.test(low)) { emoji = ''; tone = 'amber'; }
     }
   }
 
@@ -1131,20 +1131,20 @@ export function frequentUsuals() {
     cur.n++;
     counts.set(k, cur);
   };
-  for (const g of C.groceryList()) bump(g.name, g.name, '🛒');
-  for (const f of C.foodList()) bump(f.name, f.name, '🥗');
-  for (const b of C.billsList()) bump(b.name, `${b.name}${b.amount ? ' ' + b.amount : ''}`, '⚡');
+  for (const g of C.groceryList()) bump(g.name, g.name, '');
+  for (const f of C.foodList()) bump(f.name, f.name, '');
+  for (const b of C.billsList()) bump(b.name, `${b.name}${b.amount ? ' ' + b.amount : ''}`, '');
   for (const p of C.petList()) bump(`${p.name} food`, `${p.name} food`, C.petSpeciesInfo(p.species)[2]);
 
   const learned = [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 6);
   if (learned.length >= 4) return learned;
   const defaults = [
-    { label: 'Milk', rawText: 'Milk', emoji: '🥛' },
-    { label: 'Tea', rawText: 'Tea', emoji: '🍵' },
-    { label: 'Paneer', rawText: 'Paneer', emoji: '🧀' },
-    { label: 'Electricity bill', rawText: 'Electricity bill', emoji: '⚡' },
-    { label: 'Dog biscuits', rawText: 'Dog biscuits', emoji: '🐾' },
-    { label: 'Call plumber', rawText: 'Call plumber tomorrow 10am', emoji: '📞' },
+    { label: 'Milk', rawText: 'Milk', emoji: '' },
+    { label: 'Tea', rawText: 'Tea', emoji: '' },
+    { label: 'Paneer', rawText: 'Paneer', emoji: '' },
+    { label: 'Electricity bill', rawText: 'Electricity bill', emoji: '' },
+    { label: 'Dog biscuits', rawText: 'Dog biscuits', emoji: '' },
+    { label: 'Call plumber', rawText: 'Call plumber tomorrow 10am', emoji: '' },
   ];
   const seen = new Set(learned.map((x) => x.label.toLowerCase()));
   for (const d of defaults) {

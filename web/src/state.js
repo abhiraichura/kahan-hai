@@ -5,8 +5,12 @@ import { b64u, rnd, uid, sha256, dayKey } from './util.js';
 import { setLang, t } from './i18n.js';
 
 export const PALETTE = [
-  { bg: '#E4DDFF', fg: '#4B36B8' }, { bg: '#D2EDE5', fg: '#1D6A56' }, { bg: '#FBD9E1', fg: '#A23A57' }, { bg: '#FBE6C4', fg: '#8A5A10' },
-  { bg: '#D8E7FB', fg: '#2A5A9E' }, { bg: '#EBDDF3', fg: '#7A3A94' }, { bg: '#DDEFD2', fg: '#4C7A1E' }, { bg: '#F6DCCB', fg: '#9A4A1D' },
+  { bg: '#FF5A1F', fg: '#FFFFFF' },
+  { bg: '#111111', fg: '#FFFFFF' },
+  { bg: '#FFF1E6', fg: '#E0440D' },
+  { bg: '#FF8238', fg: '#FFFFFF' },
+  { bg: '#2C2C2E', fg: '#FFFFFF' },
+  { bg: '#FFE2CC', fg: '#111111' },
 ];
 export const S = {
   stage: 'boot',            // boot | out | profile | unlock | join | ready
