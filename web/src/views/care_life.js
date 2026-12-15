@@ -181,7 +181,7 @@ views.games = () => {
         const st = scored ? scored[c] : (ch ? 'typing' : '');
         const style = st === 'hit' ? 'background:#FF5A1F;color:#fff'
           : st === 'near' ? 'background:#FF5A1F;color:#fff'
-          : st === 'miss' ? 'background:#9499B0;color:#fff'
+          : st === 'miss' ? 'background:#8E8E93;color:#fff'
           : st === 'typing' ? 'background:#FFF1E6;color:#FF5A1F;box-shadow:inset 0 0 0 2px #FF5A1F'
           : 'background:#F4F4FB;color:#111111';
         cells.push(`<span style="aspect-ratio:1;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;${style}">${esc(ch)}</span>`);
@@ -202,7 +202,7 @@ views.games = () => {
     const kbHtml = my.status === 'playing' ? `<div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
       ${kbRows.map((kr, rIdx) => `<div style="display:flex;justify-content:center;gap:4px">${rIdx === 2 ? `<button type="button" data-a="gmWSub" class="btn s ac" style="height:36px;padding:0 10px;font-size:11px;border-radius:10px !important">OK</button>` : ''}${kr.split('').map((ch) => {
         const ls = letterState[ch];
-        const bg = ls === 'hit' ? '#FF5A1F;color:#fff' : ls === 'near' ? '#FF5A1F;color:#fff' : ls === 'miss' ? '#CBD0E0;color:#5C5C5C' : '#FFFFFF;color:#111111';
+        const bg = ls === 'hit' ? '#FF5A1F;color:#fff' : ls === 'near' ? '#FF5A1F;color:#fff' : ls === 'miss' ? '#E5E5E7;color:#5C5C5C' : '#FFFFFF;color:#111111';
         return `<button type="button" data-a="gmWKey" data-k="${ch}" style="flex:1;max-width:32px;height:36px;border:0;border-radius:10px;font-size:13px;font-weight:800;background:${bg};box-shadow:0 2px 6px rgba(28,32,68,.07);cursor:pointer">${ch}</button>`;
       }).join('')}${rIdx === 2 ? `<button type="button" data-a="gmWBack" class="btn s g" style="height:36px;padding:0 10px;font-size:13px;border-radius:10px !important">⌫</button>` : ''}</div>`).join('')}
     </div>` : `<div class="kh-soft-confirm" style="margin:12px 0 0">

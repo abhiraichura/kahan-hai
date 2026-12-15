@@ -1,15 +1,20 @@
 import { kv } from './db.js';
 import { Keyring } from './crypto.js';
 import { b64u } from './util.js';
-const V = typeof __V__ !== 'undefined' ? __V__ : 'dev', CACHE = 'loci-' + V;
-const SHELL = ['/', '/app.js?v=' + V, '/app.css?v=' + V, '/manifest.webmanifest', '/icons/icon.svg'];
+const V = typeof __V__ !== 'undefined' ? __V__ : 'dev', CACHE = 'loci-v16-' + V;
+const SHELL = ['/', '/app.js?v=' + V, '/app.css?v=' + V];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => (k.startsWith('kh-') || k.startsWith('loci-')) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
   if (e.request.mode === 'navigate') { e.respondWith(fetch(e.request).catch(() => caches.match('/'))); return; }
-  e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok && (u.pathname.startsWith('/fonts/') || u.pathname.startsWith('/icons/'))) caches.open(CACHE).then((c) => c.put(e.request, r.clone())); return r; })));
+  // Network-first for icons, apple-touch-icon & manifest so icon/theme updates apply immediately
+  if (u.pathname.startsWith('/icons/') || u.pathname === '/apple-touch-icon.png' || u.pathname === '/manifest.webmanifest') {
+    e.respondWith(fetch(e.request).then((r) => { if (r.ok) caches.open(CACHE).then((c) => c.put(e.request, r.clone())); return r; }).catch(() => caches.match(e.request)));
+    return;
+  }
+  e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok && u.pathname.startsWith('/fonts/')) caches.open(CACHE).then((c) => c.put(e.request, r.clone())); return r; })));
 });
 
 async function keyring(h) {
@@ -314,14 +319,14 @@ self.addEventListener('push', (e) => {
     try {
       const m = await describe(p);
       const data = { ...p, ...(m.meta || {}), _route: m.route };
-      const opts = { body: m.body, tag: m.tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', ...(m.image ? { image: m.image } : {}), data };
+      const opts = { body: m.body, tag: m.tag, icon: '/icons/icon-192.png?v=16', badge: '/icons/icon-192.png', ...(m.image ? { image: m.image } : {}), data };
       if (p.nag || p.int) opts.renotify = true;
       if (m.actions?.length) opts.actions = m.actions;
       try { await self.registration.showNotification(m.title, opts); }
       catch { delete opts.actions; delete opts.renotify; delete opts.image; await self.registration.showNotification(m.title, opts); }
     } catch {
       const fallback = formatReminder(inferCategory(p, null), null, p, '');
-      await self.registration.showNotification(fallback.title, { body: fallback.body, icon: '/icons/icon-192.png', data: p });
+      await self.registration.showNotification(fallback.title, { body: fallback.body, icon: '/icons/icon-192.png?v=16', data: p });
     }
   })());
 });

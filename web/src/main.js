@@ -9,6 +9,64 @@ import './views/care.js'; import './views/care_finance.js'; import './views/care
 import './views/care_misc.js'; import './views/care_pets.js'; import './views/care_baby.js'; import './views/care_pulse.js'; import './views/care_autopilot.js'; import './views/smart_add.js'; import './views/family_journeys.js'; import './views/care_life.js'; import './views/care_life_more.js';
 import { installLinkButtons, stripUrlsForPreview } from './chat_links.js';
 import { installMotion } from './motion.js';
+// Rebrand any leftover "Kahan Hai" text nodes (e.g. first login/auth/boot screens) to "Loci"
+const BRAND_RE = /\bKahan\s*[-–]?\s*Hai\b|कहाँ\s*है/gi;
+function rebrandHtmlText(html) {
+  if (typeof html !== 'string' || !BRAND_RE.test(html)) return html;
+  BRAND_RE.lastIndex = 0;
+  const parts = html.split(/(<[^>]+>)/g);
+  let skip = '';
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (!p) continue;
+    if (p[0] === '<') {
+      const mo = p.match(/^<(script|style|textarea|input)\b/i);
+      const mc = p.match(/^<\/(script|style|textarea)\b/i);
+      if (mo && !/\/>$/.test(p) && mo[1].toLowerCase() !== 'input' && !skip) skip = mo[1].toLowerCase();
+      else if (mc && mc[1].toLowerCase() === skip) skip = '';
+      continue;
+    }
+    if (!skip) parts[i] = p.replace(BRAND_RE, 'Loci');
+  }
+  return parts.join('');
+}
+function rebrandDomNode(root) {
+  if (!root || typeof document === 'undefined') return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) {
+    const p = n.parentElement;
+    if (!p || p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.tagName === 'TEXTAREA') continue;
+    if (BRAND_RE.test(n.nodeValue || '')) {
+      BRAND_RE.lastIndex = 0;
+      n.nodeValue = n.nodeValue.replace(BRAND_RE, 'Loci');
+    }
+  }
+  if (BRAND_RE.test(document.title || '')) {
+    BRAND_RE.lastIndex = 0;
+    document.title = document.title.replace(BRAND_RE, 'Loci');
+  }
+}
+for (const vk of Object.keys(views)) {
+  const fn = views[vk];
+  if (typeof fn !== 'function') continue;
+  views[vk] = function (...args) {
+    const res = fn.apply(this, args);
+    if (res && typeof res.html === 'string') res.html = rebrandHtmlText(res.html);
+    if (res && typeof res.title === 'string') { BRAND_RE.lastIndex = 0; res.title = res.title.replace(BRAND_RE, 'Loci'); }
+    return res;
+  };
+}
+if (typeof document !== 'undefined') {
+  const mo = new MutationObserver(() => rebrandDomNode(document.getElementById('root') || document.body));
+  const attachMo = () => {
+    const target = document.getElementById('root') || document.body;
+    if (target) { rebrandDomNode(target); mo.observe(target, { childList: true, subtree: true }); }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attachMo, { once: true });
+  else attachMo();
+}
+
 import { isCaregiverActive } from './care.js';
 for (const vk of Object.keys(views)) {
   if (vk === 'caregiver' || vk === 'emergency') continue;

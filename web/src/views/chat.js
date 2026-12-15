@@ -77,7 +77,7 @@ function renderMessageBody(m, isMe, tk) {
   if (d.k === 'text') {
     body = `<div class="kh-c-txt">${CS.formatRichText(d.t || '', esc)}</div>`;
   } else if (d.k === 'sticker') {
-    body = `<div class="kh-c-sticker" style="background:${d.bg || 'linear-gradient(135deg,#E0E7FF,#C7D2FE)'};color:${d.fg || '#1E3A8A'}"><div style="font-size:44px;line-height:1">${esc(d.emoji || '✨')}</div><div style="font-size:13px;font-weight:800;margin-top:4px">${esc(d.label || '')}</div></div>`;
+    body = `<div class="kh-c-sticker" style="background:${d.bg || 'linear-gradient(135deg,#FFF1E6,#FFE2CC)'};color:${d.fg || '#111111'}"><div style="font-size:44px;line-height:1">${esc(d.emoji || '✨')}</div><div style="font-size:13px;font-weight:800;margin-top:4px">${esc(d.label || '')}</div></div>`;
   } else if (d.k === 'photo') {
     const opened = d.viewOnce && !!m.viewOnceOpened?.[S.me?.id];
     if (d.viewOnce) {
@@ -223,7 +223,7 @@ views.chat = () => {
 
   // Horizontal Thread Switcher (Family Group | Private 1-on-1 DMs | Message Yourself)
   const threadStrip = `<div class="kh-pill-strip" style="padding:8px 16px 4px">${threads.map((th) => `<button type="button" class="kh-pill-stat ${th.key === tk ? 'kh-th-on' : ''}" data-a="cSwitchThread" data-tk="${esc(th.key)}" style="padding:6px 11px;font-size:12px">
-    <span style="width:7px;height:7px;border-radius:50%;background:${th.online ? '#FF5A1F' : '#94A3B8'}"></span>
+    <span style="width:7px;height:7px;border-radius:50%;background:${th.online ? '#FF5A1F' : '#8E8E93'}"></span>
     <span>${esc(th.title.split(' ')[0])}</span>
     ${th.unread > 0 ? `<b class="kh-c-badge">${th.unread}</b>` : ''}
   </button>`).join('')}</div>`;

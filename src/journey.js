@@ -292,7 +292,7 @@ function render(data) {
   const batPill = t.batteryPct != null && t.batteryPct <= 15 ? '<span class="pill bad">Battery ' + t.batteryPct + '%</span>' : '';
   const ticketPill = t.ticketOnly ? '<span class="pill">Ticket-only (no phone GPS needed)</span>' : '';
 
-  const rail = legs.map((l) => '<span class="legchip ' + (l.state === 'arrived' ? 'done' : (l.state === 'moving' || l.state === 'boarding' || l.state === 'delayed') ? 'cur' : '') + '">' + (MODES[l.mode] || 'Car') + ' ' + esc(l.number || l.to || l.mode) + '</span>').join('<span style="color:#94A3B8">→</span>');
+  const rail = legs.map((l) => '<span class="legchip ' + (l.state === 'arrived' ? 'done' : (l.state === 'moving' || l.state === 'boarding' || l.state === 'delayed') ? 'cur' : '') + '">' + (MODES[l.mode] || 'Car') + ' ' + esc(l.number || l.to || l.mode) + '</span>').join('<span style="color:#8E8E93">→</span>');
 
   const missedHtml = t.missedConnection
     ? '<div class="card" style="border:1.5px solid rgba(225,29,72,.35)"><div class="ey" style="color:var(--rose)">Connection Alert</div><div style="font-size:15px;font-weight:800;margin-top:3px">' + esc(t.missedConnection.message) + '</div>' + (t.missedConnection.nextOptions?.length ? '<div class="cp" style="margin-top:4px">Next options: ' + esc(t.missedConnection.nextOptions.join(' · ')) + '</div>' : '') + '</div>'

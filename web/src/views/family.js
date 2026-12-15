@@ -101,7 +101,7 @@ views.family = () => {
       ${ms.map((m) => {
         const st = statusOf(m), c = colorOf(m);
         return `<button type="button" class="kh-pill-stat" data-a="famCardView" data-id="${m.id}" style="padding:5px 12px 5px 6px">
-          <span style="position:relative;width:28px;height:28px;border-radius:50%;background:${c.bg};color:${c.fg};display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800">${esc((m.name || '?')[0].toUpperCase())}<i style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:50%;border:1.5px solid #fff;background:${st.dot ? '#FF5A1F' : '#94A3B8'}"></i></span>
+          <span style="position:relative;width:28px;height:28px;border-radius:50%;background:${c.bg};color:${c.fg};display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800">${esc((m.name || '?')[0].toUpperCase())}<i style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:50%;border:1.5px solid #fff;background:${st.dot ? '#FF5A1F' : '#8E8E93'}"></i></span>
           <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.15"><span style="font-size:12.5px;font-weight:700">${esc(m.id === S.me.id ? t('You') : m.name.split(' ')[0])}</span><span style="font-size:10.5px;font-weight:600;color:var(--kh-ink2)">${esc(st.text)}</span></span>
         </button>`;
       }).join('')}

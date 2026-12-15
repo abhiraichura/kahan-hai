@@ -88,7 +88,7 @@ function renderGroceryBody() {
     <div class="gl card" style="margin:12px 22px 0">
       <div class="lbl">${esc(t('Total spent'))}</div>
       <div class="h1 s" style="margin-top:4px">${C.money(ana.curTotal)}</div>
-      <div class="cp" style="margin-top:6px;font-weight:600;color:${ana.diff > 0 ? '#A23A57' : '#FF5A1F'}">${esc(cmpText)}</div>
+      <div class="cp" style="margin-top:6px;font-weight:600;color:${ana.diff > 0 ? '#FF5A1F' : '#FF5A1F'}">${esc(cmpText)}</div>
       <div class="cp" style="margin-top:4px">${esc(t('Last month: {x} · Avg/day: {a} · Est. month: {e}', { x: C.money(ana.prevTotal), a: C.money(Math.round(ana.dailyAvg)), e: C.money(ana.projected) }))}</div>
       ${ana.topItem ? `<div class="cp" style="margin-top:4px">${esc(t('Biggest buy: {n} ({x})', { n: ana.topItem.name, x: C.money(ana.topItem.price) }))}</div>` : ''}
     </div>

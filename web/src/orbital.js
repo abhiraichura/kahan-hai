@@ -27,35 +27,77 @@ const CSS = `
   --ac-i: #E0440D;
 }
 
-/* ===== Outfit Typography Everywhere ===== */
+/* ===== Outfit Typography & Blended Light Orange Gradient Background Everywhere ===== */
+html {
+  background: #FFEBD9 !important;
+  background-image: none !important;
+}
 html, body, button, input, select, textarea, #root, .app, .pg {
   font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
   color: var(--kh-ink);
   -webkit-font-smoothing: antialiased;
 }
-.pg { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important; }
 body {
-  background: #FFFBF7 !important;
+  background: transparent !important;
+  background-image: none !important;
   position: relative;
+  min-height: 100dvh;
 }
-body::before {
-  content: "";
+body::before, body::after,
+html::before, html::after,
+#root::before, #root::after,
+.app::before, .app::after,
+.pg::before, .pg::after {
+  background: none !important;
+  background-image: none !important;
+  content: none !important;
+}
+/* Dedicated GPU-composited warm Orange light gradient backdrop — never hidden, zero purple */
+#kh-orange-bg {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
   transform: translateZ(0);
   background:
-    radial-gradient(85% 44% at 50% 0%, #FFEFE2 0%, rgba(255, 239, 226, 0) 70%),
-    radial-gradient(70% 40% at 88% 96%, #FFF2E8 0%, rgba(255, 242, 232, 0) 70%),
-    linear-gradient(180deg, #FFF7F0 0%, #FFFBF8 48%, #FFFFFF 100%);
+    radial-gradient(96% 52% at 12% 0%, rgba(255, 130, 56, 0.30) 0%, rgba(255, 130, 56, 0) 68%),
+    radial-gradient(88% 46% at 92% 6%, rgba(255, 90, 31, 0.22) 0%, rgba(255, 90, 31, 0) 64%),
+    radial-gradient(88% 48% at 50% 100%, rgba(255, 162, 92, 0.24) 0%, rgba(255, 162, 92, 0) 70%),
+    linear-gradient(180deg, #FFEBD9 0%, #FFF4EA 42%, #FFFBF7 76%, #FFFFFF 100%);
 }
+#root, .app {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  background-image: none !important;
+}
+.pg, [data-variant],
+[data-variant=""], [data-variant="home"], .v-home, .pg.home,
 [data-variant="care"], .v-care, .pg.care,
 [data-variant="fam"], .v-fam, .pg.fam,
 [data-variant="bed"], .v-bed, .pg.bed,
 [data-variant="chat"], .v-chat, .pg.chat,
-[data-variant="mem"], .v-mem {
+[data-variant="mem"], .v-mem, .pg.mem,
+[data-variant="auth"], .v-auth, .pg.auth, .auth, .splash, .bg, .wash {
   background: transparent !important;
+  background-image: none !important;
+}
+.pg { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important; }
+/* Neutralize any legacy theme CSS variables from app.css so zero purple/teal leaks anywhere */
+:root {
+  --bg: #FFF5EC !important;
+  --bg2: #FFFBF7 !important;
+  --lav: #FF5A1F !important;
+  --purple: #FF5A1F !important;
+  --accent: #FF5A1F !important;
+  --primary: #FF5A1F !important;
+  --mint: #FF5A1F !important;
+  --teal: #FF5A1F !important;
+  --rose: #111111 !important;
+  --amber: #FF5A1F !important;
+  --mg: #FF5A1F !important;
+  --ok: #FF5A1F !important;
+  --bad: #111111 !important;
 }
 
 /* ===== Bigger, Bolder Headings ===== */
@@ -825,6 +867,32 @@ export function mountOrbitalTheme() {
     document.head.appendChild(el);
   }
   el.textContent = CSS;
+
+  // Mount dedicated fixed Orange light gradient layer at bottom of body
+  const ensureBg = () => {
+    if (document.body && !document.getElementById('kh-orange-bg')) {
+      const bg = document.createElement('div');
+      bg.id = 'kh-orange-bg';
+      bg.setAttribute('aria-hidden', 'true');
+      document.body.insertBefore(bg, document.body.firstChild);
+    }
+  };
+  if (document.body) ensureBg();
+  else document.addEventListener('DOMContentLoaded', ensureBg, { once: true });
+
+  // Force updated Orange Loci icon, title & theme-color in <head> for Add to Home Screen
+  const ICON_V = '16';
+  const upsertHead = (sel, tag, attrs) => {
+    let node = document.head.querySelector(sel);
+    if (!node) { node = document.createElement(tag); document.head.appendChild(node); }
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  };
+  document.title = 'Loci';
+  upsertHead('meta[name="theme-color"]', 'meta', { name: 'theme-color', content: '#FFEBD9' });
+  upsertHead('meta[name="apple-mobile-web-app-title"]', 'meta', { name: 'apple-mobile-web-app-title', content: 'Loci' });
+  upsertHead('link[rel="apple-touch-icon"]', 'link', { rel: 'apple-touch-icon', sizes: '180x180', href: `/icons/apple-touch-icon.png?v=${ICON_V}` });
+  upsertHead('link[rel="icon"]', 'link', { rel: 'icon', type: 'image/svg+xml', href: `/icons/icon.svg?v=${ICON_V}` });
+  upsertHead('link[rel="manifest"]', 'link', { rel: 'manifest', href: `/manifest.webmanifest?v=${ICON_V}` });
 }
 
 mountOrbitalTheme();
