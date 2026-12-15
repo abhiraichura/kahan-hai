@@ -1,5 +1,4 @@
-// Care Hub: Editorial Daylight Bento-Glass Dashboard (non-orbital).
-// Houses Home Pulse analytics, Quick (Misc) Reminders, Pet Care, Maternity & Baby Care, and all core house modules.
+// Care Hub: Soft Daylight Editorial Dashboard (matches Soft_look_three_screens.png).
 import { emit } from '../state.js';
 import { A, views, F, setF, icon, pill } from '../ui.js';
 import { t } from '../i18n.js';
@@ -30,7 +29,6 @@ views.care = () => {
   const lv = C.leaveDoc(), lvDone = lv.items.filter((x) => x.done).length;
   const stale = C.stillThereList(90).length;
 
-  // New modules status
   const miscOpen = C.miscList().filter((x) => !x.done);
   const pets = C.petList(), petLeft = C.petTasksOn().filter((x) => !x.done).length;
   const bProf = C.babyProfileDoc(), bProg = C.pregnancyProgress(bProf.edd);
@@ -40,26 +38,35 @@ views.care = () => {
       ? t('Week {w} · {n}d left', { w: bProg.week, n: Math.max(0, bProg.daysLeft) })
       : t('Pregnancy, kicks, feeds & vaccines');
 
-  // Motivational Home Pulse hero banner at top of Care
+  // Calm human headline (same editorial style as Home)
+  const summaryBits = [
+    dosesLeft ? t('{n} doses left', { n: dosesLeft }) : '',
+    finSum.dueThisMonth ? t('{x} due', { x: C.money(finSum.dueThisMonth) }) : '',
+    outLeft.length ? t('{n} errands', { n: outLeft.length }) : '',
+  ].filter(Boolean);
+  const careSubtitle = summaryBits.length ? summaryBits.join(' · ') : t('Everything at home is running smoothly');
+
+  // Soft Pastel Quick-Status Pills (matching Screen 1: rose, mint, amber, lav)
+  const softPills = [
+    { to: 'meds', tone: 'rose', ic: 'pill', label: medNext ? `${medNext.med.name} ${medNext.time}` : (dosesLeft ? t('{n} doses left', { n: dosesLeft }) : t('Meds done')) },
+    { to: 'errands', tone: 'mint', ic: 'bag', label: outLeft.length ? t('{n} errands', { n: outLeft.length }) : t('Errands clear') },
+    { to: 'finances', tone: 'amber', ic: 'wallet', label: finSum.dueThisMonth ? `${C.money(finSum.dueThisMonth)} ${t('due')}` : t('EMIs clear') },
+    { to: 'misc', tone: 'lav', ic: 'bell', label: miscOpen.length ? t('{n} quick', { n: miscOpen.length }) : t('+ Quick') },
+    ...(pets.length ? [{ to: 'pets', tone: 'mint', ic: 'heart', label: petLeft ? t('{n} pet tasks', { n: petLeft }) : t('Pets fed') }] : []),
+  ];
+  const pillStrip = `<div class="kh-soft-pills">${softPills.map((p) => `<button type="button" class="kh-soft-pill ${p.tone}" data-a="goto" data-to="${p.to}">${icon(p.ic, 14, 2.2)}<span>${esc(p.label)}</span></button>`).join('')}</div>`;
+
+  // Clean White Home Harmony Banner
   const pulseBanner = `<button type="button" data-a="goto" data-to="pulse" class="kh-hero ${pulse.harmony >= 75 ? 'kh-hero-green' : 'kh-hero-lav'}" style="width:calc(100% - 44px);text-align:left;border:0;display:block;cursor:pointer">
     <div class="row2" style="align-items:center">
       <div style="min-width:0;flex:1">
-        <div style="font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:${pulse.harmony >= 75 ? '#047857' : '#4B36B8'}">🔥 ${esc(t('{n}-day home streak', { n: pulse.streak }))} · ${esc(t('{w} wins this week', { w: pulse.weekWins }))}</div>
-        <div class="t2" style="font-size:17px;margin-top:2px">${pulse.harmony}% ${esc(t('Home Harmony'))}</div>
+        <div style="font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:${pulse.harmony >= 75 ? '#166B58' : '#5A52F2'}">🔥 ${esc(t('{n}-day home streak', { n: pulse.streak }))} · ${esc(t('{w} wins this week', { w: pulse.weekWins }))}</div>
+        <div class="t2" style="font-size:18px;font-weight:800;margin-top:2px">${pulse.harmony}% ${esc(t('Home Harmony'))}</div>
       </div>
-      <span class="pill" style="background:rgba(255,255,255,.88) !important;color:var(--kh-ink)">${esc(t('Pulse'))} ${icon('chev', 13, 2.3)}</span>
+      <span class="pill ac">${esc(t('Pulse'))} ${icon('chev', 13, 2.3)}</span>
     </div>
-    <div class="kh-bar" style="height:6px;margin-top:9px"><div class="kh-bar-fill" style="width:${pulse.harmony}%;background:${pulse.harmony >= 75 ? 'linear-gradient(90deg,#34D399,#059669)' : 'linear-gradient(90deg,#818CF8,#5B6CF6)'}"></div></div>
+    <div class="kh-bar" style="height:6px;margin-top:10px"><div class="kh-bar-fill" style="width:${pulse.harmony}%;background:${pulse.harmony >= 75 ? '#10B981' : '#5A52F2'}"></div></div>
   </button>`;
-
-  const livePills = [
-    { to: 'meds', ic: 'pill', col: '#D92652', label: dosesLeft ? t('{n} doses left', { n: dosesLeft }) : t('Meds done') },
-    { to: 'misc', ic: 'bell', col: '#5B6CF6', label: miscOpen.length ? t('{n} quick', { n: miscOpen.length }) : t('Add quick') },
-    { to: 'finances', ic: 'wallet', col: '#C26B08', label: finSum.dueThisMonth ? `${C.money(finSum.dueThisMonth)} ${t('due')}` : t('EMIs clear') },
-    { to: 'errands', ic: 'bag', col: '#0F766E', label: outLeft.length ? t('{n} errands', { n: outLeft.length }) : t('No errands') },
-    { to: 'pets', ic: 'heart', col: '#058057', label: pets.length ? (petLeft ? t('{n} pet tasks', { n: petLeft }) : t('Pets fed')) : t('Pet care') },
-  ];
-  const glanceStrip = `<div class="kh-pill-strip">${livePills.map((p) => `<button type="button" class="kh-pill-stat" data-a="goto" data-to="${p.to}"><span style="color:${p.col};display:inline-flex">${icon(p.ic, 15, 2.2)}</span><span>${esc(p.label)}</span></button>`).join('')}</div>`;
 
   const groups = [
     {
@@ -109,13 +116,13 @@ views.care = () => {
 
   const soonCard = soon.length && flt === 'all'
     ? `<div class="sec"><div class="t2">${esc(t('Coming up'))}</div><span class="cp">${esc(t('{n} items', { n: soon.length }))}</span></div>
-      <div class="gl card" style="margin:0 22px;padding:4px 15px">${soon.slice(0, 3).map((x, idx) => `${idx ? '<div class="hr" style="margin:0"></div>' : ''}<button class="row2" data-a="goto" data-to="${x.to}" type="button" style="width:100%;padding:11px 0;text-align:left"><div class="row" style="gap:10px;min-width:0;flex:1"><span class="ib ${x.late ? 'rose' : 'amber'}" style="width:34px;height:34px;border-radius:11px">${icon(x.icon, 16, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(x.title)}</div><div class="cp">${esc(x.sub)}</div></div></div>${x.late ? pill(t('Overdue'), 'bad') : icon('chev', 16, 2)}</button>`).join('')}</div>`
+      <div class="gl card" style="margin:0 22px;padding:4px 15px">${soon.slice(0, 3).map((x, idx) => `${idx ? '<div class="hr" style="margin:0"></div>' : ''}<button class="row2" data-a="goto" data-to="${x.to}" type="button" style="width:100%;padding:11px 0;text-align:left"><div class="row" style="gap:10px;min-width:0;flex:1"><span class="ib ${x.late ? 'rose' : 'amber'}" style="width:34px;height:34px;border-radius:12px">${icon(x.icon, 16, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(x.title)}</div><div class="cp">${esc(x.sub)}</div></div></div>${x.late ? pill(t('Overdue'), 'bad') : icon('chev', 16, 2)}</button>`).join('')}</div>`
     : '';
 
   const visibleGroups = flt === 'all' ? groups : groups.filter((g) => g.k === flt);
   const gridHtml = visibleGroups.map((g) => `<div class="sec"><div class="t2">${esc(g.title)}</div></div><div class="px fgrid">${g.cards.map(renderCard).join('')}</div>`).join('');
 
-  const utilRow = (ico, title, sub, to, right = '') => `<button class="row2" data-a="goto" data-to="${to}" type="button" style="width:100%;padding:11px 0;text-align:left"><div class="row" style="gap:12px;min-width:0;flex:1"><span class="ib lav" style="width:34px;height:34px;border-radius:11px">${icon(ico, 17, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(title)}</div><div class="cp">${esc(sub)}</div></div></div>${right || icon('chev', 16, 2)}</button>`;
+  const utilRow = (ico, title, sub, to, right = '') => `<button class="row2" data-a="goto" data-to="${to}" type="button" style="width:100%;padding:11px 0;text-align:left"><div class="row" style="gap:12px;min-width:0;flex:1"><span class="ib lav" style="width:34px;height:34px;border-radius:12px">${icon(ico, 17, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(title)}</div><div class="cp">${esc(sub)}</div></div></div>${right || icon('chev', 16, 2)}</button>`;
   const hr = '<div class="hr" style="margin:0"></div>';
   const utilsCard = (flt === 'all' || flt === 'home')
     ? `<div class="sec"><div class="t2">${esc(t('House checks'))}</div></div>
@@ -136,9 +143,13 @@ views.care = () => {
 
   const filterBar = `<div class="px scroll-x" style="margin-top:12px">${[['all', t('All')], ['daily', t('Daily')], ['life', t('Pets & Baby')], ['money', t('Money')], ['home', t('Home')]].map(([k, l]) => `<button type="button" class="chip ${flt === k ? 'on' : ''}" data-a="pick" data-k="care_flt" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
 
+  const sosOrIsland = C.sosActive()
+    ? `<button type="button" data-a="goto" data-to="emergency" class="kh-sos-bar" style="width:calc(100% - 44px);text-align:left;border:0;display:block;cursor:pointer"><div class="row2"><div><div style="font-size:11px;font-weight:900;color:#C44536;text-transform:uppercase">🚨 ${esc(t('LIVE EMERGENCY SOS ACTIVE'))}</div><div class="t2" style="font-size:15px;margin-top:2px">${esc(C.sosActive().whoName)} · ${esc(t('Tap to open War Room & Map'))}</div></div><span class="pill bad">${esc(t('Open'))}</span></div></button>`
+    : renderDynamicIslandPill();
+
   return {
     variant: 'care', nav: 'k', title: t('Care'), keepScroll: true,
-    html: `<div class="tr"><div><div class="h1 s">${esc(t('Care'))}</div><div class="cp" style="margin-top:2px">${esc(t('Everything that keeps the house running.'))}</div></div><div class="row" style="gap:8px"><button class="gb gl" data-a="smartScanOpen" aria-label="${esc(t('Scan bill or photo'))}" type="button">${icon('cam', 18, 2)}</button><button class="gb gl" data-a="smartAddOpen" aria-label="${esc(t('Smart Add'))}" type="button">${icon('plus', 19, 2.2)}</button><button class="gb gl" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 19, 1.9)}</button></div></div>`
-      + (C.sosActive() ? `<button type="button" data-a="goto" data-to="emergency" class="kh-sos-bar" style="width:calc(100% - 44px);text-align:left;border:0;display:block;cursor:pointer"><div class="row2"><div><div style="font-size:11px;font-weight:900;color:#BE123C;text-transform:uppercase">🚨 ${esc(t('LIVE EMERGENCY SOS ACTIVE'))}</div><div class="t2" style="font-size:15px;margin-top:2px">${esc(C.sosActive().whoName)} · ${esc(t('Tap to open War Room & Map'))}</div></div><span class="pill bad">${esc(t('Open'))}</span></div></button>` : renderDynamicIslandPill()) + pulseBanner + glanceStrip + filterBar + soonCard + gridHtml + utilsCard,
+    html: `<div class="tr" style="align-items:flex-start;padding-top:14px"><div><div class="h1 s" style="font-size:28px;line-height:1.1">${esc(t('Care'))}</div><div class="cp" style="margin-top:3px;font-size:13px">${esc(careSubtitle)}</div></div><div class="row" style="gap:7px"><button class="gb" data-a="smartScanOpen" aria-label="${esc(t('Scan bill or photo'))}" type="button">${icon('cam', 18, 2)}</button><button class="gb" data-a="smartAddOpen" aria-label="${esc(t('Smart Add'))}" type="button">${icon('plus', 19, 2.2)}</button><button class="gb" data-a="goto" data-to="settings" aria-label="${esc(t('Settings'))}" type="button">${icon('gear', 18, 1.9)}</button></div></div>`
+      + sosOrIsland + pillStrip + pulseBanner + filterBar + soonCard + gridHtml + utilsCard,
   };
 };

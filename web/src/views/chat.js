@@ -301,7 +301,7 @@ views.chat = () => {
     const j0 = actJrns[0], f0 = J.fuseJourneyState(j0);
     const helper = otherMems[0], hName = helper.name.split(' ')[0];
     const etaStr = f0.eta ? clock(f0.eta).toLowerCase() : '';
-    const orbBadge = `<svg viewBox="0 0 28 28" width="28" height="28" style="flex-shrink:0"><circle cx="14" cy="14" r="12" fill="#F4F3FC" stroke="#C7C5FC" stroke-width="1.3"/><circle cx="14" cy="14" r="7" fill="none" stroke="#818CF8" stroke-width="1.2"/><circle cx="14" cy="14" r="2.8" fill="#5A52F2"/><circle cx="20" cy="8" r="2.2" fill="#10B981"/></svg>`;
+    const orbBadge = `<svg viewBox="0 0 28 28" width="28" height="28" style="flex-shrink:0"><circle cx="14" cy="14" r="12" fill="#F4F3FC" stroke="#C7C5FC" stroke-width="1.3"/><circle cx="14" cy="14" r="7" fill="none" stroke="#5A52F2" stroke-width="1.2"/><circle cx="14" cy="14" r="2.8" fill="#5A52F2"/><circle cx="20" cy="8" r="2.2" fill="#10B981"/></svg>`;
     feedHtml += `<div class="kh-chat-assist">
       <div class="row" style="gap:10px;align-items:flex-start">
         ${orbBadge}

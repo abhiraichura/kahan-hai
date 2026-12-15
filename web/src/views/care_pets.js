@@ -34,7 +34,7 @@ views.pets = () => {
         <button type="button" class="tick ${tk.done ? 'on' : ''}" data-a="ptTask" data-pid="${tk.pet.id}" data-rk="${tk.rk}">${icon('check', 14, 2.7)}</button>
         <div class="tt" style="text-align:left">
           <div class="t2" style="font-size:15px;${tk.done ? 'text-decoration:line-through' : ''}">${sp[2]} ${esc(tk.pet.name)} · ${esc(t(tk.label))}</div>
-          <div class="cp" style="font-size:12px;${tk.done ? 'color:#047857;font-weight:700' : ''}">${esc(whoDone)}</div>
+          <div class="cp" style="font-size:12px;${tk.done ? 'color:#166B58;font-weight:700' : ''}">${esc(whoDone)}</div>
         </div>
         ${tk.done ? `<button class="btn s g" data-a="ptTask" data-pid="${tk.pet.id}" data-rk="${tk.rk}" type="button" style="padding:0 10px;height:30px;font-size:12px">${esc(t('Undo'))}</button>` : ''}
       </div>`;

@@ -682,6 +682,95 @@ body {
 .kh-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #E11D48; box-shadow: 0 0 10px rgba(225, 29, 72, 0.7); }
 .kh-lb { position: fixed; inset: 0; z-index: 999; background: rgba(16, 18, 34, 0.92); backdrop-filter: blur(16px); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
 .kh-lb-top { position: absolute; top: max(18px, env(safe-area-inset-top, 18px)); left: 18px; right: 18px; display: flex; justify-content: space-between; align-items: center; }
+
+/* ===== Complete App-Wide Soft Daylight Cohesion (Calendars, Timelines, Cupboards, Auth, Memory, Staff, Plans) ===== */
+.kh-soft-confirm {
+  margin: 12px 22px 0;
+  padding: 12px 15px;
+  border-radius: 20px;
+  background: var(--kh-mint-soft);
+  color: var(--kh-mint-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kh-soft-warn-card {
+  margin: 12px 22px 0;
+  padding: 13px 15px;
+  border-radius: 22px;
+  background: radial-gradient(110% 100% at 0% 0%, #FCE4DF 0%, #FFFFFF 68%);
+  box-shadow: var(--kh-shadow), inset 0 0 0 1px rgba(196, 69, 54, 0.16);
+}
+.kh-soft-subhdr {
+  padding: 6px 22px 0;
+}
+.kh-soft-subhdr .ey {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--kh-ink2);
+}
+.kh-soft-subhdr .h1 {
+  font-size: 27px;
+  line-height: 1.14;
+  margin-top: 3px;
+}
+
+/* Soft Daylight Calendar (Helpers Attendance & Deliveries) */
+.cal7 { gap: 6px !important; }
+.calh { color: var(--kh-ink2) !important; font-weight: 700 !important; font-size: 11px !important; }
+.cald {
+  border-radius: 14px !important;
+  background: #F6F6FD !important;
+  color: var(--kh-ink) !important;
+  border: 0 !important;
+  font-weight: 700 !important;
+}
+.cald.tod { box-shadow: inset 0 0 0 2px var(--kh-ac) !important; background: var(--kh-ac-soft) !important; color: var(--kh-ac) !important; }
+.cald.ok, .cald.p { background: var(--kh-mint-soft) !important; color: var(--kh-mint-ink) !important; }
+.cald.bad, .cald.a { background: var(--kh-rose-soft) !important; color: var(--kh-rose-ink) !important; }
+.cald.mg, .cald.h { background: var(--kh-amber-soft) !important; color: var(--kh-amber-ink) !important; }
+
+/* Soft Daylight Timelines & Trail Stops (Whole Day, Rooms, Thing History) */
+.tl .rail, .rail2::before { background: rgba(90, 82, 242, 0.15) !important; }
+.tl .dt, .stop i { background: var(--kh-ac) !important; border-color: #FFFFFF !important; box-shadow: 0 0 0 3px var(--kh-ac-soft) !important; }
+.tl .now .ln { background: var(--kh-ac) !important; }
+.tl .need { background: #FFFFFF !important; border-radius: 20px !important; padding: 12px 14px !important; box-shadow: var(--kh-shadow) !important; }
+
+/* Soft Daylight Sticky Notes, Memory Bank Cards & Plan Cards */
+.note {
+  border-radius: 18px !important;
+  background: #F6F6FD !important;
+  border: 0 !important;
+  box-shadow: inset 0 0 0 1px rgba(90, 82, 242, 0.09) !important;
+}
+.fgrid { gap: 11px !important; }
+.fcard {
+  background: #FFFFFF !important;
+  box-shadow: var(--kh-shadow), inset 0 0 0 1px rgba(90, 82, 242, 0.07) !important;
+}
+.fcard .fb {
+  background: var(--kh-rose-soft) !important;
+  color: var(--kh-rose-ink) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+.fcard .ft { color: var(--kh-ink) !important; font-weight: 800 !important; }
+.fcard .fs { color: var(--kh-ink2) !important; }
+.stat b { color: var(--kh-ink) !important; font-weight: 800 !important; }
+.stat span { color: var(--kh-ink2) !important; font-weight: 600 !important; }
+
+/* Soft Daylight Toast Bar */
+.toast {
+  background: #181A2A !important;
+  color: #FFFFFF !important;
+  border-radius: 999px !important;
+  box-shadow: 0 14px 36px rgba(24, 26, 42, 0.24) !important;
+}
+.toast button { color: #C5C2FF !important; font-weight: 800 !important; }
+
 `;
 
 export function mountOrbitalTheme() {

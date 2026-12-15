@@ -1,12 +1,12 @@
 {
   "name": "Loci",
   "short_name": "Loci",
-  "description": "Your calm, private household OS \u2014 rooms, routines, medicines, finances, pets & family in sync.",
+  "description": "Your calm, private household OS \u2014 rooms, routines, medicines, finances, journeys & family in sync.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F7F9FD",
-  "theme_color": "#F7F9FD",
+  "background_color": "#F4F3FC",
+  "theme_color": "#ECEBFF",
   "icons": [
     {
       "src": "/icons/icon-192.png",

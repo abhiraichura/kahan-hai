@@ -191,35 +191,35 @@ export async function servePublicWatchPage(c) {
 <meta name="robots" content="noindex,nofollow">
 <title>Loci · Live Family Journey</title>
 <style>
-  :root{--ink:#14182B;--ink2:#606A84;--ac:#5B6CF6;--mint:#059669;--rose:#E11D48;--amber:#D97706}
+  :root{--ink:#181A2A;--ink2:#6A6F85;--ac:#5A52F2;--ac-s:#ECEBFF;--mint:#166B58;--mint-s:#DCF3EE;--rose:#C44536;--rose-s:#FCE4DF;--amber:#A86410;--amber-s:#FBF0D9}
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;color:var(--ink);min-height:100vh;background:
-    radial-gradient(65% 42% at 12% 2%,rgba(255,224,198,.42),transparent 70%),
-    radial-gradient(60% 42% at 88% 6%,rgba(204,228,255,.48),transparent 72%),
-    radial-gradient(72% 44% at 50% 98%,rgba(226,218,255,.38),transparent 72%),#F7F9FD;padding:18px 16px 40px}
+    radial-gradient(85% 46% at 50% 0%,#E7E6FF,transparent 72%),
+    radial-gradient(75% 44% at 18% 96%,#FCEEE6,transparent 72%),
+    linear-gradient(180deg,#ECEBFF 0%,#F5F3FC 50%,#FBF5F1 100%);padding:18px 16px 40px}
   .wrap{max-width:460px;margin:0 auto}
   .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
   .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px;letter-spacing:-.03em}
-  .card{background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,255,255,.78));backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-radius:26px;padding:16px;box-shadow:0 12px 32px rgba(22,32,68,.07),inset 0 1px 0 #fff,inset 0 0 0 1px rgba(126,142,186,.18);margin-bottom:12px}
-  .hero{background:radial-gradient(110% 90% at 0% 0%,rgba(91,108,246,.16),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.82))}
-  .hero.arrived{background:radial-gradient(110% 90% at 0% 0%,rgba(16,185,129,.18),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.82))}
-  .hero.warn{background:radial-gradient(110% 90% at 0% 0%,rgba(244,63,94,.18),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.82))}
-  .ey{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ac)}
-  .sent{font-size:21px;font-weight:800;line-height:1.24;letter-spacing:-.025em;margin:6px 0}
-  .cp{font-size:13px;color:var(--ink2);line-height:1.4}
-  .pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(240,244,252,.92);color:var(--ink)}
-  .pill.ok{background:rgba(16,185,129,.14);color:#047857}
-  .pill.bad{background:rgba(244,63,94,.13);color:#BE123C}
-  .pill.mg{background:rgba(245,158,11,.15);color:#B45309}
+  .card{background:#FFFFFF;border-radius:26px;padding:16px;box-shadow:0 12px 32px rgba(28,32,68,.06),inset 0 0 0 1px rgba(90,82,242,.08);margin-bottom:12px}
+  .hero{background:radial-gradient(110% 90% at 0% 0%,rgba(236,235,255,.72),#FFFFFF 65%)}
+  .hero.arrived{background:radial-gradient(110% 90% at 0% 0%,rgba(220,243,238,.78),#FFFFFF 65%)}
+  .hero.warn{background:radial-gradient(110% 90% at 0% 0%,rgba(252,228,223,.78),#FFFFFF 65%)}
+  .ey{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ac)}
+  .sent{font-size:22px;font-weight:800;line-height:1.22;letter-spacing:-.028em;margin:6px 0}
+  .cp{font-size:13px;color:var(--ink2);line-height:1.42}
+  .pill{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:700;background:#F1F2FA;color:var(--ink2)}
+  .pill.ok{background:var(--mint-s);color:var(--mint)}
+  .pill.bad{background:var(--rose-s);color:var(--rose)}
+  .pill.mg{background:var(--amber-s);color:var(--amber)}
   .rail{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px 0 4px}
-  .legchip{flex:0 0 auto;padding:7px 11px;border-radius:16px;background:rgba(245,248,254,.95);border:1px solid rgba(126,142,186,.2);font-size:12.5px;font-weight:700}
-  .legchip.cur{background:linear-gradient(135deg,#5A6EF8,#8668F6);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(91,108,246,.28)}
-  .legchip.done{background:rgba(16,185,129,.13);color:#047857;border-color:rgba(16,185,129,.28)}
+  .legchip{flex:0 0 auto;padding:7px 11px;border-radius:999px;background:#F4F4FB;font-size:12.5px;font-weight:700;color:var(--ink)}
+  .legchip.cur{background:var(--ac);color:#fff;box-shadow:0 6px 16px rgba(90,82,242,.26)}
+  .legchip.done{background:var(--mint-s);color:var(--mint)}
   .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .row2{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .btn{border:0;border-radius:999px;padding:10px 15px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
-  .btn.ac{background:linear-gradient(135deg,#5A6EF8,#8668F6);color:#fff;box-shadow:0 7px 18px rgba(91,108,246,.26)}
-  .btn.g{background:#fff;color:var(--ink);box-shadow:0 4px 12px rgba(22,32,68,.06),inset 0 0 0 1px rgba(126,142,186,.22)}
+  .btn{border:0;border-radius:999px;padding:11px 16px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+  .btn.ac{background:linear-gradient(180deg,#655DF7,#564EEB);color:#fff;box-shadow:0 8px 20px rgba(90,82,242,.26)}
+  .btn.g{background:var(--ac-s);color:var(--ac)}
   .map{height:205px;border-radius:20px;overflow:hidden;position:relative;background:#EBF0F8;margin-top:10px}
   .legrow{padding:10px 0;border-top:1px solid rgba(126,142,186,.15)}
   .legrow:first-child{border-top:0;padding-top:2px}
@@ -229,7 +229,7 @@ export async function servePublicWatchPage(c) {
 <div class="wrap">
   <div class="top">
     <div class="brand">
-      <svg viewBox="0 0 32 32" width="26" height="26"><rect width="32" height="32" rx="9" fill="#fff" stroke="rgba(99,102,241,.22)" stroke-width="1.2"/><path d="M8.5 10 A10 10 0 1 1 8.5 22" fill="none" stroke="#5B6CF6" stroke-width="2.4" stroke-linecap="round"/><circle cx="8.5" cy="10" r="2.1" fill="#60A5FA"/><circle cx="8.5" cy="22" r="1.9" fill="#10B981"/><circle cx="16" cy="16" r="4.4" fill="#5B6CF6"/><circle cx="16" cy="16" r="1.7" fill="#fff"/></svg>
+      <svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="10" fill="#5A52F2"/><circle cx="16" cy="16" r="8" fill="none" stroke="#fff" stroke-width="2.2" opacity=".85"/><circle cx="16" cy="16" r="3.2" fill="#fff"/></svg>
       <span>Loci</span>
     </div>
     <span id="fresh" class="pill">Live</span>
@@ -258,7 +258,7 @@ function renderTileMap(lat, lng, label) {
   const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
   const url = 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png';
   const dir = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
-  return '<div class="map"><img src="' + url + '" style="width:100%;height:100%;object-fit:cover" alt="Map"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#5B6CF6;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;box-shadow:0 6px 18px rgba(20,24,43,.28)">' + esc(label || 'Traveler') + '</div><a href="' + dir + '" target="_blank" rel="noopener" class="btn g" style="position:absolute;right:10px;bottom:10px;padding:7px 12px;font-size:12px">Open Maps ↗</a></div>';
+  return '<div class="map"><img src="' + url + '" style="width:100%;height:100%;object-fit:cover" alt="Map"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#5A52F2;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;box-shadow:0 6px 18px rgba(20,24,43,.28)">' + esc(label || 'Traveler') + '</div><a href="' + dir + '" target="_blank" rel="noopener" class="btn g" style="position:absolute;right:10px;bottom:10px;padding:7px 12px;font-size:12px">Open Maps ↗</a></div>';
 }
 function render(data) {
   const root = document.getElementById('root');

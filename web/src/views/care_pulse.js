@@ -10,8 +10,8 @@ const BAR_GRADS = {
   rose:  'linear-gradient(90deg,#FB7185,#E11D48)',
   amber: 'linear-gradient(90deg,#FBBF24,#D97706)',
   green: 'linear-gradient(90deg,#34D399,#059669)',
-  teal:  'linear-gradient(90deg,#2DD4BF,#0F766E)',
-  lav:   'linear-gradient(90deg,#818CF8,#5B6CF6)',
+  teal:  'linear-gradient(90deg,#29967D,#166B58)',
+  lav:   'linear-gradient(90deg,#726AF8,#5A52F2)',
 };
 
 views.pulse = () => {
@@ -49,10 +49,10 @@ views.pulse = () => {
           const fill = d.isToday
             ? 'linear-gradient(180deg,#34D399,#059669)'
             : d.wins > 0
-              ? 'linear-gradient(180deg,#818CF8,#5B6CF6)'
+              ? 'linear-gradient(180deg,#726AF8,#5A52F2)'
               : 'rgba(126,142,186,0.18)';
           return `<div style="display:flex;flex-direction:column;align-items:center;gap:5px">
-            <span style="font-size:11px;font-weight:700;color:${d.isToday ? '#047857' : 'var(--kh-ink2)'}">${d.wins || ''}</span>
+            <span style="font-size:11px;font-weight:700;color:${d.isToday ? '#166B58' : 'var(--kh-ink2)'}">${d.wins || ''}</span>
             <div style="width:100%;max-width:26px;height:${h}px;border-radius:999px;background:${fill};box-shadow:${d.wins > 0 ? '0 4px 12px rgba(91,108,246,.22)' : 'none'}"></div>
             <span style="font-size:11px;font-weight:${d.isToday ? 800 : 600};color:${d.isToday ? 'var(--kh-ink)' : 'var(--kh-ink2)'}">${esc(d.label)}</span>
           </div>`;
@@ -76,7 +76,7 @@ views.pulse = () => {
             </div>
             <span class="cp" style="font-weight:700;color:var(--kh-ink)">${tm.wins} ${esc(t('wins'))}</span>
           </div>
-          <div class="kh-bar" style="margin-top:6px;height:6px"><div class="kh-bar-fill" style="width:${Math.max(tm.wins ? 10 : 0, pct)}%;background:${idx === 0 ? 'linear-gradient(90deg,#34D399,#059669)' : 'linear-gradient(90deg,#818CF8,#5B6CF6)'}"></div></div>
+          <div class="kh-bar" style="margin-top:6px;height:6px"><div class="kh-bar-fill" style="width:${Math.max(tm.wins ? 10 : 0, pct)}%;background:${idx === 0 ? 'linear-gradient(90deg,#34D399,#059669)' : 'linear-gradient(90deg,#726AF8,#5A52F2)'}"></div></div>
         </div>`;
       }).join('')}
     </div>` : '';
@@ -93,7 +93,7 @@ views.pulse = () => {
   // Unlockable Badges Grid
   const badgesHtml = `<div class="sec"><div class="t2">${esc(t('Milestones & badges'))}</div></div>
     <div class="px" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      ${p.badges.map((b) => `<div class="gl card s" style="padding:13px;${b.unlocked ? 'background:radial-gradient(95% 95% at 0% 0%,rgba(16,185,129,.16) 0%,rgba(255,255,255,0) 65%),linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.80)) !important' : 'opacity:.58;filter:grayscale(.75)'}">
+      ${p.badges.map((b) => `<div class="gl card s" style="padding:13px;${b.unlocked ? 'background:radial-gradient(95% 95% at 0% 0%,rgba(220,243,238,.78) 0%,rgba(255,255,255,0) 65%),linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.80)) !important' : 'opacity:.58;filter:grayscale(.75)'}">
         <div class="row2"><span style="font-size:22px">${b.emoji}</span>${b.unlocked ? pill(t('Earned'), 'ok') : pill(t('Locked'))}</div>
         <div class="t2" style="font-size:14px;margin-top:8px">${esc(b.title)}</div>
         <div class="cp" style="font-size:11.5px;margin-top:2px">${esc(b.sub)}</div>

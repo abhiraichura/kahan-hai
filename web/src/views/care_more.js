@@ -81,14 +81,14 @@ function renderGroceryBody() {
   const mNav = `<div class="px row2" style="margin-top:12px"><button class="gb gl" data-a="grYm" data-d="-1" type="button">${icon('back', 18, 2)}</button><div class="t2">${esc(C.monthLabel(ym))}</div><button class="gb gl" data-a="grYm" data-d="1" type="button">${icon('chev', 18, 2)}</button></div>`;
   const catHtml = ana.cats.length ? `<div class="sec"><div class="t2">${esc(t('By category'))}</div></div><div class="px" style="display:flex;flex-direction:column;gap:8px">${ana.cats.map(([cat, amt]) => {
     const pct = ana.curTotal > 0 ? Math.round((amt / ana.curTotal) * 100) : 0;
-    return `<div class="gl card s"><div class="row2"><div class="t2">${esc(t(cat))}</div><div class="t2">${C.money(amt)} <span class="cp">(${pct}%)</span></div></div><div style="height:6px;border-radius:3px;background:rgba(31,27,46,.08);margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--ac);border-radius:3px"></div></div></div>`;
+    return `<div class="gl card s"><div class="row2"><div class="t2">${esc(t(cat))}</div><div class="t2">${C.money(amt)} <span class="cp">(${pct}%)</span></div></div><div style="height:6px;border-radius:3px;background:#ECEBFF;margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--ac);border-radius:3px"></div></div></div>`;
   }).join('')}</div>` : '';
 
   return `${mNav}
     <div class="gl card" style="margin:12px 22px 0">
       <div class="lbl">${esc(t('Total spent'))}</div>
       <div class="h1 s" style="margin-top:4px">${C.money(ana.curTotal)}</div>
-      <div class="cp" style="margin-top:6px;font-weight:600;color:${ana.diff > 0 ? '#A23A57' : '#1D6A56'}">${esc(cmpText)}</div>
+      <div class="cp" style="margin-top:6px;font-weight:600;color:${ana.diff > 0 ? '#A23A57' : '#5A52F2'}">${esc(cmpText)}</div>
       <div class="cp" style="margin-top:4px">${esc(t('Last month: {x} · Avg/day: {a} · Est. month: {e}', { x: C.money(ana.prevTotal), a: C.money(Math.round(ana.dailyAvg)), e: C.money(ana.projected) }))}</div>
       ${ana.topItem ? `<div class="cp" style="margin-top:4px">${esc(t('Biggest buy: {n} ({x})', { n: ana.topItem.name, x: C.money(ana.topItem.price) }))}</div>` : ''}
     </div>

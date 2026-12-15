@@ -16,7 +16,7 @@ views.meds = () => {
   let body = '';
 
   if (tab === 'today') {
-    const lowBanner = refills.length ? `<div class="gl card s" style="margin:14px 22px 0;box-shadow:inset 0 0 0 1.5px rgba(240,85,107,.4)"><div class="lbl">${esc(t('Running low'))}</div>${refills.map((r) => `<div class="row2" style="margin-top:8px"><div><div class="t2">${esc(r.med.name)}</div><div class="cp">${esc(r.days <= 0 ? t('Finished') : t('{n} days left', { n: r.days }))}</div></div><button class="btn s g" data-a="mdRestockOpen" data-id="${r.med.id}" type="button">${esc(t('Got more'))}</button></div>`).join('')}</div>` : '';
+    const lowBanner = refills.length ? `<div class="kh-soft-warn-card"><div class="lbl">${esc(t('Running low'))}</div>${refills.map((r) => `<div class="row2" style="margin-top:8px"><div><div class="t2">${esc(r.med.name)}</div><div class="cp">${esc(r.days <= 0 ? t('Finished') : t('{n} days left', { n: r.days }))}</div></div><button class="btn s g" data-a="mdRestockOpen" data-id="${r.med.id}" type="button">${esc(t('Got more'))}</button></div>`).join('')}</div>` : '';
     const pendingDoses = doses.filter((d) => !d.state).sort((a, b) => a.time.localeCompare(b.time) || a.med.name.localeCompare(b.med.name));
     const doneDoses = doses.filter((d) => !!d.state).sort((a, b) => a.time.localeCompare(b.time) || a.med.name.localeCompare(b.med.name));
     const renderDose = (d, isDone) => {
@@ -33,7 +33,7 @@ views.meds = () => {
     } else {
       const upHtml = pendingDoses.length
         ? `<div class="px" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">${pendingDoses.map((d) => renderDose(d, false)).join('')}</div>`
-        : `<div class="gl card s" style="margin:12px 22px 0"><div class="t2">${esc(t('All medicines taken for today'))}</div><div class="cp" style="margin-top:2px">${esc(t('Completed doses are listed below if you need to undo.'))}</div></div>`;
+        : `<div class="kh-soft-confirm"><span>✓ ${esc(t('All medicines taken for today'))}</span></div>`;
       const doneHtml = doneDoses.length
         ? `<div class="sec"><div class="t2">${esc(t('Done today ({n})', { n: doneDoses.length }))}</div></div><div class="px" style="display:flex;flex-direction:column;gap:10px">${doneDoses.map((d) => renderDose(d, true)).join('')}</div>`
         : '';

@@ -8,12 +8,12 @@ import { progressHeroCard } from '../art/orbital.js';
 import * as C from '../care.js';
 
 const TONE_HEX = {
-  rose:  ['#E11D48', 'rgba(244,63,94,.12)', 'rgba(244,63,94,.24)'],
-  amber: ['#D97706', 'rgba(245,158,11,.13)', 'rgba(245,158,11,.25)'],
-  green: ['#059669', 'rgba(16,185,129,.12)', 'rgba(16,185,129,.24)'],
-  teal:  ['#0F766E', 'rgba(20,184,166,.12)', 'rgba(20,184,166,.24)'],
-  lav:   ['#5B6CF6', 'rgba(91,108,246,.12)', 'rgba(91,108,246,.24)'],
-  sky:   ['#0284C7', 'rgba(14,165,233,.12)', 'rgba(14,165,233,.24)'],
+  rose:  ['#C44536', 'rgba(252,228,223,.65)', 'rgba(196,69,54,.14)'],
+  amber: ['#A86410', 'rgba(251,240,217,.68)', 'rgba(168,100,16,.14)'],
+  green: ['#166B58', 'rgba(220,243,238,.65)', 'rgba(22,107,88,.14)'],
+  teal:  ['#166B58', 'rgba(220,243,238,.65)', 'rgba(22,107,88,.14)'],
+  lav:   ['#5A52F2', 'rgba(236,235,255,.70)', 'rgba(90,82,242,.14)'],
+  sky:   ['#5A52F2', 'rgba(236,235,255,.70)', 'rgba(90,82,242,.14)'],
 };
 
 views.misc = () => {
@@ -59,7 +59,7 @@ views.misc = () => {
           <div class="t2" style="font-size:15px;${m.done ? 'text-decoration:line-through' : ''}">${esc(m.emoji || '🔔')} ${esc(m.title)}</div>
           ${meta ? `<div class="cp" style="margin-top:2px;font-size:12px">${esc(meta)}</div>` : ''}
           ${m.note ? `<div class="cp" style="margin-top:3px;font-size:12px">${esc(m.note)}</div>` : ''}
-          ${doneMeta ? `<div class="cp" style="margin-top:4px;color:#047857;font-weight:700;font-size:11.5px">${esc(doneMeta)}</div>` : ''}
+          ${doneMeta ? `<div class="cp" style="margin-top:4px;color:#166B58;font-weight:700;font-size:11.5px">${esc(doneMeta)}</div>` : ''}
         </button>
         <div class="row" style="gap:5px">
           ${(m.done || m.prevDate) ? `<button class="btn s g" data-a="msUndo" data-id="${m.id}" type="button" style="padding:0 10px;height:30px;font-size:12px">${esc(t('Undo'))}</button>` : ''}

@@ -37,8 +37,8 @@ function remCategory(r) {
 const PAL = {
   rose:  { accent: '#E11D48', btnGrad: 'linear-gradient(180deg,#F43F5E,#E11D48)', aura: 'rgba(244,63,94,.20)', pillBg: 'rgba(244,63,94,.11)', ring: 'rgba(244,63,94,.24)', shadow: 'rgba(225,29,72,.10)', glow: 'rgba(225,29,72,.26)', text: '#BE123C' },
   amber: { accent: '#D97706', btnGrad: 'linear-gradient(180deg,#F59E0B,#D97706)', aura: 'rgba(245,158,11,.22)', pillBg: 'rgba(245,158,11,.13)', ring: 'rgba(245,158,11,.26)', shadow: 'rgba(217,119,6,.10)', glow: 'rgba(217,119,6,.26)', text: '#B45309' },
-  green: { accent: '#059669', btnGrad: 'linear-gradient(180deg,#10B981,#059669)', aura: 'rgba(16,185,129,.20)', pillBg: 'rgba(16,185,129,.12)', ring: 'rgba(16,185,129,.24)', shadow: 'rgba(5,150,105,.10)', glow: 'rgba(5,150,105,.25)', text: '#047857' },
-  teal:  { accent: '#0F766E', btnGrad: 'linear-gradient(180deg,#14B8A6,#0F766E)', aura: 'rgba(20,184,166,.20)', pillBg: 'rgba(20,184,166,.12)', ring: 'rgba(20,184,166,.24)', shadow: 'rgba(15,118,110,.10)', glow: 'rgba(15,118,110,.25)', text: '#115E59' },
+  green: { accent: '#059669', btnGrad: 'linear-gradient(180deg,#10B981,#059669)', aura: 'rgba(16,185,129,.20)', pillBg: 'rgba(16,185,129,.12)', ring: 'rgba(16,185,129,.24)', shadow: 'rgba(5,150,105,.10)', glow: 'rgba(5,150,105,.25)', text: '#166B58' },
+  teal:  { accent: '#166B58', btnGrad: 'linear-gradient(180deg,#14B8A6,#166B58)', aura: 'rgba(20,184,166,.20)', pillBg: 'rgba(20,184,166,.12)', ring: 'rgba(20,184,166,.24)', shadow: 'rgba(15,118,110,.10)', glow: 'rgba(15,118,110,.25)', text: '#115E59' },
   lav:   { accent: '#6A55E8', btnGrad: 'linear-gradient(180deg,#7E6BF2,#5F4AE0)', aura: 'rgba(106,85,232,.20)', pillBg: 'rgba(106,85,232,.11)', ring: 'rgba(106,85,232,.24)', shadow: 'rgba(106,85,232,.10)', glow: 'rgba(106,85,232,.28)', text: '#4B36B8' },
   sky:   { accent: '#0284C7', btnGrad: 'linear-gradient(180deg,#38BDF8,#0284C7)', aura: 'rgba(14,165,233,.20)', pillBg: 'rgba(14,165,233,.11)', ring: 'rgba(14,165,233,.24)', shadow: 'rgba(2,132,199,.10)', glow: 'rgba(2,132,199,.25)', text: '#0369A1' },
 };
@@ -378,7 +378,7 @@ function attentionCard(att) {
       ? (a.snoozedUntil
           ? `<button class="kh-sat-snooze" data-a="bellUnsnooze" data-id="${a.r.id}" type="button">${esc(t('Wake now'))}</button>`
           : a.checkin
-            ? `<button class="kh-sat-snooze" data-a="checkinOpen" data-id="${a.r.id}" type="button" style="color:#4338CA">💬 ${esc(t('What happened?'))}</button>`
+            ? `<button class="kh-sat-snooze" data-a="checkinOpen" data-id="${a.r.id}" type="button" style="color:#5A52F2">💬 ${esc(t('What happened?'))}</button>`
             : `<button class="kh-sat-snooze" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button">${esc(t('Snooze 10m'))}</button>`)
       : '';
     return `<div class="kh-sat-wrap ${single ? 'single' : ''}">
@@ -407,13 +407,13 @@ function attItem(a, themeOverride, isOrbitalSat = false) {
     const asgStr = a.r.d?.assignedTo ? t('For {n}', { n: firstName(a.r.d.assignedTo) }) : '';
     const metaParts = [who, asgStr, a.r.owner === S.me.id ? t('Your reminder') : t('From {n}', { n: firstName(a.r.owner) }), timeStr].filter(Boolean);
     return `<div><div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--kh-ink,#14182B)">${esc(text)}</div>
-      <div class="cp" style="margin-top:2px;font-size:12px;${su ? 'color:#4338CA;font-weight:700' : ''}">${esc(metaParts.join(' · '))}</div></div>
+      <div class="cp" style="margin-top:2px;font-size:12px;${su ? 'color:#5A52F2;font-weight:700' : ''}">${esc(metaParts.join(' · '))}</div></div>
       ${isOrbitalSat
         ? `<div style="margin-top:10px"><button class="btn s w" data-a="bellAct" data-id="${a.r.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(th.act)}</button></div>`
         : `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">
             <button class="btn s" data-a="bellAct" data-id="${a.r.id}" type="button" style="${primaryStyle}">${icon('check', 13, 2.6)}${esc(th.act)}</button>
             ${su ? `<button class="btn s g" data-a="bellUnsnooze" data-id="${a.r.id}" type="button" style="${softChipBtn}">${esc(t('Wake'))}</button>` : ''}
-            <button class="btn s g" data-a="checkinOpen" data-id="${a.r.id}" type="button" style="${softChipBtn};color:#4338CA;font-weight:800">💬 ${esc(t('What happened?'))}</button>
+            <button class="btn s g" data-a="checkinOpen" data-id="${a.r.id}" type="button" style="${softChipBtn};color:#5A52F2;font-weight:800">💬 ${esc(t('What happened?'))}</button>
             <button class="btn s g" data-a="bellSnooze" data-id="${a.r.id}" data-m="10" type="button" style="${softChipBtn}">${esc(su ? '+10m' : t('10m'))}</button>
             ${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}
           </div>`}`;
@@ -466,7 +466,7 @@ sheets.bell = () => {
     return `<div class="card s" style="padding:12px 14px;${glassSurface(th, !!doneAt || !!snoozedUntil)};margin-bottom:9px">
       <div class="row2" style="align-items:center;margin-bottom:6px">${catCapsule(th)}${statusPill}</div>
       <div style="font-size:14.5px;font-weight:700;line-height:1.3;color:var(--kh-ink,#14182B)">${esc(text)}</div>
-      <div class="cp" style="margin-top:2px;font-size:12px;${snoozedUntil ? 'color:#4338CA;font-weight:700' : ''}">${esc(metaParts.join(' · '))}</div>
+      <div class="cp" style="margin-top:2px;font-size:12px;${snoozedUntil ? 'color:#5A52F2;font-weight:700' : ''}">${esc(metaParts.join(' · '))}</div>
       <div class="row" style="gap:6px;margin-top:9px;flex-wrap:wrap">${!doneAt ? `<button class="btn s" data-a="bellAct" data-id="${r.id}" type="button" style="${glassBtn(th)}">${esc(th.act)}</button>${snoozedUntil ? `<button class="btn s g" data-a="bellUnsnooze" data-id="${r.id}" type="button" style="${softChipBtn}">${esc(t('Wake'))}</button>` : ''}<button class="btn s g" data-a="bellSnooze" data-id="${r.id}" data-m="15" type="button" style="${softChipBtn}">${esc(snoozedUntil ? '+15m' : t('15m'))}</button>` : `<button class="btn s g" data-a="bellUndo" data-id="${r.id}" type="button" style="${softChipBtn}">${esc(t('Undo'))}</button>`}${th.goTo ? `<button class="btn s g" data-a="goto" data-to="${th.goTo}" type="button" style="${softChipBtn}">${esc(t('Open'))}</button>` : ''}</div>
     </div>`;
   }).join('')}` : '';

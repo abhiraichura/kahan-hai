@@ -221,7 +221,7 @@ function renderScanReview(ms, pets) {
         <div class="t2" style="font-size:15px">🔒 ${esc(scanState.msg || t('Scanning on-device…'))}</div>
         <span class="pill ac">${scanState.pct}%</span>
       </div>
-      <div class="kh-bar"><div class="kh-bar-fill" style="width:${scanState.pct}%;background:linear-gradient(90deg,#60A5FA,#5B6CF6)"></div></div>
+      <div class="kh-bar"><div class="kh-bar-fill" style="width:${scanState.pct}%;background:linear-gradient(90deg,#726AF8,#5A52F2)"></div></div>
       <div class="cp" style="margin-top:8px;font-size:12px">${esc(t('100% local in your browser · Photo is never uploaded or saved.'))}</div>
     </div>`;
   }
@@ -271,7 +271,7 @@ function renderScanReview(ms, pets) {
           <div style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto">${items.map((it, idx) => `<div class="row2" style="padding:5px 8px;border-radius:11px;background:rgba(245,248,253,.92);gap:8px">
             <div style="min-width:0;flex:1">
               <div style="font-size:13.5px;font-weight:700;color:var(--kh-ink)">${esc(it.name)}</div>
-              ${it.expiry && addExp ? `<div class="cp" style="font-size:11px;color:#047857">${esc(t('Exp {d}', { d: C.fmtDate(it.expiry) }))}</div>` : ''}
+              ${it.expiry && addExp ? `<div class="cp" style="font-size:11px;color:#166B58">${esc(t('Exp {d}', { d: C.fmtDate(it.expiry) }))}</div>` : ''}
             </div>
             <b style="font-size:13.5px">${C.money(it.price)}</b>
             <button type="button" class="gb" data-a="saScanDropItem" data-idx="${idx}" style="width:26px;height:26px">${icon('x', 13, 2.2)}</button>
@@ -291,7 +291,7 @@ function renderScanReview(ms, pets) {
       <div class="row2" style="align-items:flex-start">
         <div style="min-width:0;flex:1">
           <div class="lbl">${esc(t('Smart assignment'))}</div>
-          <div class="t2" style="font-size:14px;margin-top:2px">${esc(t('Assigned to {n}', { n: asgShort }))}${familyBackup ? ` · <span style="color:#047857">${esc(t('Family backup ON'))}</span>` : ''}</div>
+          <div class="t2" style="font-size:14px;margin-top:2px">${esc(t('Assigned to {n}', { n: asgShort }))}${familyBackup ? ` · <span style="color:#166B58">${esc(t('Family backup ON'))}</span>` : ''}</div>
           <div class="cp" style="font-size:11.5px;margin-top:2px">${esc(p.assignee?.reason || t('Family backup active if forgotten'))}</div>
         </div>
         ${ms.length > 1 ? toggle('sa_fam', familyBackup).replace('data-a="flip"', 'data-a="saFlipFam"') : ''}
@@ -403,7 +403,7 @@ sheets.smartAdd = () => {
         <div class="row2" style="align-items:flex-start">
           <div style="min-width:0;flex:1">
             <div class="lbl">${esc(t('Smart assignment'))}</div>
-            <div class="t2" style="font-size:14px;margin-top:2px">${esc(t('Assigned to {n}', { n: asgShort }))}${familyBackup ? ` · <span style="color:#047857">${esc(t('Family backup ON'))}</span>` : ''}</div>
+            <div class="t2" style="font-size:14px;margin-top:2px">${esc(t('Assigned to {n}', { n: asgShort }))}${familyBackup ? ` · <span style="color:#166B58">${esc(t('Family backup ON'))}</span>` : ''}</div>
             <div class="cp" style="font-size:11.5px;margin-top:2px">${esc(one.assignee?.reason || t('Anyone in family can step in if forgotten'))}</div>
           </div>
           ${ms.length > 1 ? toggle('sa_fam', familyBackup).replace('data-a="flip"', 'data-a="saFlipFam"') : ''}

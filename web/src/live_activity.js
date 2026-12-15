@@ -8,12 +8,12 @@ import * as C from './care.js';
 import * as J from './journey.js';
 
 const TONES = {
-  med:    { ic: 'pill',   tone: 'rose',  ac: '#E11D48', ac2: '#FB7185', aura: 'rgba(244,63,94,.16)',  ring: 'rgba(244,63,94,.24)',  txt: '#BE123C' },
-  errand: { ic: 'bag',    tone: 'teal',  ac: '#0F766E', ac2: '#2DD4BF', aura: 'rgba(20,184,166,.16)', ring: 'rgba(20,184,166,.24)', txt: '#0F766E' },
-  bill:   { ic: 'wallet', tone: 'amber', ac: '#D97706', ac2: '#FBBF24', aura: 'rgba(245,158,11,.17)', ring: 'rgba(245,158,11,.25)', txt: '#B45309' },
-  pet:    { ic: 'heart',  tone: 'green', ac: '#059669', ac2: '#34D399', aura: 'rgba(16,185,129,.16)', ring: 'rgba(16,185,129,.24)', txt: '#047857' },
-  misc:   { ic: 'bell',   tone: 'lav',   ac: '#5B6CF6', ac2: '#8A6BF6', aura: 'rgba(91,108,246,.16)', ring: 'rgba(91,108,246,.24)', txt: '#4338CA' },
-  journey:{ ic: 'plane',  tone: 'lav',   ac: '#5B6CF6', ac2: '#60A5FA', aura: 'rgba(96,165,250,.18)', ring: 'rgba(91,108,246,.26)', txt: '#3730A3' },
+  med:    { ic: 'pill',   tone: 'rose',  ac: '#C44536', ac2: '#E06D5F', aura: '#FCE4DF', ring: 'rgba(196,69,54,.16)',  txt: '#C44536' },
+  errand: { ic: 'bag',    tone: 'teal',  ac: '#166B58', ac2: '#29967D', aura: '#DCF3EE', ring: 'rgba(22,107,88,.16)',  txt: '#166B58' },
+  bill:   { ic: 'wallet', tone: 'amber', ac: '#A86410', ac2: '#D98A2B', aura: '#FBF0D9', ring: 'rgba(168,100,16,.16)', txt: '#A86410' },
+  pet:    { ic: 'heart',  tone: 'green', ac: '#166B58', ac2: '#29967D', aura: '#DCF3EE', ring: 'rgba(22,107,88,.16)',  txt: '#166B58' },
+  misc:   { ic: 'bell',   tone: 'lav',   ac: '#5A52F2', ac2: '#7A73FA', aura: '#ECEBFF', ring: 'rgba(90,82,242,.16)',  txt: '#5A52F2' },
+  journey:{ ic: 'plane',  tone: 'lav',   ac: '#5A52F2', ac2: '#7A73FA', aura: '#ECEBFF', ring: 'rgba(90,82,242,.16)',  txt: '#5A52F2' },
 };
 
 export function getActiveLiveCards() {

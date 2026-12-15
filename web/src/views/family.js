@@ -157,7 +157,16 @@ views.family = () => {
 
   return {
     variant: 'fam', nav: 'f', title: t('Family'), keepScroll: true,
-    html: `<div class="tr"><div><div class="h1 s">${esc(t('Family'))}</div></div>${headerRight}</div>`
+    html: `<div class="tr" style="align-items:center;padding-top:14px">
+        <div style="min-width:0;flex:1">
+          <div class="h1 s" style="font-size:28px;line-height:1.1">${esc(t('Family'))}</div>
+          <div class="cp" style="font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ms.map((m) => m.name.split(' ')[0]).join(', '))}</div>
+        </div>
+        <div class="row" style="gap:8px;flex-shrink:0">
+          <div class="kh-av-stack">${ms.slice(0, 4).map((m) => { const c = colorOf(m); return `<span style="background:${c.bg};color:${c.fg}">${esc((m.name || '?')[0].toUpperCase())}</span>`; }).join('')}</div>
+          ${headerRight}
+        </div>
+      </div>`
       + `<div class="px" style="margin-top:12px">${seg('fam_tab', [['journeys', actJourneys.length ? `${t('Journeys')} (${actJourneys.length})` : t('Journeys')], ['people', t('People')], ['map', activeLocRems.length ? `${t('Live Map')} (${activeLocRems.length})` : t('Live Map')], ['history', t('History')]], 'journeys')}</div>`
       + tabBody,
     mounted: (el) => {
@@ -246,7 +255,7 @@ sheets.lrAdd = () => {
         <button class="btn s g" data-a="lrUseHere" type="button">${icon('pin', 15, 2)}${esc(t('Here'))}</button>
       </div>
       ${results.length ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">${results.map((r, i) => `<button type="button" class="thing gl" data-a="lrPickPlace" data-i="${i}" style="padding:9px 12px"><span class="ib amber" style="width:32px;height:32px;border-radius:10px">${icon('pin', 16, 2)}</span><span class="tt"><div class="t2" style="font-size:14.5px">${esc(r.name)}</div><div class="cp">${esc(r.area || `${r.lat}, ${r.lng}`)}</div></span></button>`).join('')}</div>` : ''}
-      ${hasCoords ? `<div class="cp" style="margin-top:6px;color:#1D6A56;font-weight:600">✓ ${esc(F('lr_place', 'Selected spot'))}${F('lr_area') ? ` (${esc(F('lr_area'))})` : ''} · ${esc(F('lr_lat'))}, ${esc(F('lr_lng'))}</div>` : ''}
+      ${hasCoords ? `<div class="cp" style="margin-top:6px;color:#166B58;font-weight:600">✓ ${esc(F('lr_place', 'Selected spot'))}${F('lr_area') ? ` (${esc(F('lr_area'))})` : ''} · ${esc(F('lr_lat'))}, ${esc(F('lr_lng'))}</div>` : ''}
     </div>
     <div class="grid2">
       ${field(t('Alert radius'), select('lr_rad', [['100', '100 m'], ['200', '200 m'], ['350', '350 m'], ['500', '500 m']], '200'))}

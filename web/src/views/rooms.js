@@ -29,7 +29,7 @@ views.room = (p) => {
     variant: 'bed', title: D.roomName(r), nav: null,
     html: backBar(D.roomName(r), isManager() ? gb('gear', 'roomSettings', { label: t('Room settings'), d: { id: r.id } }) : '<span style="width:44px"></span>', 'home')
       + `<div class="px" style="margin-top:14px"><div class="h1 s">${esc(D.roomName(r))}</div><div class="sub">${esc(t('{n} things', { n: items.length }))}</div></div>`
-      + `<div style="margin:14px 22px 0">${cupboard(shelves, S.ui.hl)}</div>`
+      + `<div class="gl card" style="margin:14px 22px 0;padding:12px">${cupboard(shelves, S.ui.hl)}</div>`
       + `<div class="px" style="margin-top:8px"><button class="btn w" data-a="openAdd" data-room="${r.id}" type="button">${icon('plus', 19, 2.2)}${esc(t('Add something here'))}</button></div>`
       + `<div class="px" style="margin-top:18px;display:flex;flex-direction:column;gap:10px">${list}</div>`,
   };

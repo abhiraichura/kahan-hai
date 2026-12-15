@@ -20,7 +20,7 @@ views.errands = () => {
         : t('Every {i} min until {u}{nx}', { i: o.interval || 15, u: clockShort(o.until), nx: nextAt && nextAt > Date.now() ? ` · ${t('Next')} ${clock(nextAt)}` : '' }))
     : '';
   const outCard = active
-    ? `<div class="gl gs card" style="margin:14px 22px 0;box-shadow:inset 0 0 0 1.5px rgba(29,106,86,.45)">
+    ? `<div class="kh-hero kh-hero-teal">
         <div class="row2"><div><div class="lbl">${esc(t('Heading out'))}</div><div class="t1" style="margin-top:2px">${esc(left.length ? t('{n} left', { n: left.length }) : t('All done!'))}${o.place ? ` · ${esc(o.place)}` : ''}</div><div class="cp" style="margin-top:2px">${esc(statusLine)}</div></div>${pill(snoozed ? t('Snoozed') : t('Live'), snoozed ? 'mg' : 'ok')}</div>
         <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">
           <button class="btn s ac" data-a="erSnoozeOpen" type="button">${icon('clock', 15, 2)}${esc(t('Snooze'))}</button>
