@@ -246,6 +246,7 @@ function softHomeModel(att, orbMembers) {
     };
   }
 
+  pills.push({ tone: 'lav', ic: 'cal', label: t('Whole day'), act: 'openToday' });
   return { heroTitle, pills, smartCard };
 }
 
@@ -366,7 +367,41 @@ views.home = () => {
         </div>`
       : '';
 
-    body = liveBanner + heroBlock + orbitalRing + bottomActionCard + remindersSection + searchBar + housePod + '<div style="height:96px" aria-hidden="true"></div>';
+    // Daily Planner Card ("Where we are · What's next" — restores & upgrades the Whole Day planner!)
+    const dayAll = D.dayItems(), nowMs = Date.now();
+    const dayDoneCnt = dayAll.filter((x) => x.done).length;
+    const nextUp = dayAll.find((x) => !x.done && x.at >= nowMs - 30 * 60e3) || dayAll.find((x) => !x.done);
+    const nowDate = new Date();
+    const dayPct = Math.max(6, Math.min(96, Math.round(((nowDate.getHours() * 60 + nowDate.getMinutes() - 360) / (16 * 60)) * 100)));
+    const upcomingPreview = dayAll.filter((x) => !x.done).slice(0, 3);
+    const dailyPlannerCard = `<button type="button" data-a="openToday" class="kh-planner-card">
+      <div class="row2" style="align-items:center">
+        <div class="row" style="gap:7px">
+          <span class="ib lav" style="width:30px;height:30px;border-radius:10px">${icon('cal', 15, 2.1)}</span>
+          <div style="text-align:left">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#5A52F2">${esc(t('Today’s timeline · Now {t}', { t: clock(nowMs).toLowerCase() }))}</div>
+            <div class="t2" style="font-size:15px;font-weight:800;margin-top:1px">${nextUp ? `${esc(clockShort(nextUp.at))} · ${esc(nextUp.a)}` : esc(dayAll.length ? t('All caught up for today!') : t('Your day is wide open'))}</div>
+          </div>
+        </div>
+        <span class="pill ${dayAll.length && dayDoneCnt === dayAll.length ? 'ok' : 'ac'}" style="font-size:11.5px">${dayAll.length ? `${dayDoneCnt}/${dayAll.length}` : t('Open')}</span>
+      </div>
+      <div class="kh-day-rail">
+        <span class="kh-day-lbl">6am</span>
+        <div class="kh-day-track">
+          <div class="kh-day-past" style="width:${dayPct}%"></div>
+          <i class="kh-day-now" style="left:${dayPct}%"></i>
+          ${dayAll.slice(0, 12).map((it) => {
+            const dObj = new Date(it.at);
+            const p = Math.max(2, Math.min(98, Math.round(((dObj.getHours() * 60 + dObj.getMinutes() - 360) / (16 * 60)) * 100)));
+            return `<b class="kh-day-dot ${it.done ? 'done' : ''}" style="left:${p}%;background:${it.done ? '#10B981' : (it.color || '#5A52F2')}"></b>`;
+          }).join('')}
+        </div>
+        <span class="kh-day-lbl">10pm</span>
+      </div>
+      ${upcomingPreview.length > 1 ? `<div class="kh-day-next-row">${upcomingPreview.slice(0, 2).map((u) => `<span><b>${esc(clockShort(u.at))}</b> ${esc(u.a.slice(0, 26))}</span>`).join('')}</div>` : ''}
+    </button>`;
+
+    body = liveBanner + heroBlock + orbitalRing + bottomActionCard + dailyPlannerCard + remindersSection + searchBar + housePod + '<div style="height:96px" aria-hidden="true"></div>';
   }
   return { html: head + body, nav: 'h', variant: '', title: 'Loci', keepScroll: true };
 };
@@ -441,7 +476,7 @@ sheets.today = () => {
   for (const it of items) {
     if (!placed && it.at > t0) { rows += nowRow; placed = true; }
     const who = it.who ? avById(it.who, 28) : '';
-    const dotCol = it.k === 'reminder' && it.rec ? remTheme(it.rec).accent : '';
+    const dotCol = it.color || (it.k === 'reminder' && it.rec ? remTheme(it.rec).accent : '');
     rows += `<div class="e ${it.done ? 'dn' : ''}"><span class="tm">${esc(clockShort(it.at))}</span><i class="dt" ${dotCol ? `style="background:${dotCol};border-color:${dotCol}"` : ''}></i><div class="a">${esc(it.a)}</div>${it.b ? `<div class="b">${esc(it.b)}</div>` : ''}${who ? `<span class="r">${who}</span>` : ''}${it.doneAt ? `<div class="b">${esc(t('Done at {x}', { x: clock(it.doneAt) }))}</div>` : ''}</div>`;
   }
   if (!placed) rows += nowRow;

@@ -1,7 +1,7 @@
 // Family Journey Tracker backend: Public no-install Watcher page (/w/:token),
 // D1 corridor-cached free discovery/routing/history proxies, live flight/rail adapters, and safety audit logs.
 import { HttpError, bad, json, readJson, newId, now } from './util.js';
-import { getMember } from './homes.js';
+import { getMember, isManager } from './homes.js';
 
 let tablesReady = false;
 async function ensureTables(env) {
@@ -79,13 +79,16 @@ async function setCached(env, key, val) {
 export async function upsertWatchShare(c) {
   const { env, user } = c, hid = c.params.h, tripId = String(c.params.tripId || '').slice(0, 64);
   if (!tripId) throw bad('Missing trip id');
-  await getMember(env, hid, user.id);
+  const me = await getMember(env, hid, user.id);
   await ensureTables(env);
   const b = await readJson(c.req, 120000);
   const payload = b.payload;
   if (!payload || typeof payload !== 'object') throw bad('Missing trip snapshot');
 
-  const existing = await env.DB.prepare('SELECT token FROM watch_shares WHERE home_id = ? AND trip_id = ?').bind(hid, tripId).first();
+  const existing = await env.DB.prepare('SELECT token, owner_id FROM watch_shares WHERE home_id = ? AND trip_id = ?').bind(hid, tripId).first();
+  if (existing && existing.owner_id !== user.id && !isManager(me.role)) {
+    throw new HttpError(403, 'Only the traveler or a home manager can update this watch link');
+  }
   const token = (b.rotate || !existing) ? randomToken() : existing.token;
   const active = b.active === false ? 0 : 1;
   const t = now();
@@ -103,8 +106,12 @@ export async function upsertWatchShare(c) {
 
 export async function revokeWatchShare(c) {
   const { env, user } = c, hid = c.params.h, tripId = String(c.params.tripId || '').slice(0, 64);
-  await getMember(env, hid, user.id);
+  const me = await getMember(env, hid, user.id);
   await ensureTables(env);
+  const existing = await env.DB.prepare('SELECT owner_id FROM watch_shares WHERE home_id = ? AND trip_id = ?').bind(hid, tripId).first();
+  if (existing && existing.owner_id !== user.id && !isManager(me.role)) {
+    throw new HttpError(403, 'Only the traveler or a home manager can revoke this link');
+  }
   await env.DB.prepare('UPDATE watch_shares SET active = 0, revoked = 1, updated_at = ? WHERE home_id = ? AND trip_id = ?')
     .bind(now(), hid, tripId).run();
   return json({ ok: true, revoked: true });
@@ -146,6 +153,11 @@ export async function getPublicWatch(c) {
 
   let payload = {};
   try { payload = JSON.parse(row.payload); } catch {}
+  // Privacy guardrail: never expose live GPS coordinates while trip sharing is paused or ended!
+  if (!row.active || payload.status === 'paused' || payload.status === 'arrived') {
+    payload = { ...payload, lat: null, lng: null, pickupTarget: null, destinationGeo: null };
+    if (payload.status === 'paused') payload.lastPlace = '';
+  }
   const res = json({ active: !!row.active, updatedAt: row.updated_at, trip: payload });
   res.headers.set('x-robots-tag', 'noindex, nofollow');
   res.headers.set('cache-control', 'no-store');
@@ -170,7 +182,7 @@ export async function getPublicWatchPickup(c) {
   checkPublicRate(c.req, 30);
   await ensureTables(c.env);
   const token = String(c.params.token || '').trim();
-  const row = await c.env.DB.prepare('SELECT payload FROM watch_shares WHERE token = ? AND revoked = 0').bind(token).first();
+  const row = await c.env.DB.prepare('SELECT payload, active FROM watch_shares WHERE token = ? AND revoked = 0 AND active = 1').bind(token).first();
   if (!row) throw new HttpError(404, 'Trip link not found');
   const lat = Number(c.url.searchParams.get('lat')), lng = Number(c.url.searchParams.get('lng'));
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Missing your location');
@@ -543,7 +555,7 @@ export async function apiLiveLeg(c) {
     // 1. Optional free-tier AviationStack key (if user adds AVIATIONSTACK_KEY to wrangler.toml)
     if (c.env.AVIATIONSTACK_KEY) {
       try {
-        const r = await fetch(`http://api.aviationstack.com/v1/flights?access_key=${encodeURIComponent(c.env.AVIATIONSTACK_KEY)}&flight_iata=${encodeURIComponent(num)}&limit=1`);
+        const r = await fetch(`https://api.aviationstack.com/v1/flights?access_key=${encodeURIComponent(c.env.AVIATIONSTACK_KEY)}&flight_iata=${encodeURIComponent(num)}&limit=1`);
         if (r.ok) {
           const j = await r.json();
           const f = j.data?.[0];

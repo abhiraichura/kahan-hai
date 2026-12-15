@@ -35,9 +35,11 @@ export function isometricHouseSvg({ highlightRoom = '', highlightShelf = '', com
 
   return `<svg viewBox="0 0 340 245" aria-hidden="true" style="width:100%;height:100%;display:block;overflow:visible">
     <defs>
-      <filter id="khIsoSh" x="-20%" y="-20%" width="140%" height="150%">
-        <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#3B3F73" flood-opacity="0.14"/>
-      </filter>
+      <radialGradient id="khFloorSh" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#3B3F73" stop-opacity="0.18"/>
+        <stop offset="68%" stop-color="#3B3F73" stop-opacity="0.06"/>
+        <stop offset="100%" stop-color="#3B3F73" stop-opacity="0"/>
+      </radialGradient>
       <linearGradient id="khFloor" x1="0%" y1="0%" x2="100%" y2="100%">
         <stop offset="0%" stop-color="#FFFFFF"/>
         <stop offset="100%" stop-color="#EEF0FA"/>
@@ -52,7 +54,8 @@ export function isometricHouseSvg({ highlightRoom = '', highlightShelf = '', com
       </linearGradient>
     </defs>
 
-    <g filter="url(#khIsoSh)">
+    <ellipse cx="170" cy="144" rx="146" ry="74" fill="url(#khFloorSh)"/>
+    <g>
       <!-- Outer Isometric Base Slab -->
       <polygon points="170,40 304,116 170,196 36,116" fill="#E5E8F6"/>
       <polygon points="36,116 170,196 170,208 36,128" fill="#CFD4EA"/>
@@ -170,7 +173,7 @@ export function homeOrbitalRing({ homeTitle, safeSubtitle, members = [], onCoreA
     const pinIcon = idx === 1
       ? `<span class="kh-map-pin" style="background:${dotCol}"><i></i></span>`
       : '';
-    return `<button type="button" class="kh-soft-sat ${idx % 2 === 0 ? 'kh-sat-float-a' : 'kh-sat-float-b'}" data-a="famCardView" data-id="${esc(m.id)}" style="left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%">
+    return `<button type="button" class="kh-soft-sat" data-a="famCardView" data-id="${esc(m.id)}" style="left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%">
       ${pinIcon}
       <span class="kh-soft-sat-pill">
         <i class="${m.online ? 'kh-dot-live' : ''}" style="background:${dotCol};color:${dotCol}"></i>
@@ -196,7 +199,7 @@ export function homeOrbitalRing({ homeTitle, safeSubtitle, members = [], onCoreA
 export function isometricFindDiorama({ itemName = '', shelfLabel = '', roomName = '' }) {
   return `<div class="kh-find-stage">
     ${isometricHouseSvg({ highlightRoom: roomName, highlightShelf: shelfLabel })}
-    ${itemName ? `<div class="kh-find-callout kh-sat-float-a">
+    ${itemName ? `<div class="kh-find-callout">
       <i style="background:#5A52F2"></i>
       <b>${esc(itemName)}</b>
       ${shelfLabel ? `<span>${esc(shelfLabel)}</span>` : ''}

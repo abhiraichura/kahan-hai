@@ -1993,10 +1993,17 @@ export const caregiverDoc = () => careById('care_cgpass')?.d || {
   expiresAt: 0,
 };
 
+async function hashCgPin(pin, salt) {
+  const { sha256 } = await import('./util.js');
+  return sha256(`loci-cg:${salt}:${pin}`);
+}
+
 export async function saveCaregiverPass({ label = 'Caregiver', pin = '', hours = 8, scopes = ['meds', 'pets', 'baby', 'handover', 'emergency'] }) {
   const cleanPin = String(pin || '').replace(/\D/g, '').slice(0, 6);
   if (cleanPin.length < 4) throw new Error(t('Enter a 4 to 6 digit exit PIN'));
   const exp = Date.now() + clamp(Math.round(+hours || 8), 1, 168) * 3600e3;
+  const salt = uid('cg');
+  const pinHash = await hashCgPin(cleanPin, salt);
   const obj = {
     mod: 'cg_pass',
     label: String(label || 'Caregiver').trim().slice(0, 40),
@@ -2006,7 +2013,7 @@ export async function saveCaregiverPass({ label = 'Caregiver', pin = '', hours =
   };
   await saveCare('care_cgpass', obj, 'me');
   try {
-    localStorage.setItem('kh.cg', JSON.stringify({ active: true, pin: cleanPin, exp, label: obj.label, scopes: obj.scopes }));
+    localStorage.setItem('kh.cg', JSON.stringify({ active: true, salt, pinHash, exp, label: obj.label, scopes: obj.scopes }));
   } catch {}
   return obj;
 }
@@ -2028,10 +2035,17 @@ export function caregiverSession() {
 }
 export const isCaregiverActive = () => !!caregiverSession();
 
-export function exitCaregiverPass(pin) {
+export async function exitCaregiverPass(pin) {
   const s = caregiverSession();
   if (!s) return true;
-  if (String(pin || '').trim() !== String(s.pin || '')) return false;
+  const attempt = String(pin || '').trim();
+  let ok = false;
+  if (s.pinHash && s.salt) {
+    ok = (await hashCgPin(attempt, s.salt)) === s.pinHash;
+  } else if (s.pin) {
+    ok = attempt === String(s.pin);
+  }
+  if (!ok) return false;
   try { localStorage.removeItem('kh.cg'); } catch {}
   return true;
 }

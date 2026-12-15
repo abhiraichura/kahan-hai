@@ -159,8 +159,15 @@ export async function markThreadRead(tk = 'family') {
   lastReadSync[tk] = nowTs;
   const next = structuredClone(prev);
   next.mod = 'chat_u';
-  next.read = { ...(next.read || {}), [tk]: Math.max(latestTs, nowTs) };
-  await C.saveCare('care_chat_u_' + me, next, 'home').catch(() => {});
+  if (tk === 'family') {
+    next.read = { ...(next.read || {}), family: Math.max(latestTs, nowTs) };
+    await C.saveCare('care_chat_u_' + me, next, 'home').catch(() => {});
+  } else if (tk.startsWith('dm:')) {
+    // Store DM read receipt inside the pairwise E2EE DM meta record — NEVER broadcast private DM activity to the whole home!
+    const mdoc = structuredClone(chatMeta(tk));
+    mdoc.readBy = { ...(mdoc.readBy || {}), [me]: Math.max(latestTs, nowTs) };
+    await saveChatMeta(tk, mdoc).catch(() => {});
+  }
 }
 
 let lastTypeSent = 0, clearTypeTimer = null;
@@ -174,8 +181,10 @@ export function notifyTyping(tk = 'family', active = true) {
   const prev = userPresenceDoc(me);
   const next = structuredClone(prev);
   next.mod = 'chat_u';
-  next.typing = active ? { thread: tk, at: nowTs } : null;
-  C.saveCare('care_chat_u_' + me, next, 'home').catch(() => {});
+  if (tk === 'family') {
+    next.typing = active ? { thread: 'family', at: nowTs } : null;
+    C.saveCare('care_chat_u_' + me, next, 'home').catch(() => {});
+  }
   if (active) {
     clearTypeTimer = setTimeout(() => notifyTyping(tk, false), 5500);
   }
@@ -200,8 +209,9 @@ export function readByForMessage(msg, tk = 'family') {
   for (const m of activeMembers()) {
     if (m.id === msg.u) continue;
     if (tk.startsWith('dm:') && m.id !== tk.slice(3)) continue;
-    const p = userPresenceDoc(m.id);
-    const rts = Number(p.read?.[tk] || 0);
+    const rts = tk.startsWith('dm:')
+      ? Number(chatMeta(tk).readBy?.[m.id] || 0)
+      : Number(userPresenceDoc(m.id).read?.[tk] || 0);
     if (rts >= (msg.ts || 0)) {
       out.push({ id: m.id, name: m.name, at: rts });
     }
@@ -310,7 +320,7 @@ export function threadList() {
       title: m.name,
       sub: last ? `${last.u === me ? t('You') : m.name.split(' ')[0]}: ${previewOf(last.d)}` : t('Private 1-on-1 encrypted chat'),
       ts: last?.ts || 0,
-      unread: msgs.filter((x) => x.u !== me && x.ts > (myRead[tk] || 0)).length,
+      unread: msgs.filter((x) => x.u !== me && x.ts > (Number(chatMeta(tk).readBy?.[me] || 0))).length,
       online: S.online.has(m.id),
       kind: 'dm',
     });

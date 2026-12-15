@@ -143,7 +143,7 @@ function renderMessageBody(m, isMe, tk) {
     body = `<div class="kh-c-card">
       <div style="font-size:14px;font-weight:800">${d.video ? '📹' : '📞'} ${esc(d.label || t('Family Call'))}</div>
       <div style="font-size:11.5px;opacity:.8;margin-top:2px">${esc(t('Tap below to join immediately'))}</div>
-      ${d.url ? `<div style="margin-top:8px"><a class="kh-url-btn kh-url-live" href="${esc(d.url)}" target="_blank" rel="noopener">${d.video ? '📹 ' + esc(t('Join Video Call')) : '📞 ' + esc(t('Join Voice Call'))}</a></div>` : ''}
+      ${d.url && /^https:\/\//i.test(d.url) ? `<div style="margin-top:8px"><a class="kh-url-btn kh-url-live" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${d.video ? '📹 ' + esc(t('Join Video Call')) : '📞 ' + esc(t('Join Voice Call'))}</a></div>` : ''}
     </div>`;
   } else if (d.k === 'locked') {
     body = `<div class="kh-c-del">🔒 ${esc(t('Encrypted with an older key'))}</div>`;
@@ -404,10 +404,14 @@ views.chat = () => {
       });
       // Scroll to target search/reply message OR bottom on fresh render
       if (feed) {
-        // Clicking any <a> button (Open Google Maps, Live Link, Call, Join Call) opens the link directly without opening the message menu
+        // Clicking any nested <a> or <button> inside a bubble (Polls, Voice Play, Download, Open Maps, Open SOS) should NOT trigger cMsgMenu
         feed.addEventListener('click', (ev) => {
-          if (ev.target.closest?.('a[href]')) ev.stopPropagation();
-        });
+          if (ev.target.closest?.('a[href]')) { ev.stopPropagation(); return; }
+          const innerBtn = ev.target.closest?.('button[data-a]');
+          if (innerBtn && innerBtn.dataset.a !== 'cMsgMenu') {
+            ev.stopPropagation();
+          }
+        }, true);
         if (rt.scrollTarget || activeSearchId) {
           const tid = rt.scrollTarget || activeSearchId;
           rt.scrollTarget = null;
@@ -608,9 +612,16 @@ Object.assign(A, {
   },
   cDraftLive: () => {
     const val = F('c_txt', '');
+    const prevHad = !!rt._draftHasText;
+    const nowHas = val.trim().length > 0;
+    const prevMent = !!rt._draftMent;
+    const nowMent = /(?:^|\s)@[A-Za-z0-9_]*$/.test(val);
+    rt._draftHasText = nowHas;
+    rt._draftMent = nowMent;
     CS.setDraft(rt.thread, val);
-    CS.notifyTyping(rt.thread, val.trim().length > 0);
-    emit();
+    CS.notifyTyping(rt.thread, nowHas);
+    // Only re-render when send/mic button swaps or @mention tray toggles — keeps typing 100% 60fps & preserves focus!
+    if (prevHad !== nowHas || prevMent !== nowMent || nowMent) emit();
   },
   cSendText: async () => {
     const txt = F('c_txt', '').trim();
@@ -945,10 +956,11 @@ Object.assign(A, {
   },
   cCallOpen: () => openSheet('cCall'),
   cStartCall: async (d) => {
+    if (!d.url || !/^https:\/\//i.test(d.url)) return;
     const isVid = d.video === '1';
     closeSheet();
     await CS.sendToThread(rt.thread, { k: 'call', video: isVid, label: isVid ? t('Family Video Call') : t('Family Voice Call'), url: d.url });
-    window.open(d.url, '_blank', 'noopener');
+    window.open(d.url, '_blank', 'noopener,noreferrer');
   },
   cInfoOpen: () => {
     setF('ci_tab', 'info');
@@ -967,3 +979,7 @@ Object.assign(A, {
     toast(t('Chat transcript downloaded'));
   },
 });
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', () => { if (rt.recOn && !(location.hash || '').startsWith('#/chat')) A.cRecCancel(); });
+}

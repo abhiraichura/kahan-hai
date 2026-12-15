@@ -9,6 +9,16 @@ import './views/care.js'; import './views/care_finance.js'; import './views/care
 import './views/care_misc.js'; import './views/care_pets.js'; import './views/care_baby.js'; import './views/care_pulse.js'; import './views/care_autopilot.js'; import './views/smart_add.js'; import './views/family_journeys.js';
 import { installLinkButtons, stripUrlsForPreview } from './chat_links.js';
 import { installMotion } from './motion.js';
+import { isCaregiverActive } from './care.js';
+for (const vk of Object.keys(views)) {
+  if (vk === 'caregiver' || vk === 'emergency') continue;
+  const orig = views[vk];
+  if (typeof orig !== 'function') continue;
+  views[vk] = function (...args) {
+    if (isCaregiverActive()) return views.caregiver();
+    return orig.apply(this, args);
+  };
+}
 installLinkButtons();
 installMotion();
 

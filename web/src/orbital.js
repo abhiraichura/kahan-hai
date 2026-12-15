@@ -43,12 +43,21 @@ html, body, #root, .app, .pg {
   -webkit-font-smoothing: antialiased;
 }
 body {
+  background: #F4F3FC !important;
+  position: relative;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transform: translateZ(0);
   background:
     radial-gradient(85% 46% at 50% 0%, #E7E6FF 0%, rgba(231, 230, 255, 0) 72%),
     radial-gradient(75% 44% at 18% 96%, #FCEEE6 0%, rgba(252, 238, 230, 0) 72%),
     radial-gradient(75% 44% at 88% 94%, #F9ECE8 0%, rgba(249, 236, 232, 0) 72%),
-    linear-gradient(180deg, #ECEBFF 0%, #F5F3FC 48%, #FBF5F1 100%) !important;
-  background-attachment: fixed !important;
+    linear-gradient(180deg, #ECEBFF 0%, #F5F3FC 48%, #FBF5F1 100%);
 }
 [data-variant="care"], .v-care, .pg.care {
   background:
@@ -76,11 +85,11 @@ body {
 
 /* ===== Crisp Pure-White Soft Cards ===== */
 .gl {
-  background: rgba(255, 255, 255, 0.94) !important;
-  backdrop-filter: blur(22px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+  background: #FFFFFF !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 0 !important;
-  box-shadow: var(--kh-shadow), inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgba(90, 82, 242, 0.08) !important;
+  box-shadow: var(--kh-shadow), inset 0 0 0 1px rgba(90, 82, 242, 0.08) !important;
 }
 .gl.gs {
   background: #FFFFFF !important;
@@ -269,7 +278,7 @@ nav.nav.kh-nav-morph > button, nav.nav.kh-nav-morph > a,
 .bnav.kh-nav-morph > button, .bnav.kh-nav-morph > a {
   position: relative !important;
   z-index: 1 !important;
-  flex: 0 1 auto !important;
+  flex: 0 0 auto !important;
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -277,33 +286,27 @@ nav.nav.kh-nav-morph > button, nav.nav.kh-nav-morph > a,
   gap: 0px !important;
   height: 44px !important;
   min-width: 44px !important;
-  padding: 0 11px !important;
+  padding: 0 12px !important;
   margin: 0 !important;
   border: 0 !important;
   border-radius: 999px !important;
   background: transparent !important;
   box-shadow: none !important;
   color: #6B7088 !important;
-  transform: none !important;
-  transition: color 0.24s ease, padding 0.34s cubic-bezier(0.22, 1.18, 0.36, 1), gap 0.30s cubic-bezier(0.22, 1.18, 0.36, 1) !important;
+  transition: color 0.18s ease !important;
 }
 .nav.kh-nav-morph > button svg, .nav.kh-nav-morph > a svg,
 nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
   flex-shrink: 0 !important;
   width: 20px !important;
   height: 20px !important;
-  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
 }
 .nav.kh-nav-morph .kh-nav-lbl {
-  display: inline-block !important;
-  overflow: hidden !important;
+  display: none !important;
   white-space: nowrap !important;
-  max-width: 0px !important;
-  opacity: 0 !important;
   font-size: 13.5px !important;
   font-weight: 800 !important;
   letter-spacing: -0.01em !important;
-  transition: max-width 0.34s cubic-bezier(0.22, 1.18, 0.36, 1), opacity 0.22s ease !important;
 }
 .nav.kh-nav-morph > .kh-nav-active {
   gap: 7px !important;
@@ -312,11 +315,10 @@ nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
   background: transparent !important;
 }
 .nav.kh-nav-morph > .kh-nav-active .kh-nav-lbl {
-  max-width: 78px !important;
-  opacity: 1 !important;
+  display: inline-block !important;
 }
 .nav.kh-nav-morph > .kh-nav-item:active svg {
-  transform: scale(0.86) !important;
+  transform: scale(0.88) !important;
 }
 /* Keep standalone Ask voice orb outside nav styled cleanly */
 .orb {
@@ -990,7 +992,7 @@ nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
   inset: 0;
   width: 40%;
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
-  animation: khBarSheen 2.8s ease-in-out infinite;
+  animation: none;
 }
 
 /* Live typing dots in Family Chat */
@@ -1034,6 +1036,93 @@ nav.nav.kh-nav-morph > button svg, nav.nav.kh-nav-morph > a svg {
 }
 .seg { position: relative; }
 .seg .on { will-change: transform; }
+
+
+/* ===== Daily Planner ("Where we are · What's next") Card on Home ===== */
+.kh-planner-card {
+  display: block;
+  width: calc(100% - 40px);
+  margin: 12px 20px 0;
+  padding: 13px 15px 12px;
+  border: 0;
+  border-radius: 24px;
+  text-align: left;
+  cursor: pointer;
+  background: #FFFFFF;
+  box-shadow: var(--kh-shadow), inset 0 0 0 1px rgba(90, 82, 242, 0.08);
+  transition: transform 0.18s cubic-bezier(.22, 1, .36, 1);
+}
+.kh-planner-card:active { transform: scale(0.985); }
+.kh-day-rail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 11px;
+}
+.kh-day-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--kh-ink3);
+  flex-shrink: 0;
+}
+.kh-day-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: #ECEBFF;
+}
+.kh-day-past {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #A5A1FC, #5A52F2);
+}
+.kh-day-now {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: #5A52F2;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(90, 82, 242, 0.22);
+  z-index: 3;
+}
+.kh-day-dot {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  border: 1.5px solid #FFFFFF;
+  z-index: 2;
+}
+.kh-day-next-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(90, 82, 242, 0.08);
+  font-size: 11.5px;
+  color: var(--kh-ink2);
+  overflow: hidden;
+}
+.kh-day-next-row span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kh-day-next-row b {
+  color: var(--kh-ink);
+  font-weight: 800;
+}
 
 `;
 

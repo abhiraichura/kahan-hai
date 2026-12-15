@@ -245,18 +245,93 @@ export function receivedHistory() {
 // ---------- the day: a timeline made of reminders, plans, arrivals and low stock
 export function dayItems(day = Date.now()) {
   const s = startOfDay(day), e = s + 864e5, items = [];
+  const ds = localDayKey(day);
+  const ym = ds.slice(0, 7);
+  const dlog = S.rec.get('care_dlog_' + ym)?.d?.log?.[ds] || {};
+  const plog = S.rec.get('care_plog_' + ym)?.d?.log?.[ds] || {};
+
+  // 1. Scheduled Medicines for today (chronological, with live Taken/Skipped status)
+  for (const r of S.rec.values()) {
+    if (r.kind !== 'care' || r.d?.mod !== 'med' || r.d.active === false) continue;
+    const m = r.d;
+    if (m.start && ds < m.start) continue;
+    if (m.end && ds > m.end) continue;
+    if (Array.isArray(m.days) && !m.days.includes(new Date(day).getDay())) continue;
+    for (const dose of m.doses || []) {
+      if (!dose?.time) continue;
+      const at = new Date(`${ds}T${dose.time}:00`).getTime();
+      const entry = dlog[`${r.id}@${dose.time}`];
+      items.push({
+        at,
+        k: 'med',
+        who: m.who || r.owner,
+        done: !!entry?.s,
+        doneAt: entry?.at || null,
+        a: `💊 ${m.name}${m.strength ? ' ' + m.strength : ''}`,
+        b: [m.whoName || '', dose.meal ? dose.meal + ' meal' : ''].filter(Boolean).join(' · '),
+        color: '#C44536',
+      });
+    }
+  }
+
+  // 2. Daily Pet Routines for today
+  const petTimeMap = { feed_am: ['08:00', 'Morning meal'], walk_am: ['08:30', 'Morning walk'], water: ['12:00', 'Fresh water'], feed_pm: ['19:30', 'Evening meal'], walk_pm: ['20:00', 'Evening walk'], clean: ['21:00', 'Bowl clean'] };
+  for (const r of S.rec.values()) {
+    if (r.kind !== 'care' || r.d?.mod !== 'pet') continue;
+    const p = r.d;
+    for (const rk of p.routines || []) {
+      const info = petTimeMap[rk];
+      if (!info) continue;
+      const at = new Date(`${ds}T${info[0]}:00`).getTime();
+      const entry = plog[`${r.id}@${rk}`];
+      items.push({
+        at,
+        k: 'pet',
+        who: entry?.by || r.owner,
+        done: !!entry?.at,
+        doneAt: entry?.at || null,
+        a: `🐾 ${p.name} · ${t(info[1])}`,
+        b: t('Pet routine'),
+        color: '#166B58',
+      });
+    }
+  }
+
+  // 3. Quick Reminders & Bills/Finances due today
+  for (const r of S.rec.values()) {
+    if (r.kind !== 'care') continue;
+    const d = r.d || {};
+    if (d.mod === 'misc' && d.date === ds) {
+      const at = new Date(`${ds}T${d.time || '09:00'}:00`).getTime();
+      items.push({ at, k: 'misc', who: d.assignedTo || r.owner, done: !!d.done, doneAt: d.doneAt || null, a: `${d.emoji || '🔔'} ${d.title}`, b: t('Quick reminder'), color: '#5A52F2' });
+    } else if ((d.mod === 'bill' || d.mod === 'finance') && d.due === ds && !d.done) {
+      const at = new Date(`${ds}T10:00:00`).getTime();
+      items.push({ at, k: 'bill', who: d.assignedTo || r.owner, done: false, a: `⚡ ${d.name}${d.amount ? ' · ₹' + d.amount : ''}`, b: d.mod === 'finance' ? t('Finance / EMI') : t('Bill due today'), color: '#A86410' });
+    } else if (d.mod === 'todo' && d.date === ds) {
+      const at = new Date(`${ds}T${d.time || '09:30'}:00`).getTime();
+      items.push({ at, k: 'todo', who: r.owner, done: !!d.done, a: `✓ ${d.title}`, b: t('To-do'), color: '#5A52F2' });
+    }
+  }
+
+  // 4. Standalone Reminders (excluding duplicates already covered by med/misc/todo/bill/infoOnly)
   for (const r of reminders()) {
     if (r.d?.infoOnly || r.meta?.infoOnly || r.d?.journeyId || String(r.id || '').startsWith('crem_jrn_')) continue;
+    if (r.d?.medId || r.d?.miscId || r.d?.todoId || r.d?.billId || r.d?.finId) continue;
     const t0 = r.firedAt && r.firedAt >= s && r.firedAt < e ? r.firedAt : r.due && r.due >= s && r.due < e ? r.due : null;
     if (!t0) continue;
     const toMe = r.to === S.me.id, cDone = careDoneStateForReminder(r), ack = (ackOf(r) && ackOf(r) >= s ? ackOf(r) : null) || (cDone && cDone.at >= s ? cDone.at : null);
     items.push({ at: t0, k: 'reminder', who: toMe ? r.owner : r.to, done: !!ack, doneAt: ack, a: toMe ? r.d.text : t('Reminder for {n}', { n: firstName(r.to) }), b: toMe ? t('From {n}', { n: firstName(r.owner) }) : r.d.text, rec: r });
   }
+
+  // 5. Memory Bank Plans & Lent Returns
   for (const m of memories()) {
     if (m.d.type === 'place' && m.d.planAt >= s && m.d.planAt < e) items.push({ at: m.d.planAt, k: 'plan', who: m.owner, done: m.d.status === 'went', a: m.d.title, b: m.d.status === 'went' ? t('You went') : t('Planned by {n}', { n: firstName(m.owner) }), rec: m });
     if (m.d.type === 'lent' && m.d.returnBy >= s && m.d.returnBy < e && !m.d.returned) items.push({ at: m.d.returnBy, k: 'lent', who: m.owner, a: t('Ask for {x} back', { x: m.d.title }), b: m.d.to ? t('With {n}', { n: m.d.to }) : '', rec: m });
   }
+
+  // 6. Family Arrivals today
   const dk = dayKey(day);
   for (const v of S.visits.filter((x) => x.day === dk && x.u !== S.me.id)) for (const sg of v.segs || []) if (sg.p && sg.a >= s && sg.a < e && sg.k !== 'home') items.push({ at: sg.a, k: 'arrive', who: v.u, done: true, a: t('{n} reached {p}', { n: firstName(v.u), p: sg.p }), b: '' });
+
   return items.sort((a, b) => a.at - b.at);
 }

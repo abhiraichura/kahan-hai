@@ -496,8 +496,8 @@ Object.assign(A, {
     }
   },
   cgExitOpen: () => { setF('cge_pin', ''); openSheet('cgExit'); },
-  cgExitGo: () => {
-    if (C.exitCaregiverPass(F('cge_pin', ''))) {
+  cgExitGo: async () => {
+    if (await C.exitCaregiverPass(F('cge_pin', ''))) {
       closeSheet();
       toast(t('Full app unlocked'));
       go('home', true);

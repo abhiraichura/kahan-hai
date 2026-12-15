@@ -131,7 +131,8 @@ export async function listRecords(c) {
 
 async function readableRecord(env, hid, id, uid) {
   const r = await env.DB.prepare('SELECT * FROM records WHERE home_id = ? AND id = ? AND deleted = 0').bind(hid, id).first();
-  if (!r) throw new HttpError(404, 'Not found'); return r;
+  if (!r || (uid && !canRead(r, uid))) throw new HttpError(404, 'Not found');
+  return r;
 }
 function isFamilyReminder(r, meta) {
   return r.aud === 'home' || (typeof meta.to_users === 'string' && meta.to_users.trim().length > 0);
@@ -144,7 +145,7 @@ function canActOnReminder(r, meta, uid) {
 export async function ack(c) {
   const { env, user } = c, hid = c.params.h; await getMember(env, hid, user.id);
   let b = {}; try { b = await readJson(c.req); } catch {}
-  const r = await readableRecord(env, hid, c.params.id);
+  const r = await readableRecord(env, hid, c.params.id, user.id);
   let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
   if (!canActOnReminder(r, meta, user.id)) throw new HttpError(403, 'This reminder is for someone else');
   delete meta.snoozedUntil;
@@ -183,7 +184,7 @@ export async function ack(c) {
 }
 export async function snooze(c) {
   const { env, user } = c, hid = c.params.h, b = await readJson(c.req); await getMember(env, hid, user.id);
-  const r = await readableRecord(env, hid, c.params.id);
+  const r = await readableRecord(env, hid, c.params.id, user.id);
   let meta = {}; try { meta = r.meta ? JSON.parse(r.meta) : {}; } catch {}
   if (!canActOnReminder(r, meta, user.id)) throw new HttpError(403, 'This reminder is for someone else');
   const t = now(), rev = await nextSeq(env, hid);

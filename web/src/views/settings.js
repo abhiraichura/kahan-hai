@@ -71,7 +71,11 @@ Object.assign(A, {
     else toast(t('Could not deliver ({s}). Toggle notifications off and on again.', { s: r.results?.[0]?.status || 'no device' }));
   },
   exportData: () => {
-    const out = { exported: new Date().toISOString(), home: homeName(), people: S.members.filter((m) => m.status === 'active').map((m) => m.name), rooms: D.rooms().map((r) => r.d), things: D.things().map((x) => ({ ...x.d, where: D.whereIs(x) })), memories: D.memories().map((x) => x.d), reminders: D.reminders().map((x) => ({ ...x.d, due: x.due, to: x.to })) };
+    // Export all household data EXCEPT PIN-locked Document Vault entries (strictly isolated!)
+    const careExport = [...S.rec.values()]
+      .filter((r) => r.kind === 'care' && r.d?.mod !== 'vault_entry' && r.d?.mod !== 'vault_lock' && r.d?.mod !== 'cg_pass')
+      .map((r) => ({ id: r.id, mod: r.d?.mod, ...r.d }));
+    const out = { exported: new Date().toISOString(), app: 'Loci', home: homeName(), people: S.members.filter((m) => m.status === 'active').map((m) => m.name), rooms: D.rooms().map((r) => r.d), things: D.things().map((x) => ({ ...x.d, where: D.whereIs(x) })), memories: D.memories().map((x) => x.d), reminders: D.reminders().map((x) => ({ ...x.d, due: x.due, to: x.to })), care: careExport };
     saveFile(`loci-${dayKey()}.json`, JSON.stringify(out, null, 2)); toast(t('Downloaded'));
   },
   askSignOut: () => openSheet('confirm', { title: t('Sign out?'), sub: t('To open your things again you will need your phone number and your recovery code.'), act: 'doSignOut', label: t('Sign out') }),
