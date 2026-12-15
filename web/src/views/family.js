@@ -9,6 +9,7 @@ import * as D from '../data.js';
 import * as L from '../loc.js';
 import * as C from '../care.js';
 import * as J from '../journey.js';
+import * as LF from '../life.js';
 import { renderJourneysTab } from './family_journeys.js';
 
 const ROLE = () => ({ owner: t('Owner'), adult: t('Adult'), child: t('Child'), elder: t('Elder') });
@@ -35,8 +36,10 @@ function statusOf(m) {
 }
 
 views.family = () => {
-  const ftab = F('fam_tab', 'journeys');
-  const actJourneys = J.activeJourneys();
+  const showJourneys = LF.isModOn('journeys');
+  const rawTab = F('fam_tab', showJourneys ? 'journeys' : 'people');
+  const ftab = (!showJourneys && rawTab === 'journeys') ? 'people' : rawTab;
+  const actJourneys = showJourneys ? J.activeJourneys() : [];
   const ms = activeMembers(), pl = L.places(), home = pl.find((x) => x.d.kind === 'home'), mine = S.live.get(S.me.id);
   const center = home?.d || mine || ms.map((m) => S.live.get(m.id)).find(Boolean) || null;
   const sharing = S.prefs.share;
@@ -167,7 +170,7 @@ views.family = () => {
           ${headerRight}
         </div>
       </div>`
-      + `<div class="px" style="margin-top:12px">${seg('fam_tab', [['journeys', actJourneys.length ? `${t('Journeys')} (${actJourneys.length})` : t('Journeys')], ['people', t('People')], ['map', activeLocRems.length ? `${t('Live Map')} (${activeLocRems.length})` : t('Live Map')], ['history', t('History')]], 'journeys')}</div>`
+      + `<div class="px" style="margin-top:12px">${seg('fam_tab', [...(showJourneys ? [['journeys', actJourneys.length ? `${t('Journeys')} (${actJourneys.length})` : t('Journeys')]] : []), ['people', t('People')], ['map', activeLocRems.length ? `${t('Live Map')} (${activeLocRems.length})` : t('Live Map')], ['history', t('History')]], showJourneys ? 'journeys' : 'people')}</div>`
       + tabBody,
     mounted: (el) => {
       const box = el.querySelector('#kh_live_map');

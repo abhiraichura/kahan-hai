@@ -1,4 +1,4 @@
-// Care Hub: Soft Daylight Editorial Dashboard (matches Soft_look_three_screens.png).
+// Care Hub: Soft Daylight Editorial Dashboard with Modular "Turn on what you need" visibility + Life Suite.
 import { emit } from '../state.js';
 import { A, views, F, setF, icon, pill } from '../ui.js';
 import { t } from '../i18n.js';
@@ -6,6 +6,7 @@ import { esc } from '../util.js';
 import * as D from '../data.js';
 import * as C from '../care.js';
 import * as B from '../brain.js';
+import * as LF from '../life.js';
 import { renderDynamicIslandPill } from '../live_activity.js';
 
 views.care = () => {
@@ -38,25 +39,33 @@ views.care = () => {
       ? t('Week {w} · {n}d left', { w: bProg.week, n: Math.max(0, bProg.daysLeft) })
       : t('Pregnancy, kicks, feeds & vaccines');
 
-  // Calm human headline (same editorial style as Home)
+  // Section 4 Life Suite live metrics
+  const projs = LF.projectsList().filter((x) => !x.archived);
+  const hbs = LF.habitsList(), hbDone = hbs.filter((h) => LF.habitDoneOn(h.id)).length;
+  const wars = LF.warrantiesList(), warSoon = wars.filter((w) => w.daysLeft != null && w.daysLeft <= 30).length;
+  const spBal = LF.computeSplitBalances();
+  const calMo = LF.calendarEventsForMonth();
+  const vehs = LF.vehiclesList();
+  const lents = LF.lentList().filter((x) => !x.settled);
+
   const summaryBits = [
-    dosesLeft ? t('{n} doses left', { n: dosesLeft }) : '',
-    finSum.dueThisMonth ? t('{x} due', { x: C.money(finSum.dueThisMonth) }) : '',
-    outLeft.length ? t('{n} errands', { n: outLeft.length }) : '',
+    LF.isModOn('meds') && dosesLeft ? t('{n} doses left', { n: dosesLeft }) : '',
+    LF.isModOn('finances') && finSum.dueThisMonth ? t('{x} due', { x: C.money(finSum.dueThisMonth) }) : '',
+    LF.isModOn('errands') && outLeft.length ? t('{n} errands', { n: outLeft.length }) : '',
   ].filter(Boolean);
   const careSubtitle = summaryBits.length ? summaryBits.join(' · ') : t('Everything at home is running smoothly');
 
-  // Soft Pastel Quick-Status Pills (matching Screen 1: rose, mint, amber, lav)
   const softPills = [
-    { to: 'meds', tone: 'rose', ic: 'pill', label: medNext ? `${medNext.med.name} ${medNext.time}` : (dosesLeft ? t('{n} doses left', { n: dosesLeft }) : t('Meds done')) },
-    { to: 'errands', tone: 'mint', ic: 'bag', label: outLeft.length ? t('{n} errands', { n: outLeft.length }) : t('Errands clear') },
-    { to: 'finances', tone: 'amber', ic: 'wallet', label: finSum.dueThisMonth ? `${C.money(finSum.dueThisMonth)} ${t('due')}` : t('EMIs clear') },
-    { to: 'misc', tone: 'lav', ic: 'bell', label: miscOpen.length ? t('{n} quick', { n: miscOpen.length }) : t('+ Quick') },
-    ...(pets.length ? [{ to: 'pets', tone: 'mint', ic: 'heart', label: petLeft ? t('{n} pet tasks', { n: petLeft }) : t('Pets fed') }] : []),
-  ];
-  const pillStrip = `<div class="kh-soft-pills">${softPills.map((p) => `<button type="button" class="kh-soft-pill ${p.tone}" data-a="goto" data-to="${p.to}">${icon(p.ic, 14, 2.2)}<span>${esc(p.label)}</span></button>`).join('')}</div>`;
+    LF.isModOn('meds') ? { to: 'meds', tone: 'rose', ic: 'pill', label: medNext ? `${medNext.med.name} ${medNext.time}` : (dosesLeft ? t('{n} doses left', { n: dosesLeft }) : t('Meds done')) } : null,
+    LF.isModOn('calendar') ? { to: 'calendar', tone: 'lav', ic: 'cal', label: calMo.conflicts.length ? t('{n} busy days', { n: calMo.conflicts.length }) : t('Calendar') } : null,
+    LF.isModOn('errands') ? { to: 'errands', tone: 'mint', ic: 'bag', label: outLeft.length ? t('{n} errands', { n: outLeft.length }) : t('Errands clear') } : null,
+    LF.isModOn('finances') ? { to: 'finances', tone: 'amber', ic: 'wallet', label: finSum.dueThisMonth ? `${C.money(finSum.dueThisMonth)} ${t('due')}` : t('EMIs clear') } : null,
+    LF.isModOn('habits') && hbs.length ? { to: 'habits', tone: 'mint', ic: 'star', label: `${hbDone}/${hbs.length} ${t('habits')}` } : null,
+  ].filter(Boolean);
+  const pillStrip = softPills.length
+    ? `<div class="kh-soft-pills">${softPills.map((p) => `<button type="button" class="kh-soft-pill ${p.tone}" data-a="goto" data-to="${p.to}">${icon(p.ic, 14, 2.2)}<span>${esc(p.label)}</span></button>`).join('')}</div>`
+    : '';
 
-  // Clean White Home Harmony Banner
   const pulseBanner = `<button type="button" data-a="goto" data-to="pulse" class="kh-hero ${pulse.harmony >= 75 ? 'kh-hero-green' : 'kh-hero-lav'}" style="width:calc(100% - 44px);text-align:left;border:0;display:block;cursor:pointer">
     <div class="row2" style="align-items:center">
       <div style="min-width:0;flex:1">
@@ -73,44 +82,52 @@ views.care = () => {
       k: 'daily',
       title: t('Daily life'),
       cards: [
-        { to: 'meds', ic: 'pill', tone: 'rose', title: t('Medicines'), sub: medLow ? t('{n} running low', { n: medLow }) : medNext ? `${medNext.med.name} · ${medNext.time}` : doses.length ? t('All taken today') : t('Doses & health card'), badge: medLow + doses.filter((x) => !x.state && x.at < Date.now() - 30 * 60e3).length },
-        { to: 'misc', ic: 'bell', tone: 'lav', title: t('Quick reminders'), sub: miscOpen.length ? `${miscOpen[0].emoji || '🔔'} ${miscOpen[0].title}` : t('Anything else · misc & pinned'), badge: miscOpen.length },
-        { to: 'errands', ic: 'bag', tone: 'teal', title: t('Heading out'), sub: outOn ? t('Live · {n} left', { n: outLeft.length }) : outLeft.length ? t('{n} to get or do', { n: outLeft.length }) : t('Errands & auto-nudge'), badge: outLeft.filter((x) => x.urgency === 3).length },
-        { to: 'groceries', ic: 'cart', tone: 'green', title: t('Groceries & deliveries'), sub: [gAna.curTotal ? C.money(gAna.curTotal) : '', soonFood ? t('{n} expiring', { n: soonFood }) : '', dlv.length ? t('{n} daily', { n: dlv.length }) : ''].filter(Boolean).join(' · ') || t('Deliveries, expiry & spend'), badge: soonFood },
-        { to: 'meals', ic: 'food', tone: 'green', title: t('Meals'), sub: dishPick ? `${t('Today')}: ${C.dishById(dishPick)?.name || ''}` : t('Menu & recipes'), badge: 0 },
+        { mod: 'meds', to: 'meds', ic: 'pill', tone: 'rose', title: t('Medicines'), sub: medLow ? t('{n} running low', { n: medLow }) : medNext ? `${medNext.med.name} · ${medNext.time}` : doses.length ? t('All taken today') : t('Doses & health card'), badge: medLow + doses.filter((x) => !x.state && x.at < Date.now() - 30 * 60e3).length },
+        { mod: 'misc', to: 'misc', ic: 'bell', tone: 'lav', title: t('Quick reminders'), sub: miscOpen.length ? `${miscOpen[0].emoji || '🔔'} ${miscOpen[0].title}` : t('Anything else · misc & pinned'), badge: miscOpen.length },
+        { mod: 'errands', to: 'errands', ic: 'bag', tone: 'teal', title: t('Heading out'), sub: outOn ? t('Live · {n} left', { n: outLeft.length }) : outLeft.length ? t('{n} to get or do', { n: outLeft.length }) : t('Errands & auto-nudge'), badge: outLeft.filter((x) => x.urgency === 3).length },
+        { mod: 'groceries', to: 'groceries', ic: 'cart', tone: 'green', title: t('Groceries & deliveries'), sub: [gAna.curTotal ? C.money(gAna.curTotal) : '', soonFood ? t('{n} expiring', { n: soonFood }) : '', dlv.length ? t('{n} daily', { n: dlv.length }) : ''].filter(Boolean).join(' · ') || t('Deliveries, expiry & spend'), badge: soonFood },
+        { mod: 'meals', to: 'meals', ic: 'food', tone: 'green', title: t('Meals'), sub: dishPick ? `${t('Today')}: ${C.dishById(dishPick)?.name || ''}` : t('Menu & recipes'), badge: 0 },
+        { mod: 'calendar', to: 'calendar', ic: 'cal', tone: 'lav', title: t('Family calendar'), sub: calMo.conflicts.length ? t('{n} busy/clashing days', { n: calMo.conflicts.length }) : t('All bills, doctors & dates'), badge: calMo.conflicts.length },
         { to: 'autopilot', ic: 'spark', tone: 'lav', title: t('Home Autopilot'), sub: B.computeNextSteps()[0]?.title || t('Next steps, meal rescue & cashflow'), badge: B.computeNextSteps().length },
         { to: 'pulse', ic: 'star', tone: 'green', title: t('Home Pulse'), sub: t('{h}% harmony · 🔥 {s}d streak', { h: pulse.harmony, s: pulse.streak }), badge: 0 },
       ],
     },
     {
       k: 'life',
-      title: t('Family & life care'),
+      title: t('Life, goals & play'),
       cards: [
-        { to: 'pets', ic: 'heart', tone: 'teal', title: t('Pet care'), sub: pets.length ? `${pets.map((p) => p.name).join(', ')} · ${petLeft ? t('{n} left', { n: petLeft }) : t('All set')}` : t('Meals, walks, vaccines & vet'), badge: petLeft },
-        { to: 'baby', ic: 'star', tone: 'rose', title: t('Maternity & baby'), sub: babySub, badge: 0 },
-        { to: 'memory', ic: 'mark', tone: 'lav', title: t('Memory Bank'), sub: memCount ? t('{n} saved', { n: memCount }) : t('Places, dishes & lent'), badge: D.needsMyYes().length + D.didYouGo().length },
-        { to: 'festivals', ic: 'lamp', tone: 'amber', title: t('Festivals'), sub: nextFest ? `${nextFest.f.n} · ${C.relDate(nextFest.ds)}` : t('Indian calendar'), badge: 0 },
+        { mod: 'projects', to: 'projects', ic: 'file', tone: 'lav', title: t('Mini projects'), sub: projs.length ? t('{n} active projects', { n: projs.length }) : t('Budgets, steps & checklists'), badge: projs.length },
+        { mod: 'habits', to: 'habits', ic: 'star', tone: 'green', title: t('Habits'), sub: hbs.length ? t('{a}/{b} done today', { a: hbDone, b: hbs.length }) : t('Daily personal & family streaks'), badge: Math.max(0, hbs.length - hbDone) },
+        { mod: 'games', to: 'games', ic: 'spark', tone: 'amber', title: t('Family games'), sub: t('Daily Word, Prompt & Tic-Tac-Toe'), badge: 0 },
+        { mod: 'pets', to: 'pets', ic: 'heart', tone: 'teal', title: t('Pet care'), sub: pets.length ? `${pets.map((p) => p.name).join(', ')} · ${petLeft ? t('{n} left', { n: petLeft }) : t('All set')}` : t('Meals, walks, vaccines & vet'), badge: petLeft },
+        { mod: 'baby', to: 'baby', ic: 'star', tone: 'rose', title: t('Maternity & baby'), sub: babySub, badge: 0 },
+        { mod: 'memory', to: 'memory', ic: 'mark', tone: 'lav', title: t('Memory Bank'), sub: memCount ? t('{n} saved', { n: memCount }) : t('Places, dishes & lent'), badge: D.needsMyYes().length + D.didYouGo().length },
+        { mod: 'festivals', to: 'festivals', ic: 'lamp', tone: 'amber', title: t('Festivals'), sub: nextFest ? `${nextFest.f.n} · ${C.relDate(nextFest.ds)}` : t('Indian calendar'), badge: 0 },
       ],
     },
     {
       k: 'money',
-      title: t('Money & docs'),
+      title: t('Money, docs & assets'),
       cards: [
-        { to: 'finances', ic: 'wallet', tone: 'amber', title: t('Finances & EMIs'), sub: finSum.dueThisMonth ? t('{x} due', { x: C.money(finSum.dueThisMonth) }) : finSum.all.length ? t('All paid this month') : t('Cards, loans & SIP'), badge: finOver },
-        { to: 'bills', ic: 'card', tone: 'amber', title: t('Bills & to-dos'), sub: openBills[0] ? `${openBills[0].name} · ${C.relDate(openBills[0].due)}` : t('Bills, dates & to-dos'), badge: billOver },
-        { to: 'staff', ic: 'people', tone: 'teal', title: t('Helpers & salary'), sub: !C.staffList().length ? t('Attendance & salary') : stUn ? t('{n} to mark today', { n: stUn }) : stTot.due > 0 ? t('{amt} due', { amt: C.money(stTot.due) }) : t('All up to date'), badge: stUn },
-        { to: 'vault', ic: 'lock', tone: 'rose', title: t('Document vault'), sub: !vLock ? t('PIN-locked IDs') : ve.length ? t('{n} documents', { n: ve.length }) : t('Ready, empty'), badge: vAtt },
+        { mod: 'finances', to: 'finances', ic: 'wallet', tone: 'amber', title: t('Finances & EMIs'), sub: finSum.dueThisMonth ? t('{x} due', { x: C.money(finSum.dueThisMonth) }) : finSum.all.length ? t('All paid this month') : t('Cards, loans & SIP'), badge: finOver },
+        { mod: 'bills', to: 'bills', ic: 'card', tone: 'amber', title: t('Bills & to-dos'), sub: openBills[0] ? `${openBills[0].name} · ${C.relDate(openBills[0].due)}` : t('Bills, dates & to-dos'), badge: billOver },
+        { mod: 'splits', to: 'splits', ic: 'people', tone: 'green', title: t('Split & settle'), sub: spBal.transfers.length ? t('{n} to settle', { n: spBal.transfers.length }) : t('Household shared ledger'), badge: spBal.transfers.length },
+        { mod: 'lent', to: 'lent', ic: 'repeat', tone: 'amber', title: t('Borrowed & lent'), sub: lents.length ? t('{n} open entries', { n: lents.length }) : t('Money & items with nudges'), badge: lents.length },
+        { mod: 'warranty', to: 'warranty', ic: 'lockc', tone: 'lav', title: t('Warranties & AMC'), sub: warSoon ? t('{n} expiring soon', { n: warSoon }) : wars.length ? t('{n} protected', { n: wars.length }) : t('Receipts & 15-day alerts'), badge: warSoon },
+        { mod: 'staff', to: 'staff', ic: 'people', tone: 'teal', title: t('Helpers & salary'), sub: !C.staffList().length ? t('Attendance & salary') : stUn ? t('{n} to mark today', { n: stUn }) : stTot.due > 0 ? t('{amt} due', { amt: C.money(stTot.due) }) : t('All up to date'), badge: stUn },
+        { mod: 'vault', to: 'vault', ic: 'lock', tone: 'rose', title: t('Document vault'), sub: !vLock ? t('PIN-locked IDs') : ve.length ? t('{n} documents', { n: ve.length }) : t('Ready, empty'), badge: vAtt },
       ],
     },
     {
       k: 'home',
-      title: t('Home upkeep'),
+      title: t('Home & vehicles'),
       cards: [
-        { to: 'upkeep', ic: 'wrench', tone: 'amber', title: t('Home upkeep'), sub: upG.overdue.length ? t('{n} overdue', { n: upG.overdue.length }) : upG.month[0] ? `${upG.month[0].name} · ${C.relDate(upG.month[0].next)}` : t('AC, RO, car & service'), badge: upG.overdue.length },
-        { to: 'shopping', ic: 'cart', tone: 'teal', title: t('Shopping list'), sub: shopN ? t('{n} items to buy', { n: shopN }) : t('Low stock & quick add'), badge: shopN > 0 ? shopN : 0 },
+        { mod: 'vehicles', to: 'vehicles', ic: 'nav', tone: 'teal', title: t('Vehicles & fuel'), sub: vehs.length ? vehs.map((v) => v.name).join(', ') : t('Mileage, PUC, insurance & parking'), badge: 0 },
+        { mod: 'upkeep', to: 'upkeep', ic: 'wrench', tone: 'amber', title: t('Home upkeep'), sub: upG.overdue.length ? t('{n} overdue', { n: upG.overdue.length }) : upG.month[0] ? `${upG.month[0].name} · ${C.relDate(upG.month[0].next)}` : t('AC, RO, car & service'), badge: upG.overdue.length },
+        { mod: 'errands', to: 'shopping', ic: 'cart', tone: 'teal', title: t('Shopping list'), sub: shopN ? t('{n} items to buy', { n: shopN }) : t('Low stock & quick add'), badge: shopN > 0 ? shopN : 0 },
       ],
     },
-  ];
+  ].map((g) => ({ ...g, cards: g.cards.filter((c) => !c.mod || LF.isModOn(c.mod)) })).filter((g) => g.cards.length > 0);
 
   const renderCard = (c) => `<button class="fcard gl kh-bento-${c.tone}" data-a="goto" data-to="${c.to}" type="button"><span class="ib ${c.tone}">${icon(c.ic, 20, 1.9)}</span>${c.badge ? `<b class="fb">${c.badge}</b>` : ''}<span class="ft">${esc(c.title)}</span><span class="fs">${esc(c.sub)}</span></button>`;
 
@@ -124,6 +141,7 @@ views.care = () => {
 
   const utilRow = (ico, title, sub, to, right = '') => `<button class="row2" data-a="goto" data-to="${to}" type="button" style="width:100%;padding:11px 0;text-align:left"><div class="row" style="gap:12px;min-width:0;flex:1"><span class="ib lav" style="width:34px;height:34px;border-radius:12px">${icon(ico, 17, 1.9)}</span><div style="min-width:0"><div class="t2" style="font-size:15px">${esc(title)}</div><div class="cp">${esc(sub)}</div></div></div>${right || icon('chev', 16, 2)}</button>`;
   const hr = '<div class="hr" style="margin:0"></div>';
+  const hiddenCnt = (LF.modulesDoc().hidden || []).length;
   const utilsCard = (flt === 'all' || flt === 'home')
     ? `<div class="sec"><div class="t2">${esc(t('House checks'))}</div></div>
       <div class="gl card" style="margin:0 22px;padding:4px 15px">
@@ -138,10 +156,11 @@ views.care = () => {
         ${utilRow('file', t('Handover card'), t('Helpers, medicines, bills & key places on one page'), 'handover')}
         ${hr}
         ${utilRow('search', t('Still there?'), stale ? t('{n} things untouched for 90+ days', { n: stale }) : t('All items checked recently'), 'stillthere')}
-      </div>`
+      </div>
+      <div class="px" style="margin-top:12px"><button class="btn g w s" data-a="goto" data-to="settings" type="button">${icon('gear', 15, 2)} ${esc(hiddenCnt ? t('Turn on more modules ({n} hidden)', { n: hiddenCnt }) : t('Customize visible modules for family'))}</button></div>`
     : '';
 
-  const filterBar = `<div class="px scroll-x" style="margin-top:12px">${[['all', t('All')], ['daily', t('Daily')], ['life', t('Pets & Baby')], ['money', t('Money')], ['home', t('Home')]].map(([k, l]) => `<button type="button" class="chip ${flt === k ? 'on' : ''}" data-a="pick" data-k="care_flt" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
+  const filterBar = `<div class="px scroll-x" style="margin-top:12px">${[['all', t('All')], ['daily', t('Daily')], ['life', t('Goals & Play')], ['money', t('Money')], ['home', t('Home')]].map(([k, l]) => `<button type="button" class="chip ${flt === k ? 'on' : ''}" data-a="pick" data-k="care_flt" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
 
   const sosOrIsland = C.sosActive()
     ? `<button type="button" data-a="goto" data-to="emergency" class="kh-sos-bar" style="width:calc(100% - 44px);text-align:left;border:0;display:block;cursor:pointer"><div class="row2"><div><div style="font-size:11px;font-weight:900;color:#C44536;text-transform:uppercase">🚨 ${esc(t('LIVE EMERGENCY SOS ACTIVE'))}</div><div class="t2" style="font-size:15px;margin-top:2px">${esc(C.sosActive().whoName)} · ${esc(t('Tap to open War Room & Map'))}</div></div><span class="pill bad">${esc(t('Open'))}</span></div></button>`

@@ -9,6 +9,7 @@ import * as C from '../care.js';
 import * as L from '../loc.js';
 import * as B from '../brain.js';
 import * as J from '../journey.js';
+import * as LF from '../life.js';
 import { renderSwiggyLiveDeck, renderDynamicIslandPill, syncNativeLiveActivity, getActiveLiveCards } from '../live_activity.js';
 import { pushState, enablePush } from '../push.js';
 let homePush = ''; let homePushAt = 0;
@@ -171,7 +172,7 @@ function softHomeModel(att, orbMembers) {
 
   // 2. Pastel Quick-Status Pills ("💊 Dadi's tablet 8 pm", "☰ 2 tasks", "🛒 Milk low")
   const pills = [];
-  if (nextDose) {
+  if (nextDose && LF.isModOn('meds')) {
     const who = C.medWhoName(nextDose.med);
     pills.push({ tone: 'rose', ic: 'pill', label: `${who}’s ${nextDose.med.name} ${nextDose.time}`, to: 'meds' });
   }
@@ -182,9 +183,9 @@ function softHomeModel(att, orbMembers) {
     act: att.length ? 'openBell' : 'goto',
     to: 'autopilot',
   });
-  if (lowThings.length) {
+  if (lowThings.length && LF.isModOn('errands')) {
     pills.push({ tone: 'amber', ic: 'cart', label: t('{x} low', { x: lowThings[0].d.name }), to: 'errands' });
-  } else if (outLeft.length) {
+  } else if (outLeft.length && LF.isModOn('errands')) {
     pills.push({ tone: 'amber', ic: 'bag', label: t('{n} to buy', { n: outLeft.length }), to: 'errands' });
   } else {
     const miscCnt = C.miscList().filter((x) => !x.done).length;

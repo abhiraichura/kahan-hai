@@ -1763,7 +1763,9 @@ export function computeHomePulse(today = todayStr()) {
     const babyCount = (babyLogDoc(ds).items || []).length;
     const errList = i === 0 ? outingList(today) : [];
     const errGot = errList.filter((x) => x.got).length;
-    const wins = medDone + petDone + acksDay + miscDoneDay + errGot + (babyCount > 0 ? Math.min(3, babyCount) : 0);
+    const hDay = careById('care_hlog_' + ymOf(ds))?.d?.log?.[ds] || {};
+    const habitDoneDay = Object.values(hDay).filter((v) => Array.isArray(v) ? v.length > 0 : !!v).length;
+    const wins = medDone + petDone + acksDay + miscDoneDay + errGot + habitDoneDay + (babyCount > 0 ? Math.min(3, babyCount) : 0);
     const scheduled = medTotal + petTotal + errList.length;
     const doneScheduled = medDone + petDone + errGot;
     const pct = scheduled > 0 ? Math.min(100, Math.round((doneScheduled / scheduled) * 100)) : (wins > 0 ? 100 : 0);

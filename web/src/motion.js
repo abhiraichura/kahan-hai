@@ -10,7 +10,7 @@ const SPRING = 'cubic-bezier(0.22, 1.12, 0.36, 1)';
 const SPRING_SNAPPY = 'cubic-bezier(0.2, 1.08, 0.34, 1)';
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-const TAB_KEYS = ['fam_tab', 'care_flt', 'md_tab', 'md_scope', 'bl_tab', 'gd_tab', 'pt_tab', 'bb_mode', 'bb_sub', 'jt_tab', 'ap_tab', 'fin_flt', 'ms_flt', 'er_grp', 'ci_tab'];
+const TAB_KEYS = ['fam_tab', 'care_flt', 'md_tab', 'md_scope', 'bl_tab', 'gd_tab', 'pt_tab', 'bb_mode', 'bb_sub', 'jt_tab', 'ap_tab', 'fin_flt', 'ms_flt', 'er_grp', 'ci_tab', 'gm_tab', 'ln_flt'];
 
 const NAV_THEMES = {
   home:   { idx: 0, bg: '#EBF1FF', fg: '#4D6BF5', border: 'rgba(77, 107, 245, 0.22)',  label: 'Home' },
@@ -27,6 +27,7 @@ const ROUTE_TO_TAB = {
   upkeep: 'care', vault: 'care', festivals: 'care', shopping: 'care', staff: 'care',
   misc: 'care', pets: 'care', baby: 'care', pulse: 'care', autopilot: 'care',
   scenes: 'care', emergency: 'care', caregiver: 'care', leave: 'care', handover: 'care', stillthere: 'care', memory: 'care',
+  projects: 'care', habits: 'care', games: 'care', calendar: 'care', warranty: 'care', splits: 'care', vehicles: 'care', lent: 'care',
   ask: 'find', thing: 'find', room: 'find',
   chat: 'chat',
   family: 'family', journey: 'family', elderJourney: 'family', remind: 'family',

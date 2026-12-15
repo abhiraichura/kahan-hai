@@ -170,7 +170,7 @@ export async function loadInfo() {
   const out = [];
   for (const m of info.members) {
     let prof = {}; if (m.profile_ct) { try { prof = await S.kr.openHomeAny(hid, m.profile_ct, 'profile', m.user_id); } catch {} }
-    out.push({ id: m.user_id, role: m.role, status: m.status, needs_key: !!m.needs_key, pub: m.pub, name: prof.name || m.pending_name || t('Someone'), ci: prof.ci ?? hashCi(m.user_id), joined: m.joined_at, pending: m.status === 'pending' });
+    out.push({ id: m.user_id, role: m.role, status: m.status, needs_key: !!m.needs_key, pub: m.pub, name: prof.name || m.pending_name || t('Someone'), ci: prof.ci ?? hashCi(m.user_id), avatar: prof.avatar || '', joined: m.joined_at, pending: m.status === 'pending' });
   }
   S.members = out; S.me = { ...S.me, name: out.find((m) => m.id === S.me.id)?.name }; kv.set('mnames:' + hid, Object.fromEntries(out.map((m) => [m.id, m.name]))).catch(() => {});
   const h = S.homes.find((x) => x.id === hid); if (h) { h.plan = info.home.plan; h.role = info.me.role; h.ver = info.home.ver; }
@@ -406,10 +406,30 @@ export async function removeMember(m) {
   await loadInfo();
   if (r.rotate && m.id !== S.me.id) { const rot = await S.kr.rotate(S.hid, activeMembers().filter((x) => x.pub)); await api('POST', `/api/homes/${S.hid}/rotate`, { ver: rot.ver, keys: rot.keys }); S.kr.addHomeKey(S.hid, rot.ver, rot.raw); await refreshMe(); }
 }
-export async function setMyProfile(name) {
-  await kv.set('name', name); if (!S.hid) return;
-  const me = memberById(S.me.id); const ct = (await S.kr.sealHome(S.hid, { name, ci: me?.ci ?? 0 }, 'profile', S.me.id)).ct;
+export async function setMyProfile(name, avatarOpt) {
+  if (name != null) await kv.set('name', name);
+  if (!S.hid) return;
+  const me = memberById(S.me.id);
+  const finalName = name != null ? name : (me?.name || S.me.name || t('Me'));
+  const finalAvatar = avatarOpt !== undefined ? avatarOpt : (me?.avatar || '');
+  const ct = (await S.kr.sealHome(S.hid, { name: finalName, ci: me?.ci ?? 0, ...(finalAvatar ? { avatar: finalAvatar } : {}) }, 'profile', S.me.id)).ct;
   await api('PUT', `/api/homes/${S.hid}/profile`, { profile_ct: ct }); await loadInfo();
+}
+export async function setMyAvatar(bytes) {
+  if (!S.hid || !bytes) return;
+  const me = memberById(S.me.id);
+  const oldBlob = me?.avatar || '';
+  const bid = await putBlob(bytes, 'home');
+  await setMyProfile(me?.name || S.me.name || t('Me'), bid);
+  if (oldBlob && oldBlob !== bid) delBlob(oldBlob);
+  return bid;
+}
+export async function removeMyAvatar() {
+  if (!S.hid) return;
+  const me = memberById(S.me.id);
+  const oldBlob = me?.avatar || '';
+  await setMyProfile(me?.name || S.me.name || t('Me'), '');
+  if (oldBlob) delBlob(oldBlob);
 }
 export async function renameHome(name) { const ct = (await S.kr.sealHome(S.hid, name, 'name')).ct; await api('PUT', `/api/homes/${S.hid}/name`, { name_ct: ct }); await refreshMe(); }
 
