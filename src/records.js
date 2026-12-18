@@ -1,6 +1,6 @@
 // Sealed records. The server keeps the sealed content (ct), who may read it, and a few plain hints
 // (kind, due time, who to nudge). It never sees names, places, notes or photos.
-import { HttpError, bad, json, readJson, newId, now } from './util.js';
+import { HttpError, bad, json, readJson, newId, now, limit, nextSeq } from './util.js';
 import { getMember, getHome, isManager } from './homes.js';
 import { effectivePlan, PLANS, LIMIT_KEYS, usage } from './plans.js';
 import { notifyHub } from './hubclient.js';
@@ -13,15 +13,14 @@ const ID = /^[\w-]{6,48}$/;
 export const readable = (user) => ({ sql: "(aud = 'home' OR owner_id = ? OR instr(',' || aud || ',', ?) > 0)", args: [user, ',' + user + ','] });
 const canRead = (r, uid) => r.aud === 'home' || r.owner_id === uid || (',' + r.aud + ',').includes(',' + uid + ',');
 
-export async function nextSeq(env, homeId) {
-  return (await env.DB.prepare('INSERT INTO seq(home_id, n) VALUES (?, 1) ON CONFLICT(home_id) DO UPDATE SET n = n + 1 RETURNING n').bind(homeId).first()).n;
-}
+export { nextSeq };
+const activeIds = async (env, homeId) => new Set((await env.DB.prepare("SELECT user_id FROM members WHERE home_id = ? AND status = 'active'").bind(homeId).all()).results.map((r) => r.user_id));
 async function checkAud(env, homeId, aud, uid) {
   aud = String(aud || 'home');
   if (aud === 'home' || aud === 'me') return aud;
   const ids = [...new Set(aud.split(',').filter(Boolean))];
   if (!ids.length || ids.length > 12) throw bad('Pick who can see this');
-  const act = new Set((await env.DB.prepare("SELECT user_id FROM members WHERE home_id = ? AND status = 'active'").bind(homeId).all()).results.map((r) => r.user_id));
+  const act = await activeIds(env, homeId);
   for (const i of ids) if (!act.has(i)) throw bad('Someone you picked is not in this home');
   return ids.join(',');
 }
@@ -51,13 +50,17 @@ export async function putRecord(c) {
   let wraps = null;
   if (aud !== 'home' && aud !== 'me') { wraps = b.wraps && typeof b.wraps === 'object' ? JSON.stringify(b.wraps) : null; if (!wraps || wraps.length > 8000) throw bad('Keys for the people you picked are missing'); }
   const meta = cleanMeta(b.meta);
+  if (meta.to_users) {   // a reminder can only be sent to people who are in this home
+    const act = await activeIds(env, hid), keep = [...new Set(meta.to_users.split(',').filter((x) => act.has(x)))];
+    if (keep.length) meta.to_users = keep.join(','); else delete meta.to_users;
+  }
   let to = null, due = null;
   if (b.to_user) { to = String(b.to_user); const tm = await env.DB.prepare("SELECT 1 x FROM members WHERE home_id = ? AND user_id = ? AND status = 'active'").bind(hid, to).first(); if (!tm) throw bad('That person is not in this home'); }
   if (b.due != null) { due = Math.floor(Number(b.due)); if (!Number.isFinite(due) || due < 0 || due > now() + 400 * 86400e3 * 3) throw bad('That time does not look right'); if (!to) throw bad('Who is this for?'); }
   const old = await env.DB.prepare('SELECT * FROM records WHERE home_id = ? AND id = ?').bind(hid, id).first();
   if (old && !old.deleted) {
     if (old.kind !== b.kind) throw bad('Kind cannot change');
-    if (!(isManager(me.role) || old.owner_id === user.id || (OPEN_EDIT.has(old.kind) && canRead(old, user.id)))) throw new HttpError(403, 'You cannot change this');
+    if (!(canRead(old, user.id) && (isManager(me.role) || old.owner_id === user.id || OPEN_EDIT.has(old.kind)))) throw new HttpError(403, 'You cannot change this');
     if (old.owner_id !== user.id && old.aud !== aud && !isManager(me.role)) throw new HttpError(403, 'Only the person who added this can change who sees it');
   } else {
     if (b.kind === 'room' && !isManager(me.role)) throw new HttpError(403, 'Only an owner or an adult can add rooms');
@@ -111,7 +114,7 @@ export async function deleteRecord(c) {
   const { env, user } = c, hid = c.params.h, me = await getMember(env, hid, user.id);
   const old = await env.DB.prepare('SELECT * FROM records WHERE home_id = ? AND id = ?').bind(hid, c.params.id).first();
   if (!old || old.deleted) return json({ ok: true });
-  if (!(isManager(me.role) || old.owner_id === user.id)) throw new HttpError(403, 'Only the person who added this, or an adult, can delete it');
+  if (!(canRead(old, user.id) && (isManager(me.role) || old.owner_id === user.id))) throw new HttpError(403, 'Only the person who added this, or an adult who can see it, can delete it');
   const rev = await nextSeq(env, hid);
   await env.DB.prepare("UPDATE records SET deleted = 1, ct = '', wraps = NULL, due = NULL, nag_left = 0, rev = ?, updated_at = ? WHERE home_id = ? AND id = ?").bind(rev, now(), hid, c.params.id).run();
   await notifyHub(env, hid, { t: 'rev', rev, kind: old.kind, by: user.id }, c.ctx);
@@ -282,19 +285,22 @@ export async function listAcks(c) {
 }
 
 // ---------- photos and voice notes (sealed on the phone, stored as opaque bytes)
+const BLOB_BYTES = (env, plan) => Number(plan === 'plus' ? env.BLOB_BYTES_PLUS || 1.5e9 : env.BLOB_BYTES_FREE || 64e6);
 export async function putBlob(c) {
   const { env, user, req } = c, hid = c.params.h, id = c.params.id; if (!ID.test(id)) throw bad('Bad id');
   const me = await getMember(env, hid, user.id), home = await getHome(env, hid);
   const buf = await req.arrayBuffer();
   if (buf.byteLength < 16 || buf.byteLength > 1600000) throw new HttpError(413, 'That file is too large');
   const aud = await checkAud(env, hid, req.headers.get('x-aud') || 'home', user.id);
-  const old = await env.DB.prepare('SELECT owner_id FROM blobs WHERE id = ? AND home_id = ?').bind(id, hid).first();
-  if (old && old.owner_id !== user.id && !isManager(me.role)) throw new HttpError(403, 'Not yours');
-  if (!old) {
-    const cap = effectivePlan(home) === 'plus' ? 5000 : 80, n = (await env.DB.prepare('SELECT COUNT(*) n FROM blobs WHERE home_id = ?').bind(hid).first()).n;
-    if (n >= cap) throw new HttpError(402, `Your plan has room for ${cap} photos and voice notes.`, { plan: { need: 'plus', what: 'photos and voice notes' } });
-  }
-  await env.DB.prepare('INSERT OR REPLACE INTO blobs(id, home_id, owner_id, aud, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, hid, user.id, aud, buf.byteLength, buf, now()).run();
+  // ids are global in the table: never let one home write over a file that belongs to another
+  const old = await env.DB.prepare('SELECT owner_id, home_id, aud, size FROM blobs WHERE id = ?').bind(id).first();
+  if (old && old.home_id !== hid) throw new HttpError(409, 'That file id is already in use');
+  if (old && !(canRead(old, user.id) && (old.owner_id === user.id || isManager(me.role)))) throw new HttpError(403, 'Not yours');
+  const plan = effectivePlan(home), cap = plan === 'plus' ? 5000 : 80;
+  const tot = await env.DB.prepare('SELECT COUNT(*) n, COALESCE(SUM(size), 0) bytes FROM blobs WHERE home_id = ?').bind(hid).first();
+  if (!old && tot.n >= cap) throw new HttpError(402, `Your plan has room for ${cap} photos and voice notes.`, { plan: { need: 'plus', what: 'photos and voice notes' } });
+  if (tot.bytes - (old?.size || 0) + buf.byteLength > BLOB_BYTES(env, plan)) throw new HttpError(402, 'This home has used up its space for photos and voice notes.', { plan: { need: 'plus', what: 'photos and voice notes' } });
+  await env.DB.prepare('INSERT OR REPLACE INTO blobs(id, home_id, owner_id, aud, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, hid, old ? old.owner_id : user.id, aud, buf.byteLength, buf, now()).run();
   return json({ ok: true });
 }
 export async function getBlob(c) {
@@ -306,8 +312,8 @@ export async function getBlob(c) {
 }
 export async function deleteBlob(c) {
   const { env, user } = c, hid = c.params.h, me = await getMember(env, hid, user.id);
-  const r = await env.DB.prepare('SELECT owner_id FROM blobs WHERE id = ? AND home_id = ?').bind(c.params.id, hid).first();
-  if (r && (r.owner_id === user.id || isManager(me.role))) await env.DB.prepare('DELETE FROM blobs WHERE id = ? AND home_id = ?').bind(c.params.id, hid).run();
+  const r = await env.DB.prepare('SELECT owner_id, aud FROM blobs WHERE id = ? AND home_id = ?').bind(c.params.id, hid).first();
+  if (r && canRead(r, user.id) && (r.owner_id === user.id || isManager(me.role))) await env.DB.prepare('DELETE FROM blobs WHERE id = ? AND home_id = ?').bind(c.params.id, hid).run();
   return json({ ok: true });
 }
 
@@ -322,9 +328,28 @@ export async function listLive(c) {
   await getMember(c.env, c.params.h, c.user.id);
   return json({ items: (await c.env.DB.prepare('SELECT user_id AS u, ver, ct, updated_at AS at FROM live WHERE home_id = ?').bind(c.params.h).all()).results });
 }
+// Location over plain HTTPS. The phone app uses this in the background, when its live socket may have been put to sleep.
+// Same as the socket: the position is already sealed on the phone, the server only passes it on.
+export async function putLive(c) {
+  const { env, user } = c, hid = c.params.h, b = await readJson(c.req, 6000); await getMember(env, hid, user.id);
+  await limit(env, `live:${user.id}`, 90, 60e3);
+  const t = now();
+  if (b.stop) {
+    await env.DB.prepare('DELETE FROM live WHERE home_id = ? AND user_id = ?').bind(hid, user.id).run();
+    await notifyHub(env, hid, { t: 'loc', u: user.id, ct: null, at: t }, c.ctx);
+    return json({ ok: true });
+  }
+  if (typeof b.ct !== 'string' || !b.ct || b.ct.length > 4000) throw bad('That location does not look right');
+  const ver = Math.max(1, parseInt(b.ver, 10) || 1);
+  await env.DB.prepare('INSERT OR REPLACE INTO live(home_id, user_id, ver, ct, updated_at) VALUES (?, ?, ?, ?, ?)').bind(hid, user.id, ver, b.ct, t).run();
+  await notifyHub(env, hid, { t: 'loc', u: user.id, ver, ct: b.ct, at: t }, c.ctx);
+  return json({ ok: true });
+}
 export async function putVisit(c) {
   const { env, user } = c, hid = c.params.h, b = await readJson(c.req, 30000); await getMember(env, hid, user.id);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(c.params.day) || typeof b.ct !== 'string' || !b.ct) throw bad('Bad day');
+  const dayMs = /^\d{4}-\d{2}-\d{2}$/.test(c.params.day) ? Date.parse(c.params.day + 'T00:00:00Z') : NaN;
+  if (!Number.isFinite(dayMs) || dayMs < now() - 400 * 86400e3 || dayMs > now() + 2 * 86400e3 || typeof b.ct !== 'string' || !b.ct) throw bad('Bad day');
+  await limit(env, `visit:${user.id}`, 240, 3600e3);
   await env.DB.prepare('INSERT OR REPLACE INTO visits(home_id, user_id, day, ver, ct, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(hid, user.id, c.params.day, Math.max(1, parseInt(b.ver, 10) || 1), b.ct, now()).run();
   return json({ ok: true });
 }

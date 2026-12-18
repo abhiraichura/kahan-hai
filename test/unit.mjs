@@ -3,6 +3,8 @@ import { newIdentity, newRecoveryCode, wrapPriv, unwrapPriv, importPriv, Keyring
 import { nextDue } from '../src/cron.js';
 import { encryptPayload } from '../src/push.js';
 import { normPhone } from '../src/util.js';
+import { sendFcm, resetFcmCache, fcmAccount } from '../src/fcm.js';
+import { occurrences, isForMe, noteId } from '../web/src/occur.js';
 
 // recovery code
 const code = newRecoveryCode(); assert.match(code, /^[0-9A-Z]{4}(-[0-9A-Z]{4}){4}$/); assert.ok(codeLooksRight(code.toLowerCase().replace(/-/g, ' ')));
@@ -55,4 +57,48 @@ const sub = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' 
 const p256dh = Buffer.from(await crypto.subtle.exportKey('raw', sub.publicKey)).toString('base64url');
 const body = await encryptPayload({ p256dh, auth: Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url') }, new TextEncoder().encode('hello'));
 assert.equal(body.length, 86 + 5 + 1 + 16);
+
+// Android wake-up (FCM): signed with the service-account key, token cached, no private text in the message
+{
+  const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const pem = '-----BEGIN PRIVATE KEY-----\n' + Buffer.from(await crypto.subtle.exportKey('pkcs8', kp.privateKey)).toString('base64').match(/.{1,64}/g).join('\n') + '\n-----END PRIVATE KEY-----\n';
+  const env = { FCM_SERVICE_ACCOUNT: JSON.stringify({ client_email: 'push@kahan.iam.gserviceaccount.com', private_key: pem, project_id: 'kahan-test' }) };
+  assert.ok(fcmAccount(env)); assert.equal(fcmAccount({}), null); assert.equal(fcmAccount({ FCM_SERVICE_ACCOUNT: '{nope' }), null);
+  const calls = []; let status = 200;
+  const f = async (url, init) => {
+    calls.push({ url, init });
+    if (url.startsWith('https://oauth2.googleapis.com')) return new Response(JSON.stringify({ access_token: 'tok1', expires_in: 3600 }), { status: 200 });
+    return status === 200 ? new Response('{}', { status: 200 }) : new Response(JSON.stringify({ error: { status: 'NOT_FOUND' } }), { status });
+  };
+  resetFcmCache();
+  const r = await sendFcm(env, 'device-token-abcdefghijklmnop', { t: 'due', h: 'home1', id: 'rem1', k: 'reminder', ct: 'SECRET-CIPHERTEXT', w: 'wrapped' }, { fetch: f, now: 1e12 });
+  assert.ok(r.ok && !r.gone);
+  const oauth = calls[0].init.body, jwt = new URLSearchParams(oauth).get('assertion').split('.');
+  assert.ok(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', kp.publicKey, Buffer.from(jwt[2], 'base64url'), new TextEncoder().encode(jwt[0] + '.' + jwt[1])), 'JWT is signed by the service-account key');
+  assert.equal(JSON.parse(Buffer.from(jwt[1], 'base64url')).scope, 'https://www.googleapis.com/auth/firebase.messaging');
+  assert.equal(calls[1].url, 'https://fcm.googleapis.com/v1/projects/kahan-test/messages:send'); assert.equal(calls[1].init.headers.authorization, 'Bearer tok1');
+  const sent = JSON.parse(calls[1].init.body).message;
+  assert.equal(sent.token, 'device-token-abcdefghijklmnop'); assert.equal(sent.android.priority, 'HIGH'); assert.deepEqual(sent.data, { t: 'due', h: 'home1', id: 'rem1', k: 'reminder' });
+  assert.ok(!calls[1].init.body.includes('SECRET-CIPHERTEXT') && !calls[1].init.body.includes('wrapped'), 'sealed content never goes through Google');
+  await sendFcm(env, 'device-token-abcdefghijklmnop', { t: 'msg' }, { fetch: f, now: 1e12 + 60e3 });
+  assert.equal(calls.filter((c) => c.url.includes('oauth2')).length, 1, 'access token is reused');
+  status = 404; assert.equal((await sendFcm(env, 'stale-token-abcdefghijklmnopq', { t: 'due' }, { fetch: f, now: 1e12 + 90e3 })).gone, true, 'stale token is flagged for removal');
+  assert.equal((await sendFcm({}, 'x', { t: 'due' })).ok, false);
+}
+
+// on-device reminder lineup for the phone apps
+{
+  const T = (x) => Date.parse(x), now = T('2026-12-10T06:00:00Z'), day = 864e5;
+  const daily = occurrences(T('2026-12-10T14:30:00Z'), { repeat: 'daily' }, now);
+  assert.equal(daily.length, 7, 'a daily reminder rings once a day for the next week'); assert.equal(daily[1] - daily[0], day);
+  assert.deepEqual(occurrences(T('2026-12-09T14:30:00Z'), { repeat: 'once' }, now), [], 'a missed one-off does not ring late');
+  assert.deepEqual(occurrences(T('2026-12-12T01:00:00Z'), { repeat: 'once' }, now), [T('2026-12-12T01:00:00Z')]);
+  const nudges = occurrences(now + 60e3, { repeat: 'interval', every: 15, until: now + 60e3 + 45 * 60e3 }, now);
+  assert.equal(nudges.length, 4, 'going-out nudges every 15 minutes stop at "until"');
+  assert.equal(occurrences(T('2026-12-10T14:30:00Z'), { repeat: 'daily' }, now, undefined, 3).length, 3, 'capped');
+  const members = ['a', 'b', 'c'];
+  assert.equal(isForMe({ to: 'a', aud: 'a,b', meta: {} }, 'a', members), true); assert.equal(isForMe({ to: 'b', aud: 'a,b', meta: {} }, 'a', members), false);
+  assert.equal(isForMe({ aud: 'home', meta: { to_users: 'b,c' } }, 'a', members), false); assert.equal(isForMe({ aud: 'home', meta: {} }, 'c', members), true);
+  assert.equal(noteId('rem1|123'), noteId('rem1|123')); assert.ok(noteId('x') > 0 && noteId('x') < 2 ** 31);
+}
 console.log('unit ok');

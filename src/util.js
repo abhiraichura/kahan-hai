@@ -35,14 +35,26 @@ export function normPhone(p) {
   return s;
 }
 
-// A tiny fixed-window rate limit kept in D1.
+// A tiny fixed-window rate limit kept in D1. One atomic statement, so a burst of parallel requests cannot slip past the count.
 export async function limit(env, key, max, windowMs) {
   const t = now();
-  const row = await env.DB.prepare('SELECT n, reset_at FROM ratelimit WHERE k = ?').bind(key).first();
-  if (!row || row.reset_at < t) { await env.DB.prepare('INSERT OR REPLACE INTO ratelimit(k, n, reset_at) VALUES (?, 1, ?)').bind(key, t + windowMs).run(); return; }
-  if (row.n >= max) throw new HttpError(429, 'Too many tries. Please wait a little and try again.', { retry_after: Math.ceil((row.reset_at - t) / 1000) });
-  await env.DB.prepare('UPDATE ratelimit SET n = n + 1 WHERE k = ?').bind(key).run();
+  const row = await env.DB.prepare(`INSERT INTO ratelimit(k, n, reset_at) VALUES (?, 1, ?)
+    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN reset_at < ? THEN 1 ELSE n + 1 END, reset_at = CASE WHEN reset_at < ? THEN ? ELSE reset_at END
+    RETURNING n, reset_at`).bind(key, t + windowMs, t, t, t + windowMs).first();
+  if (row.n > max) throw new HttpError(429, 'Too many tries. Please wait a little and try again.', { retry_after: Math.ceil((row.reset_at - t) / 1000) });
 }
+
+// Next change number for a home (every record change gets one so phones can ask "what is new since N?").
+export async function nextSeq(env, homeId) {
+  return (await env.DB.prepare('INSERT INTO seq(home_id, n) VALUES (?, 1) ON CONFLICT(home_id) DO UPDATE SET n = n + 1 RETURNING n').bind(homeId).first()).n;
+}
+
+// A sealed value from a phone: it must be there and not absurdly long.
+export const sealed = (v, max, msg = 'That did not look right') => { const s = typeof v === 'string' ? v : ''; if (!s || s.length > max) throw bad(msg); return s; };
+
+// "Try it out" modes (codes shown on screen, free Plus) are only allowed on a developer machine or a *.workers.dev address.
+// Put the app on your own domain and they switch themselves off unless you set ALLOW_DEV_OTP=1 / ALLOW_TEST_BILLING=1 on purpose.
+export const isTrialHost = (url) => { const h = new URL(url).hostname; return h === 'localhost' || h === '127.0.0.1' || h.endsWith('.workers.dev'); };
 
 // Secrets: use the Worker's own secrets when set, otherwise make them once and keep them in the database.
 let secretsCache;

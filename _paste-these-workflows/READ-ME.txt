@@ -1,0 +1,3 @@
+Browsers and some unzip tools hide or skip folders that start with a dot, so the real workflow files (.github/workflows/) may not reach GitHub.
+On GitHub: Add file > Create new file. Type  .github/workflows/ci.yml  as the name and paste ci.yml from here. Repeat for mobile.yml.
+You can delete this folder afterwards.

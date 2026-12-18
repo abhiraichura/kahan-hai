@@ -1,31 +1,15 @@
 // Runs every minute. Sends reminders that are due, nudges again if nobody tapped Done, ends lapsed plans,
 // and tidies old data. It sees WHEN something is due and who it is for, never what it says.
 import { pushToUser } from './push.js';
-import { nextSeq } from './records.js';
+import { nextSeq } from './util.js';
+import { ensureJourneyTables } from './schema.js';
 import { notifyHub } from './hubclient.js';
 import { PLANS } from './plans.js';
+import { nextDue } from './due.js';
 
 const DAY = 864e5;
 const parse = (s) => { try { return s ? JSON.parse(s) : {}; } catch { return {}; } };
-export function nextDue(due, meta, t) {
-  const rep = meta.repeat || 'once', tz = (meta.tz ?? 330) * 60e3;
-  if (rep === 'once') return null;
-  if (rep === 'interval') {
-    const stepMs = Math.max(1, Math.min(1440, Math.round(Number(meta.every) || 15))) * 60e3;
-    let d = due + stepMs;
-    while (d <= t) d += stepMs;
-    return meta.until && d > meta.until ? null : d;
-  }
-  let d = due;
-  const step = () => {
-    if (rep === 'yearly') { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() + 1); d = x.getTime(); }
-    else if (rep === 'monthly') { const x = new Date(d); x.setUTCMonth(x.getUTCMonth() + 1); d = x.getTime(); }
-    else d += rep === 'weekly' ? 7 * DAY : DAY;
-  };
-  step(); let guard = 0;
-  while ((d <= t || (rep === 'weekdays' && [0, 6].includes(new Date(d + tz).getUTCDay()))) && guard++ < 800) step();
-  return d;
-}
+export { nextDue };
 const localDay = (t, tzMin) => new Date(t + tzMin * 60e3).toISOString().slice(0, 10);
 
 export async function tick(env, t = Date.now(), o = {}) {
@@ -35,7 +19,9 @@ export async function tick(env, t = Date.now(), o = {}) {
 
   const recipientsOf = async (r, meta) => {
     if (meta.to_users) {
-      const list = [...new Set(meta.to_users.split(',').filter(Boolean))];
+      // only people who are in this home right now (a stale or forged list must never push to someone outside it)
+      const act = new Set((await DB.prepare("SELECT user_id FROM members WHERE home_id = ? AND status = 'active'").bind(r.home_id).all()).results.map((x) => x.user_id));
+      const list = [...new Set(meta.to_users.split(',').filter((x) => act.has(x)))];
       if (list.length) return list;
     }
     if (r.aud === 'home') {
@@ -111,7 +97,13 @@ export async function tick(env, t = Date.now(), o = {}) {
       const cutoff = new Date(t - (p.historyDays + 1) * DAY).toISOString().slice(0, 10);
       await DB.prepare('DELETE FROM visits WHERE day < ? AND home_id IN (SELECT id FROM homes WHERE ' + (plan === 'plus' ? "plan = 'plus'" : "plan != 'plus'") + ')').bind(cutoff).run();
     }
+    await ensureJourneyTables(env);
     await DB.batch([
+      // trip links: a link nobody has updated for 30 days is finished; who looked at one is kept 30 days; the lookup cache a week; safety reports a year
+      DB.prepare('DELETE FROM watch_logs WHERE viewed_at < ? OR token NOT IN (SELECT token FROM watch_shares)').bind(t - 30 * DAY),
+      DB.prepare('DELETE FROM watch_shares WHERE updated_at < ?').bind(t - 30 * DAY),
+      DB.prepare('DELETE FROM journey_cache WHERE fetched_at < ?').bind(t - 7 * DAY),
+      DB.prepare('DELETE FROM abuse_reports WHERE created_at < ?').bind(t - 365 * DAY),
       DB.prepare('DELETE FROM acks WHERE at < ?').bind(t - 30 * DAY), DB.prepare('DELETE FROM otps WHERE expires_at < ?').bind(t),
       DB.prepare('DELETE FROM invites WHERE expires_at < ?').bind(t - DAY), DB.prepare('DELETE FROM ratelimit WHERE reset_at < ?').bind(t),
       DB.prepare('DELETE FROM sessions WHERE seen_at < ?').bind(t - 180 * DAY), DB.prepare('DELETE FROM live WHERE updated_at < ?').bind(t - 2 * DAY),

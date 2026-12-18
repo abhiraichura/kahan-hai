@@ -1,6 +1,7 @@
 // Web Push (RFC 8291 encryption + RFC 8292 VAPID) with nothing but WebCrypto and fetch.
 // The push service (Google, Apple, Mozilla) only ever sees an encrypted blob; the blob itself holds sealed content.
 import { b64u, enc, rand, secrets } from './util.js';
+import { sendFcm } from './fcm.js';
 const subtle = () => crypto.subtle;
 const concat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
 
@@ -63,11 +64,15 @@ export async function pushToUser(env, userId, obj, o = {}) {
   const results = [];
   await Promise.all(subs.map(async (s) => {
     try {
-      const r = await sender(s, enc(body), { vapid, subject: env.PUSH_SUBJECT || 'mailto:notify@kahanhai.app', ttl: o.ttl, urgency: o.urgency, fetch: o.fetch });
+      const isFcm = s.endpoint.startsWith('fcm:');
+      const r = isFcm
+        ? await (o.fcmSender || sendFcm)(env, s.endpoint.slice(4), obj, { ttl: o.ttl, fetch: o.fetch })
+        : await sender(s, enc(body), { vapid, subject: env.PUSH_SUBJECT || 'mailto:notify@kahanhai.app', ttl: o.ttl, urgency: o.urgency, fetch: o.fetch });
+      const host = isFcm ? 'fcm' : new URL(s.endpoint).host;
       if (r.gone) await env.DB.prepare('DELETE FROM pushsubs WHERE id = ?').bind(s.id).run();
       else if (r.ok) n++;
-      else console.warn('push status', r.status, new URL(s.endpoint).host, r.text);
-      results.push({ host: new URL(s.endpoint).host, status: r.status, ok: r.ok, gone: r.gone });
+      else console.warn('push status', r.status, host, r.text);
+      results.push({ host, status: r.status, ok: r.ok, gone: r.gone });
     } catch (e) {
       console.warn('push failed', e.message);
       results.push({ host: 'unknown', status: 0, ok: false, err: e.message });

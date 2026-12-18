@@ -1,0 +1,114 @@
+# Builds the Android and iPhone apps in GitHub's cloud. Run it from the Actions tab: "Phone apps" > Run workflow.
+name: Phone apps
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Your Cloudflare address, like https://kahan-hai.yourname.workers.dev (or save it once as a repository variable called KAHAN_API)"
+        required: false
+      build_android:
+        description: "Build the Android app"
+        type: boolean
+        default: true
+      build_ios:
+        description: "Build the iPhone app"
+        type: boolean
+        default: true
+
+env:
+  KAHAN_API: ${{ inputs.api_url || vars.KAHAN_API }}
+  KAHAN_COMPANY: ${{ vars.KAHAN_COMPANY }}
+  KAHAN_CONTACT_EMAIL: ${{ vars.KAHAN_CONTACT_EMAIL }}
+  KAHAN_LAW: ${{ vars.KAHAN_LAW }}
+  KAHAN_LEGAL_DATE: ${{ vars.KAHAN_LEGAL_DATE }}
+  KAHAN_SMS_PROVIDER: ${{ vars.KAHAN_SMS_PROVIDER }}
+  KAHAN_GEOCODER: ${{ vars.KAHAN_GEOCODER }}
+  KAHAN_GEOKEY: ${{ secrets.KAHAN_GEOKEY }}
+  KAHAN_TILES: ${{ vars.KAHAN_TILES }}
+  KAHAN_TILES_ATTR: ${{ vars.KAHAN_TILES_ATTR }}
+  KAHAN_RC_ANDROID: ${{ vars.KAHAN_RC_ANDROID }}
+  KAHAN_RC_IOS: ${{ vars.KAHAN_RC_IOS }}
+  KAHAN_FCM: ${{ vars.KAHAN_FCM }}
+
+jobs:
+  android:
+    if: ${{ inputs.build_android }}
+    runs-on: ubuntu-latest
+    env:
+      HAS_GS: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
+      HAS_KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the address
+        run: |
+          if [ -z "$KAHAN_API" ]; then echo "Type your Cloudflare address into the api_url box (or set the KAHAN_API variable)."; exit 1; fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Build the web app for the phone
+        run: node web/build.mjs
+      - name: Create the Android project
+        run: |
+          npx cap add android
+          node scripts/patch-native.mjs android
+          npx capacitor-assets generate --android --assetPath resources || true
+      - name: Add Firebase file (phone push)
+        if: env.HAS_GS == 'true'
+        env: { GS_JSON: "${{ secrets.GOOGLE_SERVICES_JSON }}" }
+        run: printf '%s' "$GS_JSON" > android/app/google-services.json
+      - run: npx cap sync android
+      - name: Build a test app (.apk)
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: loci-android-debug-apk, path: android/app/build/outputs/apk/debug/*.apk }
+      - name: Build the Play Store file (.aab), only if signing secrets exist
+        if: env.HAS_KS == 'true'
+        working-directory: android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          ./gradlew bundleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.jks" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="${KEY_PASS:-$KS_PASS}"
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_KS == 'true'
+        with: { name: loci-android-release-aab, path: android/app/build/outputs/bundle/release/*.aab }
+
+  ios:
+    if: ${{ inputs.build_ios }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the address
+        run: |
+          if [ -z "$KAHAN_API" ]; then echo "Type your Cloudflare address into the api_url box (or set the KAHAN_API variable)."; exit 1; fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node web/build.mjs
+      - name: Create the iPhone project
+        run: |
+          npx cap add ios
+          node scripts/patch-native.mjs ios
+          npx capacitor-assets generate --ios --assetPath resources || true
+          npx cap sync ios
+      - name: Build without signing (.ipa you can sign later)
+        working-directory: ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Loci.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          mkdir -p Payload && cp -R "$RUNNER_TEMP/Loci.xcarchive/Products/Applications/App.app" Payload/
+          zip -qr "$GITHUB_WORKSPACE/loci-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: loci-ios-unsigned-ipa, path: loci-unsigned.ipa }

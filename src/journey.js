@@ -1,33 +1,38 @@
 // Family Journey Tracker backend: Public no-install Watcher page (/w/:token),
 // D1 corridor-cached free discovery/routing/history proxies, live flight/rail adapters, and safety audit logs.
-import { HttpError, bad, json, readJson, newId, now } from './util.js';
+import { HttpError, bad, json, readJson, newId, now, limit, sha256 } from './util.js';
 import { getMember, isManager } from './homes.js';
+import { ensureJourneyTables } from './schema.js';
 
-let tablesReady = false;
-async function ensureTables(env) {
-  if (tablesReady) return;
-  await env.DB.batch([
-    env.DB.prepare(`CREATE TABLE IF NOT EXISTS watch_shares (
-      token TEXT PRIMARY KEY, home_id TEXT NOT NULL, trip_id TEXT NOT NULL, owner_id TEXT NOT NULL,
-      payload TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, revoked INTEGER NOT NULL DEFAULT 0,
-      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
-    )`),
-    env.DB.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_watch_home_trip ON watch_shares(home_id, trip_id)`),
-    env.DB.prepare(`CREATE TABLE IF NOT EXISTS watch_logs (
-      id TEXT PRIMARY KEY, token TEXT NOT NULL, home_id TEXT NOT NULL, trip_id TEXT NOT NULL,
-      viewer_name TEXT NOT NULL DEFAULT 'Watcher', note TEXT NOT NULL DEFAULT '',
-      ua TEXT NOT NULL DEFAULT '', viewed_at INTEGER NOT NULL
-    )`),
-    env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_watch_logs_trip ON watch_logs(home_id, trip_id, viewed_at DESC)`),
-    env.DB.prepare(`CREATE TABLE IF NOT EXISTS journey_cache (
-      cache_key TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at INTEGER NOT NULL
-    )`),
-    env.DB.prepare(`CREATE TABLE IF NOT EXISTS abuse_reports (
-      id TEXT PRIMARY KEY, home_id TEXT NOT NULL, user_id TEXT NOT NULL, trip_id TEXT NOT NULL DEFAULT '',
-      reason TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL
-    )`),
-  ]);
-  tablesReady = true;
+const ensureTables = ensureJourneyTables;
+
+// ---------------------------------------------------------------------------
+// What a trip link may hold. The public page is shown to anyone who has the link, so everything saved under it is cleaned to plain
+// text and numbers, with fixed fields and sizes. Nothing the page does not need is kept.
+// ---------------------------------------------------------------------------
+const str = (v, max = 120) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, max);
+const num = (v) => { const x = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN; return Number.isFinite(x) ? x : null; };
+const inRange = (v, lo, hi) => { const x = num(v); return x != null && x >= lo && x <= hi ? x : null; };
+const stamp = (v) => inRange(v, 1e12, 4.2e12);
+const geo = (g) => { if (!g || typeof g !== 'object') return null; const lat = inRange(g.lat, -90, 90), lng = inRange(g.lng, -180, 180); return lat == null || lng == null ? null : { lat, lng, name: str(g.name, 80), gate: str(g.gate, 20), platform: str(g.platform, 20), belt: str(g.belt, 20) }; };
+export function cleanTrip(p) {
+  p = p && typeof p === 'object' ? p : {};
+  const lat = inRange(p.lat, -90, 90), lng = inRange(p.lng, -180, 180), arr = (x, n) => (Array.isArray(x) ? x.slice(0, n) : []);
+  const mc = p.missedConnection && typeof p.missedConnection === 'object' ? { message: str(p.missedConnection.message, 200), nextOptions: arr(p.missedConnection.nextOptions, 5).map((o) => str(o, 80)).filter(Boolean) } : null;
+  return {
+    title: str(p.title, 80), travelerName: str(p.travelerName, 40), status: str(p.status, 16), ticketOnly: !!p.ticketOnly,
+    storySentence: str(p.storySentence, 300), eta: stamp(p.eta), etaMin: stamp(p.etaMin), etaMax: stamp(p.etaMax),
+    confidence: str(p.confidence, 16), confidenceReason: str(p.confidenceReason, 200), missedConnection: mc && mc.message ? mc : null,
+    lat: lat != null && lng != null ? lat : null, lng: lat != null && lng != null ? lng : null,
+    lastPlace: str(p.lastPlace, 80), batteryPct: inRange(p.batteryPct, 0, 100) == null ? null : Math.round(inRange(p.batteryPct, 0, 100)), updatedAt: stamp(p.updatedAt),
+    destinationGeo: geo(p.destinationGeo), pickupTarget: geo(p.pickupTarget),
+    legs: arr(p.legs, 20).filter((l) => l && typeof l === 'object').map((l) => ({
+      mode: str(l.mode, 12), state: str(l.state, 16), number: str(l.number, 20), from: str(l.from, 80), to: str(l.to, 80),
+      estDep: stamp(l.estDep), estArr: stamp(l.estArr), delayMin: Math.round(inRange(l.delayMin, 0, 2000) ?? 0), delayReason: str(l.delayReason, 60),
+      gate: str(l.gate, 20), platform: str(l.platform, 20), belt: str(l.belt, 20),
+    })),
+    storyEvents: arr(p.storyEvents, 12).filter((e) => e && typeof e === 'object').map((e) => ({ at: stamp(e.at), text: str(e.text, 200) })).filter((e) => e.text),
+  };
 }
 
 const randomToken = () => {
@@ -82,19 +87,25 @@ export async function upsertWatchShare(c) {
   const me = await getMember(env, hid, user.id);
   await ensureTables(env);
   const b = await readJson(c.req, 120000);
-  const payload = b.payload;
-  if (!payload || typeof payload !== 'object') throw bad('Missing trip snapshot');
+  if (!b.payload || typeof b.payload !== 'object') throw bad('Missing trip snapshot');
+  await limit(env, `watch:${user.id}`, 600, 3600e3);
+  const payload = cleanTrip(b.payload);
 
-  const existing = await env.DB.prepare('SELECT token, owner_id FROM watch_shares WHERE home_id = ? AND trip_id = ?').bind(hid, tripId).first();
+  const existing = await env.DB.prepare('SELECT token, owner_id, revoked FROM watch_shares WHERE home_id = ? AND trip_id = ?').bind(hid, tripId).first();
   if (existing && existing.owner_id !== user.id && !isManager(me.role)) {
     throw new HttpError(403, 'Only the traveler or a home manager can update this watch link');
   }
+  // A link that was revoked stays dead. Only asking for a new link (rotate) makes one, and it gets a new address.
+  if (existing?.revoked && !b.rotate) return json({ ok: true, revoked: true, active: false });
   const token = (b.rotate || !existing) ? randomToken() : existing.token;
   const active = b.active === false ? 0 : 1;
   const t = now();
 
   if (existing && b.rotate) {
-    await env.DB.prepare('DELETE FROM watch_shares WHERE home_id = ? AND trip_id = ?').bind(hid, tripId).run();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM watch_logs WHERE token = ?').bind(existing.token),
+      env.DB.prepare('DELETE FROM watch_shares WHERE home_id = ? AND trip_id = ?').bind(hid, tripId),
+    ]);
   }
   await env.DB.prepare(`INSERT INTO watch_shares(token, home_id, trip_id, owner_id, payload, active, revoked, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)
@@ -148,13 +159,17 @@ export async function getPublicWatch(c) {
     if (!recent) {
       await c.env.DB.prepare('INSERT INTO watch_logs(id, token, home_id, trip_id, viewer_name, note, ua, viewed_at) VALUES (?, ?, ?, ?, ?, "", ?, ?)')
         .bind(newId('wl'), token, row.home_id, row.trip_id, viewerName, shortUa(c.req), now()).run().catch(() => {});
+      await trimLogs(c.env, token);
     }
   }
 
   let payload = {};
-  try { payload = JSON.parse(row.payload); } catch {}
+  try { payload = cleanTrip(JSON.parse(row.payload)); } catch { payload = cleanTrip({}); }
   // Privacy guardrail: never expose live GPS coordinates while trip sharing is paused or ended!
-  if (!row.active || payload.status === 'paused' || payload.status === 'arrived') {
+  // A phone that has not updated the trip for 6 hours is treated as finished: a forgotten link must not keep pointing at someone's last position.
+  const stale = now() - (row.updated_at || 0) > 6 * 3600e3;
+  if (stale) payload = { ...payload, stale: true };
+  if (!row.active || stale || payload.status === 'paused' || payload.status === 'arrived') {
     payload = { ...payload, lat: null, lng: null, pickupTarget: null, destinationGeo: null };
     if (payload.status === 'paused') payload.lastPlace = '';
   }
@@ -164,10 +179,14 @@ export async function getPublicWatch(c) {
   return res;
 }
 
+// Keep only the newest 200 entries per link, so a link cannot be used to fill the database.
+const trimLogs = (env, token) => env.DB.prepare('DELETE FROM watch_logs WHERE token = ? AND id NOT IN (SELECT id FROM watch_logs WHERE token = ? ORDER BY viewed_at DESC LIMIT 200)').bind(token, token).run().catch(() => {});
+
 export async function postPublicWatchAck(c) {
   checkPublicRate(c.req, 20);
   await ensureTables(c.env);
   const token = String(c.params.token || '').trim();
+  await limit(c.env, `wack:${token.slice(0, 16)}:${(await sha256('ip:' + (c.req.headers.get('cf-connecting-ip') || 'local'))).slice(0, 22)}`, 20, 3600e3);
   const row = await c.env.DB.prepare('SELECT * FROM watch_shares WHERE token = ? AND revoked = 0').bind(token).first();
   if (!row) throw new HttpError(404, 'Trip link not found');
   const b = await readJson(c.req, 4000);
@@ -175,6 +194,7 @@ export async function postPublicWatchAck(c) {
   const note = String(b.note || 'Watching along').trim().slice(0, 120);
   await c.env.DB.prepare('INSERT INTO watch_logs(id, token, home_id, trip_id, viewer_name, note, ua, viewed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(newId('wl'), token, row.home_id, row.trip_id, viewerName, note, shortUa(c.req), now()).run();
+  await trimLogs(c.env, token);
   return json({ ok: true });
 }
 
@@ -184,9 +204,9 @@ export async function getPublicWatchPickup(c) {
   const token = String(c.params.token || '').trim();
   const row = await c.env.DB.prepare('SELECT payload, active FROM watch_shares WHERE token = ? AND revoked = 0 AND active = 1').bind(token).first();
   if (!row) throw new HttpError(404, 'Trip link not found');
-  const lat = Number(c.url.searchParams.get('lat')), lng = Number(c.url.searchParams.get('lng'));
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Missing your location');
-  let trip = {}; try { trip = JSON.parse(row.payload); } catch {}
+  const lat = inRange(c.url.searchParams.get('lat'), -90, 90), lng = inRange(c.url.searchParams.get('lng'), -180, 180);
+  if (lat == null || lng == null) throw bad('Missing your location');
+  let trip = {}; try { trip = cleanTrip(JSON.parse(row.payload)); } catch {}
   const target = trip.pickupTarget || trip.destinationGeo || null;
   if (!target || target.lat == null || target.lng == null) throw bad('Trip destination has no coordinates yet');
   const route = await fetchOsrmRoute(c.env, lat, lng, target.lat, target.lng, 'driving');
@@ -196,14 +216,22 @@ export async function getPublicWatchPickup(c) {
 export async function servePublicWatchPage(c) {
   checkPublicRate(c.req, 60);
   const token = String(c.params.token || '').replace(/[^a-f0-9]/gi, '');
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
   const html = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Loci · Live Family Journey</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap">
-<style>
+<style nonce="${nonce}">
+  @font-face{font-family:'Outfit';font-weight:400;font-display:swap;src:url(/fonts/outfit-latin-400-normal.woff2) format('woff2')}
+  @font-face{font-family:'Outfit';font-weight:600;font-display:swap;src:url(/fonts/outfit-latin-600-normal.woff2) format('woff2')}
+  @font-face{font-family:'Outfit';font-weight:700;font-display:swap;src:url(/fonts/outfit-latin-700-normal.woff2) format('woff2')}
+  @font-face{font-family:'Outfit';font-weight:800;font-display:swap;src:url(/fonts/outfit-latin-800-normal.woff2) format('woff2')}
+  @font-face{font-family:'Outfit';font-weight:900;font-display:swap;src:url(/fonts/outfit-latin-900-normal.woff2) format('woff2')}
+  .attr{position:absolute;left:8px;bottom:6px;font-size:10px;background:rgba(255,255,255,.85);padding:1px 6px;border-radius:6px;color:#333}
+</style>
+<style nonce="${nonce}">
   :root{--ink:#111111;--ink2:#5C5C5C;--ac:#FF5A1F;--ac-s:#FFF1E6;--mint:#FF5A1F;--mint-s:#FFF1E6;--rose:#111111;--rose-s:#FFF1E6;--amber:#E0440D;--amber-s:#FFF1E6}
   *{box-sizing:border-box}
   body{margin:0;font-family:'Outfit',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);min-height:100vh;background:
@@ -248,7 +276,7 @@ export async function servePublicWatchPage(c) {
   </div>
   <div id="root"><div class="card"><div class="cp">Loading live journey…</div></div></div>
 </div>
-<script>
+<script nonce="${nonce}">
 const TOKEN = ${JSON.stringify(token)};
 const MODES = { flight:'Flight', train:'Train', metro:'Metro', bus:'Bus', car:'Car', ferry:'Ferry', taxi:'Taxi', walk:'Walk' };
 let viewerName = localStorage.getItem('loci_wn') || '';
@@ -264,13 +292,15 @@ const ago = (ts) => {
   return Math.round(m / 60) + 'h ago';
 };
 function renderTileMap(lat, lng, label) {
+  lat = Number(lat); lng = Number(lng);
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return '';
   const z = 13, n = Math.pow(2, z);
   const x = Math.floor(((lng + 180) / 360) * n);
   const rad = (lat * Math.PI) / 180;
   const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
   const url = 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png';
-  const dir = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
-  return '<div class="map"><img src="' + url + '" style="width:100%;height:100%;object-fit:cover" alt="Map"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#FF5A1F;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;box-shadow:0 6px 18px rgba(20,24,43,.28)">' + esc(label || 'Traveler') + '</div><a href="' + dir + '" target="_blank" rel="noopener" class="btn g" style="position:absolute;right:10px;bottom:10px;padding:7px 12px;font-size:12px">Open Maps ↗</a></div>';
+  const dir = 'https://www.google.com/maps/dir/?api=1&destination=' + lat.toFixed(6) + ',' + lng.toFixed(6);
+  return '<div class="map"><img src="' + url + '" style="width:100%;height:100%;object-fit:cover" alt="Map"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#FF5A1F;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;box-shadow:0 6px 18px rgba(20,24,43,.28)">' + esc(label || 'Traveler') + '</div><a href="' + dir + '" target="_blank" rel="noopener" class="btn g" style="position:absolute;right:10px;bottom:10px;padding:7px 12px;font-size:12px">Open Maps ↗</a><span class="attr">© OpenStreetMap contributors</span></div>';
 }
 function render(data) {
   const root = document.getElementById('root');
@@ -305,13 +335,13 @@ function render(data) {
     return '<div class="legrow"><div class="row2"><div><b>' + (MODES[l.mode] || 'Car') + ' ' + esc(l.from || 'Start') + ' → ' + esc(l.to || 'Destination') + '</b>' + (info ? '<div class="cp">' + esc(info) + '</div>' : '') + '</div><span class="pill ' + (l.state === 'arrived' ? 'ok' : l.delayMin >= 10 ? 'mg' : '') + '">' + esc(l.state || 'scheduled') + '</span></div><div class="cp" style="margin-top:3px">' + (l.estDep ? ('Dep ' + fmtTime(l.estDep)) : '') + (l.estArr ? (' · Arr ~' + fmtTime(l.estArr) + ' (your local time)') : '') + '</div></div>';
   }).join('');
 
-  const pickupBlock = !arrived ? '<div class="card"><div class="row2"><div><div class="ey">Pick-up Mode</div><div style="font-weight:800;font-size:15px;margin-top:2px">' + (pickupInfo ? esc(pickupInfo.headline) : 'Picking ' + esc(t.travelerName || 'them') + ' up?') + '</div><div class="cp" style="margin-top:2px">' + (pickupInfo ? esc(pickupInfo.sub) : 'Uses your current drive time vs their live ETA to tell you when to leave.') + '</div></div><button class="btn ac" onclick="calcPickup()" style="padding:8px 13px;font-size:12.5px">' + (pickupInfo ? 'Refresh' : 'When to leave') + '</button></div></div>' : '';
+  const pickupBlock = !arrived ? '<div class="card"><div class="row2"><div><div class="ey">Pick-up Mode</div><div style="font-weight:800;font-size:15px;margin-top:2px">' + (pickupInfo ? esc(pickupInfo.headline) : 'Picking ' + esc(t.travelerName || 'them') + ' up?') + '</div><div class="cp" style="margin-top:2px">' + (pickupInfo ? esc(pickupInfo.sub) : 'Uses your current drive time vs their live ETA to tell you when to leave.') + '</div></div><button class="btn ac" data-act="pickup" style="padding:8px 13px;font-size:12.5px">' + (pickupInfo ? 'Refresh' : 'When to leave') + '</button></div></div>' : '';
 
   const stories = (t.storyEvents || []).slice(-6).reverse().map((e) => '<div class="cp" style="padding:4px 0"><b>' + fmtTime(e.at) + '</b> · ' + esc(e.text) + '</div>').join('');
 
   const growthCard = arrived
     ? '<div class="card hero arrived"><div class="ey" style="color:var(--mint)">Journey Complete</div><div class="sent" style="font-size:18px">' + esc(t.travelerName || 'Traveler') + ' arrived safely. Sharing has ended.</div><div class="cp">Travelling soon? Let your family follow along automatically with Loci — no calls, no anxiety.</div><div style="margin-top:12px"><a class="btn ac" href="/">Try Loci Free</a></div></div>'
-    : '<div class="card"><div class="ey">Following along</div><div class="row" style="margin-top:8px"><input id="wn" class="inp" value="' + esc(viewerName) + '" placeholder="Your name (shown in traveler log)" style="flex:1"><button class="btn g" onclick="sendNote(\\'Watching along — see you soon!\\')">Send “Got it”</button></div><div class="cp" style="margin-top:8px">Loci provides calm reassurance, not emergency dispatch. Your viewing time is transparently shown to the traveler.</div></div>';
+    : '<div class="card"><div class="ey">Following along</div><div class="row" style="margin-top:8px"><input id="wn" class="inp" value="' + esc(viewerName) + '" placeholder="Your name (shown in traveler log)" style="flex:1"><button class="btn g" data-act="note">Send “Got it”</button></div><div class="cp" style="margin-top:8px">Loci provides calm reassurance, not emergency dispatch. Your viewing time is transparently shown to the traveler.</div></div>';
 
   root.innerHTML =
     '<div class="card hero ' + heroCls + '">' +
@@ -363,6 +393,10 @@ async function load(poll) {
     render(d);
   } catch {}
 }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'pickup') window.calcPickup(); else if (b.dataset.act === 'note') window.sendNote('Watching along — see you soon!');
+});
 load(false);
 setInterval(() => load(true), 12000);
 </script></body></html>`;
@@ -372,6 +406,10 @@ setInterval(() => load(true), 12000);
       'content-type': 'text/html; charset=utf-8',
       'x-robots-tag': 'noindex, nofollow',
       'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff',
+      // Only our own script (by nonce) may run; the map picture may only come from OpenStreetMap; nothing may frame this page.
+      'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src-elem 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src https://tile.openstreetmap.org data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     },
   });
 }
@@ -412,21 +450,27 @@ async function fetchOsrmRoute(env, lat1, lng1, lat2, lng2, profile = 'driving') 
   return { durationMin: Math.max(2, Math.round((km / speed) * 60)), distanceKm: km, coords: [[lat1, lng1], [lat2, lng2]], source: 'estimate' };
 }
 
+// These lookups call free public services (OpenStreetMap, Wikipedia, OpenSky) on behalf of signed-in people, so each person gets a fair share.
+const lookupLimit = (c) => limit(c.env, `jr:${c.user.id}`, 240, 3600e3);
+const KINDS = new Set(['food', 'fuel', 'toilet', 'ev', 'rest', 'all']);
+
 export async function apiRoute(c) {
+  await lookupLimit(c);
   const q = c.url.searchParams;
-  const lat1 = Number(q.get('fromLat')), lng1 = Number(q.get('fromLng'));
-  const lat2 = Number(q.get('toLat')), lng2 = Number(q.get('toLng'));
-  const mode = String(q.get('mode') || 'driving');
-  if (![lat1, lng1, lat2, lng2].every(Number.isFinite)) throw bad('Missing coordinates');
+  const lat1 = inRange(q.get('fromLat'), -90, 90), lng1 = inRange(q.get('fromLng'), -180, 180);
+  const lat2 = inRange(q.get('toLat'), -90, 90), lng2 = inRange(q.get('toLng'), -180, 180);
+  const mode = ['foot', 'walk'].includes(String(q.get('mode'))) ? 'foot' : 'driving';
+  if ([lat1, lng1, lat2, lng2].some((x) => x == null)) throw bad('Missing coordinates');
   return json(await fetchOsrmRoute(c.env, lat1, lng1, lat2, lng2, mode));
 }
 
 export async function apiDiscover(c) {
+  await lookupLimit(c);
   const q = c.url.searchParams;
-  const lat = Number(q.get('lat')), lng = Number(q.get('lng'));
-  const kind = String(q.get('kind') || 'all'); // food | fuel | toilet | ev | rest | all
-  const diet = String(q.get('diet') || 'any');
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Missing coordinates');
+  const lat = inRange(q.get('lat'), -90, 90), lng = inRange(q.get('lng'), -180, 180);
+  const kind = KINDS.has(String(q.get('kind'))) ? String(q.get('kind')) : 'all'; // food | fuel | toilet | ev | rest | all
+  const diet = q.get('diet') === 'veg' ? 'veg' : 'any';
+  if (lat == null || lng == null) throw bad('Missing coordinates');
 
   // Precompute by rounded corridor cell (~3km grid) so Overpass is cached for 24h across travelers!
   const cellKey = `ovp:${kind}:${lat.toFixed(2)},${lng.toFixed(2)}`;
@@ -495,9 +539,11 @@ export async function apiDiscover(c) {
 }
 
 export async function apiHistory(c) {
+  await lookupLimit(c);
   const q = c.url.searchParams;
-  const lat = Number(q.get('lat')), lng = Number(q.get('lng'));
-  const place = String(q.get('place') || '').trim().slice(0, 60);
+  const lat = inRange(q.get('lat'), -90, 90) ?? NaN, lng = inRange(q.get('lng'), -180, 180) ?? NaN;
+  const place = String(q.get('place') || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60);
+  if (!place && !(Number.isFinite(lat) && Number.isFinite(lng))) throw bad('Missing place');
   const key = place ? `wiki:p:${place.toLowerCase()}` : `wiki:g:${lat.toFixed(2)},${lng.toFixed(2)}`;
   const hit = await getCached(c.env, key, 7 * 86400e3);
   if (hit) return json(hit);
@@ -540,10 +586,12 @@ export async function apiHistory(c) {
 }
 
 export async function apiLiveLeg(c) {
+  await lookupLimit(c);
   const q = c.url.searchParams;
-  const mode = String(q.get('mode') || 'flight').toLowerCase();
+  const mode = ['flight', 'train', 'metro', 'bus'].includes(String(q.get('mode')).toLowerCase()) ? String(q.get('mode')).toLowerCase() : 'flight';
   const num = String(q.get('number') || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!num) return json({ ok: true, live: false, note: 'Enter a flight or train number for live feed fusion.' });
+  if (!/^[A-Z0-9]{2,8}$/.test(num)) return json({ ok: true, live: false, mode, note: 'That number does not look right.' });
 
   const cacheKey = `op:${mode}:${num}`;
   const hit = await getCached(c.env, cacheKey, 2 * 60e3);
@@ -605,7 +653,8 @@ export async function apiLiveLeg(c) {
         const r = await fetch('https://opensky-network.org/api/states/all', { headers: { 'user-agent': 'LociFamilyJourney/1.0' } });
         if (r.ok) {
           const j = await r.json();
-          const st = (j.states || []).find((s) => String(s[1] || '').trim().toUpperCase().includes(num));
+          // exact callsign only: a partial match would show somebody else's aircraft as "live"
+          const st = num.length >= 4 ? (j.states || []).find((s) => String(s[1] || '').trim().toUpperCase() === num) : null;
           if (st) {
             result = {
               ok: true, live: true, mode, number: num, source: 'opensky',
@@ -647,6 +696,7 @@ export async function reportAbuse(c) {
   const { env, user } = c, hid = c.params.h;
   await getMember(env, hid, user.id);
   await ensureTables(env);
+  await limit(env, `abuse:${user.id}`, 10, 3600e3);
   const b = await readJson(c.req, 8000);
   const reason = String(b.reason || 'Unwanted tracking').trim().slice(0, 80);
   const details = String(b.details || '').trim().slice(0, 500);

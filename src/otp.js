@@ -7,7 +7,7 @@
 import { HttpError } from './util.js';
 
 export const providerName = (env) => (env.OTP_PROVIDER || 'dev').toLowerCase();
-const text = (code) => `${code} is your Kahan Hai code. It works for 10 minutes. Do not share it with anyone.`;
+const text = (code) => `${code} is your Loci code. It works for 10 minutes. Do not share it with anyone.`;
 
 export async function sendOtp(env, to, code, fetcher = fetch) {
   const p = providerName(env), channel = (env.OTP_CHANNEL || 'sms').toLowerCase();

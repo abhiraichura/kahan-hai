@@ -7,6 +7,7 @@ async function api(tok, method, path, body, raw) {
   const r = await fetch(BASE + path, { method, headers: { ...(tok ? { authorization: 'Bearer ' + tok } : {}), ...(body && !raw ? { 'content-type': 'application/json' } : {}), ...(raw?.headers || {}) }, body: raw ? raw.body : body ? JSON.stringify(body) : undefined });
   const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { s: r.status, j, r };
 }
+await fetch(BASE + '/api/dev/reset-limits', { method: 'POST' });
 const rnd = () => String(Math.floor(Math.random() * 9e8) + 1e8);
 async function signup(name) {
   const phone = '+9198' + rnd().slice(0, 8);
@@ -79,7 +80,7 @@ const tick = async (now) => { const r = ok(await api(null, 'POST', '/api/dev/tic
 let tk = await tick(t0 + 30e3); assert.equal(tk.sent.length, 0, 'not yet');
 tk = await tick(t0 + 61e3); assert.equal(tk.sent.length, 1); assert.equal(tk.sent[0].userId, dadi.id); assert.equal(tk.sent[0].payload.w, 'd'); assert.equal(tk.sent[0].payload.ct, 'ct-water');
 tk = await tick(t0 + 62e3); assert.equal(tk.sent.length, 0, 'fired only once');
-tk = await tick(t0 + 61e3 + 11 * 60e3); assert.equal(tk.sent.length, 1, 'nudged again'); assert.ok(tk.sent[0].payload.nag);
+tk = await tick(t0 + 61e3 + 16 * 60e3); assert.equal(tk.sent.length, 1, 'nudged again'); assert.ok(tk.sent[0].payload.nag);
 assert.equal((await api(anil.tok, 'POST', `/api/homes/${hid}/records/rem_water/ack`, {})).s, 403, 'only the person it is for');
 ok(await api(dadi.tok, 'POST', `/api/homes/${hid}/records/rem_water/ack`, {}));
 tk = await tick(t0 + 61e3 + 25 * 60e3); assert.equal(tk.sent.length, 0, 'no more nudges after Done');
@@ -88,10 +89,10 @@ const next = (await api(anil.tok, 'GET', `/api/homes/${hid}/records`)).j.items.f
 assert.equal((await api(meera.tok, 'GET', `/api/homes/${hid}/records`)).j.items.some((x) => x.id === 'rem_water'), false, 'not shared with others');
 
 // blobs
-const blob = Buffer.alloc(300, 7);
-ok(await api(anil.tok, 'PUT', `/api/homes/${hid}/blobs/photo_1`, null, { body: blob, headers: { 'content-type': 'application/octet-stream', 'x-aud': 'home' } }));
-const gb = await api(dadi.tok, 'GET', `/api/homes/${hid}/blobs/photo_1`); assert.equal(gb.s, 200);
-assert.equal((await api(dadi.tok, 'GET', `/api/homes/${hid}/blobs/photo_1`)).j.length ?? 300, 300);
+const blob = Buffer.alloc(300, 7), P1 = 'photo_' + Date.now() + rnd();
+ok(await api(anil.tok, 'PUT', `/api/homes/${hid}/blobs/${P1}`, null, { body: blob, headers: { 'content-type': 'application/octet-stream', 'x-aud': 'home' } }));
+const gb = await api(dadi.tok, 'GET', `/api/homes/${hid}/blobs/${P1}`); assert.equal(gb.s, 200);
+assert.equal((await api(dadi.tok, 'GET', `/api/homes/${hid}/blobs/${P1}`)).j.length ?? 300, 300);
 
 // chat over a socket, with a late joiner reading history
 const open = (u) => new Promise((res, rej) => { const ws = new WebSocket(`${BASE.replace('http', 'ws')}/api/homes/${hid}/ws?token=${u.tok}`); ws.msgs = []; ws.onmessage = (e) => ws.msgs.push(JSON.parse(e.data)); ws.onopen = () => res(ws); ws.onerror = rej; });
@@ -121,6 +122,49 @@ ok(await api(meera.tok, 'POST', `/api/homes/${hid}/members/${anil.id}/keys`, { k
 assert.equal(ok(await api(meera.tok, 'GET', `/api/homes/${hid}`)).members.find((m) => m.user_id === anil.id).needs_key, 0);
 // the server only holds sealed text
 const all = await api(meera.tok, 'GET', `/api/homes/${hid}/records`); assert.ok(all.j.items.every((x) => x.ct.startsWith('ct-') || x.ct === 'c' || x.ct === ''));
+// phone apps: Firebase token, live location over HTTPS, places limit
+ok(await api(anil.tok, 'POST', '/api/me/push', { kind: 'fcm', token: 'fcm-token-' + 'a'.repeat(40) }));
+assert.equal((await api(anil.tok, 'POST', '/api/me/push', { kind: 'fcm', token: 'short' })).s, 400, 'a bad device token is refused');
+ok(await api(anil.tok, 'PUT', `/api/homes/${hid}/live`, { ct: 'sealed-position', ver: 1 }));
+assert.deepEqual((await api(meera.tok, 'GET', `/api/homes/${hid}/live`)).j.items.map((x) => [x.u, x.ct]), [[anil.id, 'sealed-position']], 'the family sees the sealed position');
+assert.equal((await api(anil.tok, 'PUT', `/api/homes/${hid}/live`, { ct: '' })).s, 400);
+ok(await api(anil.tok, 'PUT', `/api/homes/${hid}/live`, { stop: true }));
+assert.equal((await api(meera.tok, 'GET', `/api/homes/${hid}/live`)).j.items.length, 0, 'stopping removes it');
+const outsider = await signup('outsider');
+assert.equal((await api(outsider.tok, 'PUT', `/api/homes/${hid}/live`, { ct: 'x', ver: 1 })).s, 403, 'only people in the home can share into it');
+const rc = async (ev, auth = 'Bearer test-rc-auth') => { const r = await fetch(BASE + '/api/billing/revenuecat', { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify({ event: ev }) }); const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { s: r.status, j }; };
+// the Plus time from the trial and test payment above runs out (a store EXPIRATION ends it the same way)
+ok(await rc({ type: 'EXPIRATION', app_user_id: hid, product_id: 'plus_month', expiration_at_ms: Date.now() + 90 * 864e5 }));
+{ const hh = ok(await api(meera.tok, 'GET', `/api/homes/${hid}`)).home; assert.equal(hh.plan, 'free', 'plan_until in days: ' + ((hh.plan_until - Date.now()) / 864e5).toFixed(1)); }
+ok(await put(meera, 'place_home', { kind: 'place' })); ok(await put(meera, 'place_school', { kind: 'place' }));
+assert.equal((await put(meera, 'place_gym', { kind: 'place' })).s, 402, 'a third place needs Plus');
+ok(await put(meera, 'place_home', { kind: 'place' }));
+assert.equal(ok(await api(meera.tok, 'GET', `/api/homes/${hid}`)).usage.places, 2);
+
+// in-app purchases: RevenueCat tells us when the store confirms
+assert.equal((await rc({ type: 'INITIAL_PURCHASE' }, 'Bearer nope')).s, 401, 'wrong secret is refused');
+assert.equal((await rc({ type: 'INITIAL_PURCHASE', app_user_id: '$RCAnonymousID:abc', expiration_at_ms: Date.now() + 864e5 })).j.ignored, 'unknown home');
+const until = Date.now() + 31 * 864e5;
+ok(await rc({ type: 'INITIAL_PURCHASE', app_user_id: hid, product_id: 'plus_month', expiration_at_ms: until }));
+let h = ok(await api(meera.tok, 'GET', `/api/homes/${hid}`)).home; assert.equal(h.plan, 'plus'); assert.equal(h.plan_until, until);
+assert.equal(ok(await api(meera.tok, 'GET', `/api/homes/${hid}`)).limits.places, null, 'Plus lifts the places limit');
+ok(await put(meera, 'place_gym', { kind: 'place' }));
+ok(await rc({ type: 'RENEWAL', app_user_id: hid, product_id: 'plus_month', expiration_at_ms: until + 31 * 864e5 }));
+assert.equal(ok(await api(meera.tok, 'GET', `/api/homes/${hid}`)).home.plan_until, until + 31 * 864e5);
+ok(await rc({ type: 'CANCELLATION', app_user_id: hid, product_id: 'plus_month', expiration_at_ms: until + 31 * 864e5, cancel_reason: 'UNSUBSCRIBE' }));
+assert.equal(ok(await api(meera.tok, 'GET', `/api/homes/${hid}`)).home.plan, 'plus', 'cancelling keeps Plus until it runs out');
+ok(await rc({ type: 'EXPIRATION', app_user_id: hid, product_id: 'plus_month', expiration_at_ms: until + 31 * 864e5 }));
+assert.equal(ok(await api(meera.tok, 'GET', `/api/homes/${hid}`)).home.plan, 'free', 'expiry ends Plus');
+assert.equal(ok(await api(meera.tok, 'GET', `/api/homes/${hid}`)).usage.places, 3, 'places already saved are kept');
+
+// App Store review: one phone number signs in with a fixed code, nobody else can
+const rv = await api(null, 'POST', '/api/auth/request', { phone: '+919000000001' }); assert.equal(rv.s, 200); assert.equal(rv.j.dev_code, undefined, 'the review code is never shown');
+assert.equal((await api(null, 'POST', '/api/auth/verify', { phone: '+919000000001', code: '111111' })).s, 400);
+assert.equal((await api(null, 'POST', '/api/auth/verify', { phone: '+919000000001', code: '424242', device: 'review' })).s, 200);
+const rv2 = await api(null, 'POST', '/api/auth/request', { phone: '+919000000002' }); assert.ok(rv2.j.dev_code && rv2.j.dev_code !== '424242', 'other numbers get normal codes');
+
+// legal pages are served
+for (const p of ['/privacy', '/terms']) { const r = await fetch(BASE + p); assert.equal(r.status, 200); const x = await r.text(); assert.ok(/<h1>/.test(x) && !x.includes('{{'), p + ' has no empty blanks'); }
 // delete home
 assert.equal((await api(anil.tok, 'DELETE', `/api/homes/${hid}`)).s, 403);
 ok(await api(meera.tok, 'DELETE', `/api/homes/${hid}`)); assert.equal((await api(meera.tok, 'GET', `/api/homes/${hid}`)).s, 403);

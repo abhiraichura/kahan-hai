@@ -1,9 +1,11 @@
-import { HttpError, bad, json, readJson, normPhone, hmacHex, sha256, safeEq, newId, b64u, rand, limit, now, secrets } from './util.js';
+import { HttpError, bad, json, readJson, normPhone, hmacHex, sha256, safeEq, newId, b64u, rand, limit, now, secrets, isTrialHost } from './util.js';
 import { sendOtp, providerName } from './otp.js';
 import { pushToUser } from './push.js';
 
-export async function authenticate(req, env, url) {
-  const tok = /^Bearer (\S+)$/.exec(req.headers.get('authorization') || '')?.[1] || url.searchParams.get('token');
+// The sign-in token travels in a header. Only the live socket may carry it in the address, because browsers cannot set headers on a socket;
+// addresses end up in logs, so no other route accepts it there.
+export async function authenticate(req, env, url, { query = false } = {}) {
+  const tok = /^Bearer (\S+)$/.exec(req.headers.get('authorization') || '')?.[1] || (query ? url.searchParams.get('token') : null);
   if (!tok) throw new HttpError(401, 'Please sign in');
   const th = await sha256(tok);
   const u = await env.DB.prepare('SELECT u.id, u.pub, u.wrapped_priv, u.home_slots, u.slots_until, u.tz, u.wrap_opt, s.seen_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?').bind(th).first();
@@ -16,12 +18,18 @@ export async function requestCode(c) {
   const { env, req } = c, { phone } = await readJson(req);
   const e164 = normPhone(phone), { pepper } = await secrets(env), ph = await hmacHex(pepper, e164);
   const ip = req.headers.get('cf-connecting-ip') || 'local';
-  await limit(env, 'otp:' + ph, 5, 3600e3); await limit(env, 'otpip:' + ip, 40, 3600e3);
-  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-  await env.DB.prepare('INSERT OR REPLACE INTO otps(phone_hash, code_hash, expires_at, tries, sent_at) VALUES (?, ?, ?, 0, ?)').bind(ph, await hmacHex(pepper, `otp:${ph}:${code}`), now() + 10 * 60e3, now()).run();
-  await sendOtp(env, e164, code, c.fetcher);
-  const dev = providerName(env) === 'dev';
-  return json({ ok: true, provider: providerName(env), ...(dev ? { dev_code: code } : {}) });
+  await limit(env, 'otp:' + ph, 5, 3600e3); await limit(env, 'otpip:' + (await sha256('ip:' + ip)).slice(0, 22), 40, 3600e3);   // the address itself is not stored
+  // App Store / Play review: reviewers cannot receive an SMS, so one phone number can sign in with a fixed code. Set REVIEW_PHONE and REVIEW_CODE (6 digits) as secrets, and remove them when you do not need them.
+  // A weak review code (000000, 123456 ...) is ignored: it would let anyone into the review account.
+  const weak = /^(\d)\1{5}$/.test(String(env.REVIEW_CODE || '')) || ['123456', '654321', '123123', '112233', '121212'].includes(String(env.REVIEW_CODE || ''));
+  const review = env.REVIEW_PHONE && /^\d{6}$/.test(String(env.REVIEW_CODE || '')) && !weak && normPhone(env.REVIEW_PHONE) === e164;
+  // "dev" shows the code on screen so anyone could sign in as anyone: only on a developer machine or *.workers.dev, unless ALLOW_DEV_OTP=1.
+  if (providerName(env) === 'dev' && !review && !isTrialHost(c.url) && env.ALLOW_DEV_OTP !== '1') throw new HttpError(503, 'Sign-in is not switched on for this server yet.');
+  const code = review ? String(env.REVIEW_CODE) : String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+  await env.DB.prepare('INSERT OR REPLACE INTO otps(phone_hash, code_hash, expires_at, tries, sent_at) VALUES (?, ?, ?, 0, ?)').bind(ph, await hmacHex(pepper, `otp:${ph}:${code}`), now() + (review ? 24 * 3600e3 : 10 * 60e3), now()).run();
+  if (!review) await sendOtp(env, e164, code, c.fetcher);
+  const dev = providerName(env) === 'dev' && !review;
+  return json({ ok: true, provider: review ? 'sms' : providerName(env), ...(dev ? { dev_code: code } : {}) });
 }
 
 export async function verifyCode(c) {
@@ -71,14 +79,22 @@ export async function putPrefs(c) {
   return json({ ok: true });
 }
 
+// Only real push services. Otherwise anyone could make our server send requests to any address on the internet.
+const PUSH_HOSTS = [/(^|\.)googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.apple\.com$/];
+const pushHostOk = (endpoint) => { try { const u = new URL(endpoint); return u.protocol === 'https:' && !u.username && !u.password && (u.port === '' || u.port === '443') && PUSH_HOSTS.some((re) => re.test(u.hostname)); } catch { return false; } };
 export async function addPush(c) {
-  const b = await readJson(c.req);
-  if (!b.endpoint || !/^https:\/\//.test(b.endpoint) || b.endpoint.length > 1000 || !b.keys?.p256dh || !b.keys?.auth) throw bad('That subscription does not look right');
+  let b = await readJson(c.req);
+  if (b.kind === 'fcm') {
+    // Android app: the phone's Firebase token. We keep it in the same table, marked with an "fcm:" prefix.
+    if (!/^[\w:.\-]{20,400}$/.test(String(b.token || ''))) throw bad('That device token does not look right');
+    b = { endpoint: 'fcm:' + b.token, keys: { p256dh: '-', auth: '-' } };
+  } else if (!b.endpoint || typeof b.endpoint !== 'string' || b.endpoint.length > 1000 || !pushHostOk(b.endpoint) || typeof b.keys?.p256dh !== 'string' || typeof b.keys?.auth !== 'string' || b.keys.p256dh.length > 200 || b.keys.auth.length > 100) throw bad('That subscription does not look right');
   await c.env.DB.prepare('INSERT INTO pushsubs(id, user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth')
     .bind(newId(8), c.user.id, b.endpoint, b.keys.p256dh, b.keys.auth, now()).run();
   return json({ ok: true });
 }
 export async function testPush(c) {
+  await limit(c.env, `ptest:${c.user.id}`, 20, 3600e3);
   const r = await pushToUser(c.env, c.user.id, { t: 'test', at: now() }, { urgency: 'high', ttl: 300, detailed: true });
   return json(r);
 }
@@ -86,23 +102,4 @@ export async function removePush(c) {
   const b = await readJson(c.req);
   await c.env.DB.prepare('DELETE FROM pushsubs WHERE endpoint = ? AND user_id = ?').bind(String(b.endpoint || ''), c.user.id).run();
   return json({ ok: true });
-}
-
-export async function deleteMe(c) {
-  const { env, user } = c;
-  const owned = (await env.DB.prepare("SELECT h.id, (SELECT COUNT(*) FROM members m2 WHERE m2.home_id = h.id AND m2.status = 'active' AND m2.user_id != ?) others FROM homes h WHERE h.owner_id = ?").bind(user.id, user.id).all()).results;
-  if (owned.some((h) => h.others > 0)) throw new HttpError(409, 'You own a home that other people use. Delete that home, or make someone else the owner, first.');
-  for (const h of owned) await wipeHome(env, h.id);
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM pushsubs WHERE user_id = ?').bind(user.id),
-    env.DB.prepare('DELETE FROM home_keys WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM members WHERE user_id = ?').bind(user.id),
-    env.DB.prepare('DELETE FROM live WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM visits WHERE user_id = ?').bind(user.id),
-    env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
-  ]);
-  return json({ ok: true });
-}
-
-export async function wipeHome(env, homeId) {
-  const t = ['records', 'members', 'home_keys', 'invites', 'seq', 'acks', 'messages', 'blobs', 'live', 'visits'];
-  await env.DB.batch([...t.map((x) => env.DB.prepare(`DELETE FROM ${x} WHERE home_id = ?`).bind(homeId)), env.DB.prepare('DELETE FROM homes WHERE id = ?').bind(homeId)]);
 }

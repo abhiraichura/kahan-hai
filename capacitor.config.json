@@ -1,10 +1,14 @@
 {
   "appId": "com.kahanhai.app",
-  "appName": "Kahan Hai",
+  "appName": "Loci",
   "webDir": "web/dist",
-  "backgroundColor": "#EFE9FB",
+  "backgroundColor": "#FFFBF7",
   "loggingBehavior": "none",
   "server": { "androidScheme": "https" },
-  "android": { "allowMixedContent": false, "backgroundColor": "#EFE9FB" },
-  "ios": { "contentInset": "never", "backgroundColor": "#EFE9FB", "allowsLinkPreview": false }
+  "android": { "allowMixedContent": false, "backgroundColor": "#FFFBF7", "useLegacyBridge": true },
+  "ios": { "contentInset": "never", "backgroundColor": "#FFFBF7", "allowsLinkPreview": false },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_loci", "iconColor": "#FF5A1F" },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
 }

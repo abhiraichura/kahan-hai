@@ -1,5 +1,6 @@
 import { HttpError, json, now } from './util.js';
-import { authenticate, requestCode, verifyCode, logout, me, putKeys, putPrefs, addPush, removePush, testPush, deleteMe } from './auth.js';
+import { authenticate, requestCode, verifyCode, logout, me, putKeys, putPrefs, addPush, removePush, testPush } from './auth.js';
+import { deleteMe } from './account.js';
 import * as H from './homes.js';
 import * as R from './records.js';
 import * as B from './billing.js';
@@ -11,7 +12,7 @@ import { secrets } from './util.js';
 export { HomeHub } from './hub.js';
 
 const route = [];
-const add = (method, path, fn, open = false) => route.push({ method, re: new RegExp('^' + path.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn, open });
+const add = (method, path, fn, open = false, ws = false) => route.push({ method, re: new RegExp('^' + path.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn, open, ws });
 
 add('GET', '/api/config', async (c) => json({ vapid: (await secrets(c.env)).vapid.pub, otp: providerName(c.env), billing: c.env.BILLING_MODE || 'test', prices: { month: +(c.env.PRICE_MONTH || 99), year: +(c.env.PRICE_YEAR || 799), home: +(c.env.PRICE_HOME_MONTH || 49) }, plans: PLANS, v: 2 }), true);
 add('POST', '/api/auth/request', requestCode, true);
@@ -50,11 +51,13 @@ add('GET', '/api/homes/:h/blobs/:id', R.getBlob);
 add('DELETE', '/api/homes/:h/blobs/:id', R.deleteBlob);
 add('GET', '/api/homes/:h/messages', R.listMessages);
 add('GET', '/api/homes/:h/live', R.listLive);
+add('PUT', '/api/homes/:h/live', R.putLive);
 add('PUT', '/api/homes/:h/visits/:day', R.putVisit);
 add('GET', '/api/homes/:h/visits', R.listVisits);
 add('POST', '/api/homes/:h/trial', B.startTrial);
 add('POST', '/api/homes/:h/checkout', B.checkout);
 add('POST', '/api/billing/razorpay', B.razorpayWebhook, true);
+add('POST', '/api/billing/revenuecat', B.revenuecatWebhook, true);
 
 // Family Journey Tracker: Public Watcher Links, Corridor Discovery, Routing, History & Safety
 add('PUT', '/api/homes/:h/watch/:tripId', J.upsertWatchShare);
@@ -74,7 +77,7 @@ add('GET', '/api/homes/:h/ws', async (c) => {
   await H.getMember(c.env, c.params.h, c.user.id);
   const headers = new Headers(c.req.headers); headers.set('x-user', c.user.id); headers.set('x-home', c.params.h);
   return c.env.HUB.get(c.env.HUB.idFromName(c.params.h)).fetch(new Request(c.req.url, { headers }));
-});
+}, false, true);
 // Only when DEV_TOOLS=1 (local .dev.vars): run the reminder clock by hand and see what would be sent.
 add('POST', '/api/dev/tick', async (c) => {
   if (c.env.DEV_TOOLS !== '1') throw new HttpError(404, 'Not found');
@@ -82,11 +85,18 @@ add('POST', '/api/dev/tick', async (c) => {
   return json(await tick(c.env, b.now || now(), { dry: true, skipTidy: true }));
 }, true);
 
+add('POST', '/api/dev/reset-limits', async (c) => {   // local test runs share one address, so they clear the counters between runs
+  if (c.env.DEV_TOOLS !== '1') throw new HttpError(404, 'Not found');
+  await c.env.DB.prepare('DELETE FROM ratelimit').run(); await c.env.DB.prepare('DELETE FROM otps').run();
+  return json({ ok: true });
+}, true);
+
 const allowed = (env) => (env.ALLOWED_ORIGINS || 'capacitor://localhost,https://localhost,http://localhost').split(',').map((s) => s.trim());
 const withCors = (res, req, env) => {
   const o = req.headers.get('origin'), r = new Response(res.body, res);
   if (o && allowed(env).includes(o)) { r.headers.set('access-control-allow-origin', o); r.headers.set('vary', 'origin'); }
   r.headers.set('x-content-type-options', 'nosniff'); r.headers.set('referrer-policy', 'no-referrer');
+  r.headers.set('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
   return r;
 };
 
@@ -106,7 +116,7 @@ export default {
       for (const r of route) { if (r.method !== req.method) continue; const m = r.re.exec(url.pathname); if (m) { hit = { r, params: m.groups || {} }; break; } }
       if (!hit) throw new HttpError(404, 'Not found');
       const c = { req, env, ctx, url, params: hit.params };
-      if (!hit.r.open) c.user = await authenticate(req, env, url);
+      if (!hit.r.open) c.user = await authenticate(req, env, url, { query: hit.r.ws });
       res = await hit.r.fn(c);
     } catch (e) {
       if (e instanceof HttpError) res = json({ error: e.message, ...e.extra }, e.status);

@@ -1,33 +1,45 @@
 {
   "name": "kahan-hai-cloud",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
-  "description": "Kahan Hai, connected: homes, family, reminders, chat, location and a Memory Bank. End-to-end encrypted.",
+  "description": "Loci, connected: homes, family, reminders, chat, location and a Memory Bank. End-to-end encrypted.",
   "scripts": {
     "build": "node web/build.mjs",
     "dev": "node web/build.mjs && wrangler dev --local --persist-to .state",
     "migrate:local": "wrangler d1 migrations apply kahanhai --local --persist-to .state",
-    "test": "node test/unit.mjs && node test/api.mjs && node test/e2e.mjs",
+    "test": "node test/unit.mjs && node test/api.mjs",
     "deploy": "node scripts/provision.mjs && node web/build.mjs && wrangler deploy",
     "provision": "node scripts/provision.mjs",
     "icons": "node scripts/make-icons.mjs",
     "test:api": "node test/api.mjs",
-    "test:e2e": "node test/e2e.mjs",
-    "web:native": "KAHAN_API=$KAHAN_API node web/build.mjs"
+    "web:native": "KAHAN_API=$KAHAN_API node web/build.mjs",
+    "test:ui": "node test/e2e-care.mjs && node test/e2e-hub.mjs && node test/e2e-loc.mjs && node test/e2e-consent.mjs",
+    "test:security": "node test/authz.mjs && node test/xss-watch.mjs && node test/e2e-xss.mjs",
+    "preflight": "node scripts/preflight.mjs",
+    "audit:deps": "npm audit --omit=dev",
+    "android": "node web/build.mjs && cap add android && node scripts/patch-native.mjs android && cap sync android",
+    "ios": "node web/build.mjs && cap add ios && node scripts/patch-native.mjs ios && cap sync ios"
   },
   "devDependencies": {
+    "@capacitor-community/background-geolocation": "^2.0.0",
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.0.0",
+    "@capacitor/device": "^9.0.2",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/push-notifications": "^9.0.2",
     "@fontsource/figtree": "^5.3.0",
     "@fontsource/hind": "^5.3.0",
+    "@fontsource/outfit": "^5.3.1",
+    "@revenuecat/purchases-capacitor": "^15.1.0",
     "esbuild": "^0.25.0",
-    "wrangler": "^4.0.0",
-    "@capacitor/cli": "^9.0.0",
-    "@capacitor/core": "^9.0.0",
-    "@capacitor/android": "^9.0.0",
-    "@capacitor/ios": "^9.0.0",
-    "@capacitor/assets": "^4.0.0"
+    "wrangler": "^4.0.0"
   },
   "dependencies": {
+    "@capacitor/core": "^9.0.0",
     "qrcode-generator": "^1.4.4"
   },
   "engines": {
