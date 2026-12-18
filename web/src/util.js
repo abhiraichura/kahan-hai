@@ -12,7 +12,6 @@ export const uid = (p = '') => p + b64u.enc(rnd(10));
 export const sha256 = async (s) => b64u.enc(await crypto.subtle.digest('SHA-256', typeof s === 'string' ? te.encode(s) : s));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-export const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
 // ---- dates (the person's own clock)
 const pad = (n) => String(n).padStart(2, '0');
@@ -41,7 +40,6 @@ export const greetingHour = (h) => (h < 5 ? 'night' : h < 12 ? 'morning' : h < 1
 // datetime-local <-> ms
 export const toLocalInput = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 export const fromLocalInput = (s) => new Date(s).getTime();
-export const fmtDur = (s) => `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`;
 export const initial = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
 export const plural = (n, a, b) => `${n} ${n === 1 ? a : b || a + 's'}`;
 // distance in metres, and a friendly string

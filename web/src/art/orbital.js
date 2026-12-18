@@ -61,7 +61,7 @@ export function isometricHouseSvg({ highlightRoom = '', highlightShelf = '' } = 
       <polygon points="144,72 172,56 172,68 144,84" fill="#C4C0BA"/>
       <polygon points="164,78 206,54 228,67 186,91" fill="#FF8238"/>
       <polygon points="164,78 186,91 186,101 164,88" fill="#FF5A1F"/>
-      <polygon points="186,91 228,67 228,77 186,101" fill="#E0440D"/>
+      <polygon points="186,91 228,67 228,77 186,101" fill="#C93A09"/>
       <polygon points="196,61 207,55 215,60 204,66" fill="#FFFFFF"/>
       <polygon points="208,68 219,62 226,66 215,72" fill="#FFFFFF"/>
 
@@ -229,7 +229,7 @@ export function findIllustrationSvg() {
       <!-- Warm Orange Accent Roof / Room Block -->
       <polygon points="170,84 218,110 170,136 122,110" fill="#FFF1E6"/>
       <polygon points="148,104 178,88 196,98 166,114" fill="url(#khLensGrad)"/>
-      <polygon points="148,104 166,114 166,125 148,115" fill="#E0440D"/>
+      <polygon points="148,104 166,114 166,125 148,115" fill="#C93A09"/>
       <polygon points="166,114 196,98 196,109 166,125" fill="#C73808"/>
       <!-- Crisp Black Accent Furniture -->
       <polygon points="184,122 210,108 220,114 194,128" fill="#111111"/>
@@ -259,7 +259,7 @@ export function findIllustrationSvg() {
       <g transform="translate(28, 152)">
         <rect x="0" y="0" width="78" height="28" rx="14" fill="#FFF1E6" stroke="rgba(255,90,31,0.2)" stroke-width="1"/>
         <circle cx="15" cy="14" r="4" fill="#FF5A1F"/>
-        <text x="25" y="18" font-family="Outfit,sans-serif" font-size="11.5" font-weight="700" fill="#E0440D">Bills</text>
+        <text x="25" y="18" font-family="Outfit,sans-serif" font-size="11.5" font-weight="700" fill="#C93A09">Bills</text>
       </g>
       <g transform="translate(236, 154)">
         <rect x="0" y="0" width="76" height="28" rx="14" fill="#FFFFFF" stroke="rgba(17,17,17,0.08)" stroke-width="1"/>

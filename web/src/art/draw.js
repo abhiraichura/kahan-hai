@@ -18,7 +18,6 @@ export function house(rooms, hlId, vb = '4 8 332 286', bare) {
   const labels = bare ? '' : z.map((r, i) => { const [k, x, y] = ZONES[i], [px, py] = P(x, y, 2.9); return `<g data-a="room" data-id="${r.id}" role="button" tabindex="0" style="cursor:pointer">${pillLabel(px, py, r.name, r.n, hl === i)}</g>`; }).join('');
   return `<svg viewBox="${vb}" role="img" aria-label="House" style="display:block;width:100%;height:100%">${scene({ hl: hl >= 0 ? ZONES[hl][0] : 'none' })}${labels}</svg>`;
 }
-export const zoneIndex = (rooms, id) => rooms.slice(0, 4).findIndex((r) => r.id === id);
 
 // ---------- sun arc, 6 am to 9 pm. events: [{h, bg, fg, ch}]
 export function arc(nowH, events) {

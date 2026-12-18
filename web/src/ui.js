@@ -1,3 +1,4 @@
+import { nameControls } from './a11y.js';
 import { S, emit, onChange, toast, colorOf, memberById, homeName, isManager } from './state.js';
 import { t } from './i18n.js';
 import { esc, $, $$ } from './util.js';
@@ -28,7 +29,7 @@ export const avById = (id, s = 36) => memberAv(memberById(id), s);
 export const topBar = (left, right = '') => `<div class="tr">${left}${right}</div>`;
 export const backBar = (label = '', right = '', fb = 'home') => topBar(`<div class="row" style="gap:10px">${gb('back', 'back', { label: t('Back'), d: { fb } })}${label ? `<span class="cp">${esc(label)}</span>` : ''}</div>`, right);
 export const field = (label, inner, hint) => `<label class="fld"><span class="lbl">${esc(label)}</span>${inner}${hint ? `<div class="cp" style="margin:6px 4px 0">${hint}</div>` : ''}</label>`;
-export const input = (k, o = {}) => `<input class="inp ${o.cls || ''}" id="f_${k}" data-f="${k}" type="${o.type || 'text'}" value="${esc(F(k, o.def ?? ''))}" placeholder="${esc(o.ph || '')}" ${o.inputmode ? `inputmode="${o.inputmode}"` : ''} ${o.auto ? `autocomplete="${o.auto}"` : 'autocomplete="off"'} ${o.max ? `maxlength="${o.max}"` : ''} ${o.enter ? `data-enter="${o.enter}"` : ''}>`;
+export const input = (k, o = {}) => `<input class="inp ${o.cls || ''}" id="f_${k}" data-f="${k}" ${o.label ? `aria-label="${esc(o.label)}"` : ''} type="${o.type || 'text'}" value="${esc(F(k, o.def ?? ''))}" placeholder="${esc(o.ph || '')}" ${o.inputmode ? `inputmode="${o.inputmode}"` : ''} ${o.auto ? `autocomplete="${o.auto}"` : 'autocomplete="off"'} ${o.max ? `maxlength="${o.max}"` : ''} ${o.enter ? `data-enter="${o.enter}"` : ''}>`;
 export const textarea = (k, o = {}) => `<textarea class="inp" id="f_${k}" data-f="${k}" placeholder="${esc(o.ph || '')}" rows="${o.rows || 3}">${esc(F(k, o.def ?? ''))}</textarea>`;
 export const select = (k, opts, def) => `<select class="inp" id="f_${k}" data-f="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(F(k, def)) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 export const chips = (k, opts, def) => `<div class="stripe">${opts.map(([v, l, i]) => `<button type="button" class="chip ${String(F(k, def)) === String(v) ? 'on' : ''}" data-a="pick" data-k="${k}" data-v="${esc(v)}">${i ? ic(i, 16, 2) : ''}${esc(l)}</button>`).join('')}</div>`;
@@ -79,6 +80,7 @@ export function render() {
   rendering = true;
   if (pageHtml !== lastPageHtml || key !== lastKey) {
     sh.scr.innerHTML = pageHtml;
+    nameControls(sh.scr);
     lastPageHtml = pageHtml;
     sh.scr.scrollTop = key === lastKey ? (scrollMemo[key] ?? 0) : (page.keepScroll ? scrollMemo[key] || 0 : 0);
     if (page.toBottom) sh.scr.scrollTop = sh.scr.scrollHeight;
@@ -98,6 +100,7 @@ export function render() {
       const oldBox = sameSheet ? sh.sheetEl.querySelector('.sheet') : null;
       const oldScroll = oldBox ? oldBox.scrollTop : 0;
       sh.sheetEl.innerHTML = html;
+      nameControls(sh.sheetEl);
       if (sameSheet) {
         sh.sheetEl.querySelector('.scrim')?.classList.add('noanim');
         const nb = sh.sheetEl.querySelector('.sheet');
@@ -122,7 +125,7 @@ export function render() {
       if (caret && f.setSelectionRange) try { f.setSelectionRange(...caret); } catch {}
     }
   }
-  document.title = page.title ? `${page.title} · Kahan Hai` : 'Kahan Hai';
+  document.title = page.title ? `${page.title} · Loci` : 'Loci';
 }
 
 function pick(r) {

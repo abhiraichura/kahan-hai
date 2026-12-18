@@ -79,7 +79,6 @@ export function parseSaid(text) {
 
 // ---------- reminders
 export const reminders = () => [...S.rec.values()].filter((r) => r.kind === 'reminder');
-export const remindersFor = (uid_) => reminders().filter((r) => r.to === uid_);
 export const REMIND_TPL = [
   { k: 'medicine', ic: 'pill', text: 'Time to take your medicine' }, { k: 'water', ic: 'drop', text: 'Drink some water' },
   { k: 'call', ic: 'chat', text: 'Please call me when you are free' }, { k: 'own', ic: 'plus', text: '' },
@@ -102,6 +101,8 @@ export const noteFor = (userId) => {
   const mine = [...S.rec.values()].filter((r) => r.kind === 'reminder' && (r.to === userId) && (r.owner === S.me.id || r.to === S.me.id)).sort((a, b) => b.updated - a.updated)[0];
   return mine || null;
 };
+// "Ravi arrived at School" and "Ravi is safe" are news, not tasks: they stay out of the to-do list and the chat
+export const isNews = (r) => r.d?.tpl === 'place' || r.d?.tpl === 'safe';
 export const ackOf = (r) => (r.ackedAt && (!r.firedAt || r.ackedAt >= r.firedAt) ? r.ackedAt : null);
 export const snoozedUntil = (r, nowTs = Date.now()) => {
   if (!r || ackOf(r)) return null;
@@ -122,7 +123,6 @@ export const MEM_TYPES = [
 ];
 export const memories = () => [...S.rec.values()].filter((r) => r.kind === 'memory');
 export const memById = (id) => S.rec.get(id)?.kind === 'memory' ? S.rec.get(id) : null;
-export const isMine = (m) => m.aud === 'me';
 export const memoriesOf = (type, tab) => memories().filter((m) => (!type || m.d.type === type) && (tab === 'family' ? m.aud !== 'me' : m.aud === 'me' || m.owner === S.me.id)).sort((a, b) => b.updated - a.updated);
 export const linked = (m, type) => memories().filter((x) => x.d.placeRef === m.id && (!type || x.d.type === type));
 export async function saveMemory(id, d, o = {}) {
@@ -203,7 +203,7 @@ export function attention() {
   for (const m of didYouGo()) out.push({ k: 'went', mem: m, text: m.d.title });
   const nowTs = Date.now();
   for (const r of reminders()
-    .filter((x) => isRemForMe(x) && (x.firedAt || snoozedUntil(x, nowTs)) && !ackOf(x) && !careDoneStateForReminder(x))
+    .filter((x) => !isNews(x) && isRemForMe(x) && (x.firedAt || snoozedUntil(x, nowTs)) && !ackOf(x) && !careDoneStateForReminder(x))
     .sort((a, b) => {
       const as = snoozedUntil(a, nowTs) ? 1 : 0, bs = snoozedUntil(b, nowTs) ? 1 : 0;
       if (as !== bs) return as - bs;
@@ -325,7 +325,8 @@ export function dayItems(day = Date.now()) {
     if (r.d?.medId || r.d?.miscId || r.d?.todoId || r.d?.billId || r.d?.finId) continue;
     const t0 = r.firedAt && r.firedAt >= s && r.firedAt < e ? r.firedAt : r.due && r.due >= s && r.due < e ? r.due : null;
     if (!t0) continue;
-    const toMe = r.to === S.me.id, cDone = careDoneStateForReminder(r), ack = (ackOf(r) && ackOf(r) >= s ? ackOf(r) : null) || (cDone && cDone.at >= s ? cDone.at : null);
+    if (isNews(r) && r.owner === S.me.id) continue;
+    const toMe = r.to === S.me.id || isNews(r), cDone = careDoneStateForReminder(r), ack = (ackOf(r) && ackOf(r) >= s ? ackOf(r) : null) || (cDone && cDone.at >= s ? cDone.at : null);
     items.push({ at: t0, k: 'reminder', who: toMe ? r.owner : r.to, done: !!ack, doneAt: ack, a: toMe ? r.d.text : t('Reminder for {n}', { n: firstName(r.to) }), b: toMe ? t('From {n}', { n: firstName(r.owner) }) : r.d.text, rec: r });
   }
 

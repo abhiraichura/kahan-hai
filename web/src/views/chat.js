@@ -536,9 +536,11 @@ sheets.cForward = (sh) => {
     <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">${threads.map((th) => `<button type="button" class="gl card s row2" data-a="cForwardGo" data-id="${sh.id}" data-tk="${esc(th.key)}" style="padding:11px 14px;text-align:left"><div><div class="t2" style="font-size:14.5px">${esc(th.title)}</div><div class="cp" style="font-size:11.5px">${esc(th.kind === 'dm' ? t('Private 1-on-1') : th.kind === 'self' ? t('Notes') : t('Family Group'))}</div></div>${pill(t('Forward'), 'ac')}</button>`).join('')}</div>`);
 };
 
-sheets.cCall = () => {
+sheets.cCall = (sh) => {
   const tk = rt.thread || 'family';
-  const roomSlug = `LociFamily-${(S.hid || 'home').slice(0, 8)}-${Date.now().toString(36).slice(-4)}`;
+  // Anyone who knows a public call room's name can walk in, so the name is random and cannot be worked out from anything the app shows.
+  sh.room = sh.room || 'Loci-' + [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const roomSlug = sh.room;
   const callUrl = `https://meet.jit.si/${roomSlug}`;
   return sheetFrame(`<div class="row2"><div class="t1">${esc(t('Voice & Video Call'))}</div><button class="gb gl" data-a="closeSheet" type="button">${icon('x', 20, 2)}</button></div>
     <div class="cp" style="margin-top:4px">${esc(t('Start an instant private browser video/voice room and drop a 1-tap Join button into {t}.', { t: threadTitle(tk) }))}</div>

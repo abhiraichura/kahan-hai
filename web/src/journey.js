@@ -449,8 +449,11 @@ export function buildPublicSnapshot(trip) {
   };
 }
 
-export async function syncWatchShare(trip, { rotate = false } = {}) {
+// A trip is only put on the server for the public link after the person chose to share it (create: true). Later updates only refresh a link that already exists,
+// and a revoked trip (no token any more) is never uploaded again.
+export async function syncWatchShare(trip, { rotate = false, create = false } = {}) {
   if (!S.hid || !trip?.id) return trip;
+  if (!create && !rotate && !trip.watchToken) return trip;
   const snap = buildPublicSnapshot(trip);
   const active = trip.status === 'active';
   try {

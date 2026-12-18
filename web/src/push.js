@@ -1,6 +1,7 @@
 import { S } from './state.js';
 import { api } from './api.js';
 import { t } from './i18n.js';
+import * as N from './native.js';
 
 const toBytes = (b64) => {
   const p = '='.repeat((4 - (b64.length % 4)) % 4);
@@ -19,6 +20,7 @@ export const isStandalone = () => window.matchMedia?.('(display-mode: standalone
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 export async function pushState() {
+  if (N.isNative()) return N.state();
   if (!pushSupported()) return isIos() && !isStandalone() ? 'ios_tab' : 'unsupported';
   if (Notification.permission === 'denied') return 'blocked';
   if (Notification.permission !== 'granted') return 'off';
@@ -46,8 +48,9 @@ async function subscribeAndUpload(reg) {
 }
 
 export async function enablePush() {
+  if (N.isNative()) return N.enable();
   if (!pushSupported()) {
-    if (isIos() && !isStandalone()) throw new Error(t('On iPhone, tap Share → Add to Home Screen, then open Kahan Hai from your Home Screen and turn on notifications.'));
+    if (isIos() && !isStandalone()) throw new Error(t('On iPhone, tap Share → Add to Home Screen, then open Loci from your Home Screen and turn on notifications.'));
     throw new Error(t('This browser cannot show reminders when it is closed.'));
   }
   const perm = await Notification.requestPermission();
@@ -57,6 +60,7 @@ export async function enablePush() {
 }
 
 export async function ensurePushSynced() {
+  if (N.isNative()) { N.sync(); return true; }
   if (!pushSupported() || Notification.permission !== 'granted' || !S.cfg?.vapid) return false;
   try {
     const reg = await navigator.serviceWorker.ready;
@@ -66,6 +70,7 @@ export async function ensurePushSynced() {
 }
 
 export async function disablePush() {
+  if (N.isNative()) return N.disable();
   const reg = await navigator.serviceWorker?.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
   if (sub) {
@@ -75,6 +80,7 @@ export async function disablePush() {
 }
 
 export async function testPush() {
+  if (N.isNative()) { const r = await N.test(); api('POST', '/api/me/push/test', {}).catch(() => {}); return r; }
   await ensurePushSynced();
   return api('POST', '/api/me/push/test', {});
 }

@@ -123,7 +123,7 @@ views.autopilot = () => {
         </div>
         <span class="ib amber" style="width:44px;height:44px">${icon('wallet', 22, 1.9)}</span>
       </div>
-      ${cf.paceSpikePct >= 15 ? `<div class="cp" style="margin-top:9px;color:#E0440D;font-weight:700">${esc(t('Groceries pacing +{p}% vs last month{c}', { p: cf.paceSpikePct, c: cf.topGroceryCat ? ` (${t(cf.topGroceryCat[0])})` : '' }))}</div>` : ''}
+      ${cf.paceSpikePct >= 15 ? `<div class="cp" style="margin-top:9px;color:#C93A09;font-weight:700">${esc(t('Groceries pacing +{p}% vs last month{c}', { p: cf.paceSpikePct, c: cf.topGroceryCat ? ` (${t(cf.topGroceryCat[0])})` : '' }))}</div>` : ''}
     </div>`;
 
     const cfList = `<div class="sec"><div class="t2">${esc(t('Readiness checklist'))}</div></div>
@@ -232,7 +232,7 @@ sheets.scGuest = () => sheetFrame(`<div class="row2"><div class="t1">${esc(t('Gu
 views.emergency = () => {
   const sos = C.sosActive();
   const ppl = C.medPeople();
-  const who = F('em_who', sos?.whoId || ppl[0]?.id || 'me');
+  const who = F('em_who', sos?.whoId || (ppl.find((p) => p.id === S.me?.id) || ppl[0])?.id || 'me');
   const whoObj = ppl.find((p) => p.id === who) || ppl[0] || { id: 'me', name: S.me?.name || t('Me') };
   const h = C.healthOf(who);
   const dosesToday = C.dosesOn().filter((d) => {

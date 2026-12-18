@@ -38,11 +38,11 @@ function remCategory(r) {
 }
 
 const PAL = {
-  rose:  { accent: '#FF5A1F', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.9)', pillBg: '#FFF1E6', ring: 'rgba(255,90,31,.16)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(255,90,31,.24)', text: '#E0440D' },
-  amber: { accent: '#FF5A1F', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.9)', pillBg: '#FFF1E6', ring: 'rgba(255,90,31,.16)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(255,90,31,.24)', text: '#E0440D' },
+  rose:  { accent: '#FF5A1F', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.9)', pillBg: '#FFF1E6', ring: 'rgba(255,90,31,.16)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(255,90,31,.24)', text: '#C93A09' },
+  amber: { accent: '#FF5A1F', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.9)', pillBg: '#FFF1E6', ring: 'rgba(255,90,31,.16)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(255,90,31,.24)', text: '#C93A09' },
   green: { accent: '#111111', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.75)', pillBg: '#F4F4F5', ring: 'rgba(17,17,17,.10)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(17,17,17,.18)', text: '#111111' },
   teal:  { accent: '#111111', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.75)', pillBg: '#F4F4F5', ring: 'rgba(17,17,17,.10)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(17,17,17,.18)', text: '#111111' },
-  lav:   { accent: '#FF5A1F', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.9)', pillBg: '#FFF1E6', ring: 'rgba(255,90,31,.16)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(255,90,31,.24)', text: '#E0440D' },
+  lav:   { accent: '#FF5A1F', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.9)', pillBg: '#FFF1E6', ring: 'rgba(255,90,31,.16)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(255,90,31,.24)', text: '#C93A09' },
   sky:   { accent: '#111111', btnGrad: 'linear-gradient(135deg,#FF5A1F,#FF8238)', aura: 'rgba(255,241,230,.75)', pillBg: '#F4F4F5', ring: 'rgba(17,17,17,.10)', shadow: 'rgba(17,17,17,.06)', glow: 'rgba(17,17,17,.18)', text: '#111111' },
 };
 
@@ -92,7 +92,7 @@ const catCapsule = (th) => `<span style="display:inline-flex;align-items:center;
 
 const satPrimaryBtn = () => 'height:36px;padding:0 14px;font-size:13px;font-weight:700;border-radius:999px;background:linear-gradient(135deg,#FF5A1F,#FF8238);color:#FFFFFF;border:0;box-shadow:0 6px 16px rgba(255,90,31,.26)';
 const glassBtn = () => 'height:34px;padding:0 13px;font-size:13px;background:linear-gradient(135deg,#FF5A1F,#FF8238);color:#FFFFFF;border:0;box-shadow:0 6px 14px rgba(255,90,31,.24)';
-const softChipBtn = 'height:32px;padding:0 11px;font-size:12px;background:#FFF1E6;color:#E0440D;border:0;box-shadow:none';
+const softChipBtn = 'height:32px;padding:0 11px;font-size:12px;background:#FFF1E6;color:#C93A09;border:0;box-shadow:none';
 
 function splitRemText(r) {
   let text = String(r?.d?.text || '').trim();
@@ -332,7 +332,7 @@ views.home = () => {
     </div>
   </div>`;
 
-  const searchCapsule = `<div class="sr" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Search home, bills, or ask anything…'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--kh-ink);outline:none"><button class="gb" data-a="smartScanOpen" aria-label="${esc(t('Scan bill or photo'))}" type="button" style="width:32px;height:32px;margin-right:4px;box-shadow:none !important">${svgIcon('cam', 16, 2)}</button><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${svgIcon('mic', 17, 2)}</button></div>`;
+  const searchCapsule = `<div class="sr" style="margin:0">${icon('search', 18, 2)}<input id="f_q" data-f="q" data-live="doSearch" value="${esc(q)}" placeholder="${esc(t('Search or ask anything…'))}" autocomplete="off" aria-label="${esc(t('Search'))}" style="flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:500;color:var(--kh-ink);outline:none"><button class="gb" data-a="smartScanOpen" aria-label="${esc(t('Scan bill or photo'))}" type="button" style="width:32px;height:32px;margin-right:4px;box-shadow:none !important">${svgIcon('cam', 16, 2)}</button><button class="mk" data-a="ask" aria-label="${esc(t('Ask by voice'))}" type="button" style="border:0">${svgIcon('mic', 17, 2)}</button></div>`;
 
   // Family Home Photo Banner with Search Bar overlaid right across the bottom of the image!
   const familyPhotoHero = `<div class="kh-home-photo-wrap">

@@ -14,7 +14,7 @@ const CSS = `
   --kh-shadow-lg: 0 18px 42px rgba(17, 17, 17, 0.09), 0 4px 12px rgba(17, 17, 17, 0.04);
   --kh-ac: #FF5A1F;
   --kh-ac2: #FF8238;
-  --kh-ac-dark: #E0440D;
+  --kh-ac-dark: #C93A09;
   --kh-ac-grad: linear-gradient(135deg, #FF5A1F 0%, #FF8238 100%);
   --kh-ac-soft: #FFF1E6;
   --kh-ac-tint: #FFE2CC;
@@ -24,7 +24,7 @@ const CSS = `
   --ink2: #5C5C5C;
   --hair: rgba(17, 17, 17, 0.08);
   --ac: #FF5A1F;
-  --ac-i: #E0440D;
+  --ac-i: #C93A09;
 }
 
 /* ===== Outfit Typography & Blended Light Orange Gradient Background Everywhere ===== */
@@ -33,7 +33,7 @@ html {
   background-image: none !important;
 }
 html, body, button, input, select, textarea, #root, .app, .pg {
-  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+  font-family: 'Outfit', 'Hind', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
   color: var(--kh-ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -903,7 +903,7 @@ body.kh-kb-open .kh-chat-shell { height: var(--kh-vvh, 100dvh); }
 }
 .kh-c-bub.them .kh-vspd {
   background: #FFF1E6;
-  color: #E0440D;
+  color: #C93A09;
 }
 .kh-c-file { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 195px; border: 0; border-radius: 14px; padding: 8px 10px; background: rgba(255, 255, 255, 0.18); color: inherit; cursor: pointer; }
 .kh-c-bub.them .kh-c-file { background: #F7F5F3; }
@@ -1022,13 +1022,6 @@ body.kh-kb-open .kh-chat-shell { height: var(--kh-vvh, 100dvh); }
 
 export function mountOrbitalTheme() {
   if (typeof document === 'undefined') return;
-  if (!document.getElementById('kh-outfit-font')) {
-    const lk = document.createElement('link');
-    lk.id = 'kh-outfit-font';
-    lk.rel = 'stylesheet';
-    lk.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap';
-    document.head.appendChild(lk);
-  }
   let el = document.getElementById('kh-orbital-theme');
   if (!el) {
     el = document.createElement('style');

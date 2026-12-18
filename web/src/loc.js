@@ -1,20 +1,27 @@
 // Location & Life360-style Live Ride Tracker + Geofenced Location Reminders.
 // Only Home is required as a base; any shop/restaurant/street can be searched or detected automatically.
-import { S, emit, wsSend, toast } from './state.js';
+import { S, emit, wsSend, toast, putRecord, deleteRecord } from './state.js';
 import { kv } from './db.js';
 import { t } from './i18n.js';
-import { dist, dayKey } from './util.js';
+import { dist, dayKey, uid } from './util.js';
 import { api } from './api.js';
 import * as D from './data.js';
 import * as C from './care.js';
+import * as BG from './bgloc.js';
 
 let watch = null, lastSent = { at: 0, lat: 0, lng: 0 }, cur = null, segs = [], segDay = '', lastUpload = 0;
-let wasAtHome = null, leftTriggeredAt = 0;
+let wasAtHome = null, leftTriggeredAt = 0, bgOn = false, lastGood = null, geoMemo = null, lastAnn = new Map();
+const inside = new Map(); // saved place id -> { in, at, cand, candAt } (arrive / leave tracking)
 let rideTrail = [], geoBusy = false, lastGeoAt = 0;
 const geoCache = new Map();
+// Place names come from Nominatim (OpenStreetMap). The free public server is for trying things out; for a store app point
+// KAHAN_GEOCODER at a Nominatim-compatible provider such as LocationIQ and put its key in KAHAN_GEOKEY.
+const GEO = () => ((typeof window !== 'undefined' && window.KAHAN_GEOCODER) || 'https://nominatim.openstreetmap.org').replace(/\/$/, '');
+const GEOKEY = () => (typeof window !== 'undefined' && window.KAHAN_GEOKEY ? `&key=${encodeURIComponent(window.KAHAN_GEOKEY)}` : '');
 const insideZones = new Map(); // remId -> boolean (tracks arrive vs leave transitions)
 
-export const supported = () => 'geolocation' in navigator;
+export const nativeApp = BG.native;
+export const supported = () => BG.native() || 'geolocation' in navigator;
 export const places = () => [...S.rec.values()].filter((r) => r.kind === 'place');
 export const homePlace = () => places().find((x) => x.d.kind === 'home') || null;
 export const myPos = () => S.live.get(S.me?.id) || null;
@@ -23,33 +30,47 @@ export const directionsUrl = (lat, lng) => (lat != null && lng != null ? `https:
 export function start() {
   stop(true);
   if (!supported()) return;
+  if (S.me && S.hid) loadInside().then(tidyAlerts).catch(() => {});
   const hasLocRems = C.locRemList().some((r) => !r.done && r.lat != null);
   if (S.prefs.share || (S.prefs.autoOuting !== false && homePlace()) || hasLocRems) begin();
   watchForNudges();
 }
-function begin() {
-  if (watch != null) return;
-  watch = navigator.geolocation.watchPosition(onPos, (e) => {
-    if (e.code === 1) {
-      S.prefs.share = false;
-      try { localStorage.setItem('kh.prefs', JSON.stringify(S.prefs)); } catch {}
-      toast(t('Location is blocked for this app. Allow it in your phone settings.'));
-      stop(); emit();
-    }
-  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 });
+// in the phone app the socket may be asleep, so tell the server over plain HTTPS that we stopped sharing
+const stopRemote = () => { if (BG.native() && S.hid && S.session) BG.putJson(`/api/homes/${S.hid}/live`, { stop: true }).catch(() => {}); };
+function persistPrefs() { try { localStorage.setItem('kh.prefs', JSON.stringify(S.prefs)); } catch {} }
+function denied() { S.prefs.share = false; persistPrefs(); toast(t('Location is blocked for this app. Allow it in your phone settings.')); stop(); emit(); }
+// Google Play and Apple both require a clear in-app explanation, and a tap on "Allow", before an app collects location in the background.
+export const needsBgConsent = () => BG.native() && !S.prefs.bgConsent;
+export function askBgConsent(then = '') {
+  if (S.ui.sheet) return false;
+  S.ui.sheet = { name: 'bgConsent', _k: Date.now(), then }; emit(); return true;
+}
+function begin(force) {
+  if (watch != null || bgOn) return;
+  if (BG.native()) {
+    // no background tracking until the person has read the explanation and tapped Allow (an SOS press is its own clear request)
+    if (!S.prefs.bgConsent && !force) { if (!S.prefs.bgNo && S.stage === 'ready') askBgConsent(); return; }
+    // phone app: keeps running with the screen off, shows the system's "location in use" notice
+    bgOn = true;
+    BG.start(onPos, denied, !!S.prefs.share).catch(() => { bgOn = false; });
+    return;
+  }
+  watch = navigator.geolocation.watchPosition(onPos, (e) => { if (e.code === 1) denied(); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 });
 }
 export function stop(keepSharing) {
   if (watch != null) navigator.geolocation.clearWatch(watch); watch = null;
-  if (!keepSharing) { wsSend({ t: 'stop' }); S.live.delete(S.me?.id); }
+  if (bgOn) { bgOn = false; BG.stop(); }
+  if (!keepSharing) { wsSend({ t: 'stop' }); S.live.delete(S.me?.id); stopRemote(); lastGood = null; }
 }
-export async function setSharing(on) {
-  S.prefs.share = on; try { localStorage.setItem('kh.prefs', JSON.stringify(S.prefs)); } catch {}
+export async function setSharing(on, force = false) {
+  S.prefs.share = on; persistPrefs();
   const hasLocRems = C.locRemList().some((r) => !r.done && r.lat != null);
   if (on) {
     if (!supported()) { toast(t('This phone cannot share its location.')); S.prefs.share = false; }
-    else begin();
+    else { if (bgOn) { bgOn = false; await BG.stop(); } begin(force); }
   } else if ((S.prefs.autoOuting !== false && homePlace()) || hasLocRems) {
-    wsSend({ t: 'stop' }); S.live.delete(S.me?.id);
+    wsSend({ t: 'stop' }); S.live.delete(S.me?.id); stopRemote();
+    if (bgOn) { bgOn = false; await BG.stop(); begin(); }
   } else {
     stop();
   }
@@ -77,8 +98,9 @@ export async function reverseGeocode(lat, lng) {
   if (geoBusy || Date.now() - lastGeoAt < 1500) return null;
   geoBusy = true; lastGeoAt = Date.now();
   try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${Number(lat).toFixed(6)}&lon=${Number(lng).toFixed(6)}&zoom=17&addressdetails=1`, {
+    const r = await fetch(`${GEO()}/reverse?format=jsonv2&lat=${Number(lat).toFixed(6)}&lon=${Number(lng).toFixed(6)}&zoom=17&addressdetails=1${GEOKEY()}`, {
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(7000),
     });
     if (!r.ok) return null;
     const json = await r.json();
@@ -102,8 +124,9 @@ export async function searchPlaces(query) {
     ? `&viewbox=${(near.lng - 0.18).toFixed(4)},${(near.lat + 0.18).toFixed(4)},${(near.lng + 0.18).toFixed(4)},${(near.lat - 0.18).toFixed(4)}`
     : '';
   try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=6&addressdetails=1${viewbox}`, {
+    const r = await fetch(`${GEO()}/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=6&addressdetails=1${viewbox}${GEOKEY()}`, {
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(7000),
     });
     if (!r.ok) return [];
     const arr = await r.json();
@@ -121,13 +144,89 @@ export async function searchPlaces(query) {
   }
 }
 
+// ---------- saved places (home, work, school, anything the family cares about)
+const R_DEF = 150;
+const radiusOf = (pl) => pl.d.r || (pl.d.kind === 'home' ? 200 : R_DEF);
+export const savedPlaces = () => places().filter((x) => x.d.lat != null && x.d.lng != null);
+// the saved place a fix is inside, if any (a little wider once you are already inside, so a wobbly fix does not flip it)
 function checkHomeZone(p) {
-  const hp = homePlace();
-  if (hp && hp.d.lat != null && hp.d.lng != null) {
-    const dHome = dist(p, hp.d);
-    if (dHome <= (hp.d.r || 200)) return { name: hp.d.name || t('Home'), area: '', kind: 'home', distHome: Math.round(dHome) };
+  let best = null;
+  for (const pl of savedPlaces()) {
+    const r = radiusOf(pl), dd = dist(p, pl.d), lim = inside.get(pl.id)?.in ? r * 1.25 : r;
+    if (dd <= lim && (!best || dd < best.dd)) best = { pl, dd };
   }
-  return null;
+  if (!best) return null;
+  const k = best.pl.d.kind || 'other';
+  return { id: best.pl.id, name: best.pl.d.name || (k === 'home' ? t('Home') : t('Place')), area: '', kind: k === 'home' ? 'home' : 'place', distHome: Math.round(best.dd) };
+}
+
+const loadInside = async () => {
+  inside.clear();
+  const saved = (await kv.get('inside:' + S.hid + ':' + S.me.id).catch(() => null)) || {};
+  // older than half an hour = we do not really know where we were, so start silently
+  for (const [id, v] of Object.entries(saved)) if (v && Date.now() - v.at < 30 * 60e3) inside.set(id, { in: !!v.in, at: v.at });
+};
+const saveInside = () => { const o = {}; for (const [id, v] of inside) if (v.in != null) o[id] = { in: v.in, at: v.at }; kv.set('inside:' + S.hid + ':' + S.me.id, o).catch(() => {}); };
+// your own first name as others know you (the app's firstName() says "You" for yourself)
+const myFirst = () => String(S.me?.name || '').trim().split(/\s+/)[0] || t('Someone');
+const otherIds = () => (S.members || []).filter((m) => m.status === 'active' && m.id !== S.me.id).map((m) => m.id);
+
+// tell the family when you arrive at or leave a saved place; only while you are sharing, and only after a steady 20 s
+async function checkPlaceTransitions(p, now) {
+  const pls = savedPlaces();
+  const gone = [...inside.keys()].filter((id) => !pls.some((x) => x.id === id)); gone.forEach((id) => inside.delete(id));
+  if (!S.prefs.share || !pls.length || (p.acc || 0) > 120) return;
+  let changed = false;
+  for (const pl of pls) {
+    const r = radiusOf(pl), dd = dist(p, pl.d);
+    let st = inside.get(pl.id);
+    const isIn = st?.in ? dd <= r * 1.25 : dd <= r;
+    if (!st || st.in == null) { inside.set(pl.id, { in: isIn, at: now }); changed = true; continue; }
+    if (isIn === st.in) { st.cand = null; continue; }
+    if (st.cand !== isIn) { st.cand = isIn; st.candAt = now; continue; }
+    if (now - st.candAt < 20000) continue;
+    st.in = isIn; st.at = now; st.cand = null; changed = true;
+    announcePlace(pl, isIn ? 'arrive' : 'leave', now);
+  }
+  if (changed) saveInside();
+}
+async function announcePlace(pl, ev, now) {
+  const a = pl.d.alert || (pl.d.kind === 'home' ? 'both' : 'off');
+  if (a === 'off' || (a === 'arrive' && ev !== 'arrive') || (a === 'leave' && ev !== 'leave')) return;
+  const key = pl.id + ev; if (now - (lastAnn.get(key) || 0) < 5 * 60e3) return; lastAnn.set(key, now);
+  const others = otherIds(); if (!others.length) return;
+  const nm = myFirst(), pn = pl.d.name || (pl.d.kind === 'home' ? t('Home') : t('Place'));
+  try {
+    await D.sendReminder({ id: `plc_${pl.id.slice(-8)}_${now}`, to: others[0], toUsers: others, notify: 'family', tpl: 'place', at: now + 1000, text: ev === 'arrive' ? t('{n} arrived at {p}', { n: nm, p: pn }) : t('{n} left {p}', { n: nm, p: pn }) });
+    tidyAlerts();
+  } catch {}
+}
+// our own old arrive / leave / check-in notes are only useful for a few hours
+function tidyAlerts() {
+  const cut = Date.now() - 3 * 3600e3;
+  for (const r of [...S.rec.values()]) {
+    if (r.kind !== 'reminder' || r.owner !== S.me.id) continue;
+    const m = /^(plc|chk)_.*?(\d{12,})$/.exec(r.id);
+    if (m && +m[2] < cut) deleteRecord(r.id).catch(() => {});
+  }
+}
+
+// where you are right now: the running location watch already knows, so use it; otherwise ask the phone once
+export const lastFix = () => (lastGood && (watch != null || bgOn) && Date.now() - lastGood.at < 10 * 60e3 ? { lat: lastGood.lat, lng: lastGood.lng } : null);
+export function whereAmI() {
+  const f = lastFix(); if (f) return Promise.resolve(f);
+  return new Promise((res, rej) => {
+    if (!('geolocation' in navigator)) return rej(new Error(t('Location unavailable')));
+    navigator.geolocation.getCurrentPosition((g) => res({ lat: +g.coords.latitude.toFixed(5), lng: +g.coords.longitude.toFixed(5), acc: Math.round(g.coords.accuracy || 0) }), () => rej(new Error(t('Could not find where you are. Turn on location and try again.'))), { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+  });
+}
+const here = () => { const mine = myPos(); return mine && Date.now() - mine.at < 60e3 ? Promise.resolve(mine) : whereAmI().catch(() => mine); };
+// "I need help": goes to everyone at home, asks them to answer, and starts sharing the location (pressing the button is the consent)
+export async function sendCheckIn() {
+  const others = otherIds(); if (!others.length) throw new Error(t('Invite someone first, so they can see it.'));
+  const pos = await here(), where = S.live.get(S.me.id)?.place || '';
+  await D.sendReminder({ id: 'chk_' + Date.now(), to: others[0], toUsers: others, notify: 'family', tpl: 'safe', at: Date.now() + 1000, text: t('{n} is safe.', { n: myFirst() }) + (where ? ' ' + t('At {p}', { p: where }) : ''), extra: pos ? { lat: pos.lat, lng: pos.lng } : {} });
+  tidyAlerts();
 }
 
 async function fireGeoNotification({ id, title, body, route, actions, locRemId, lat, lng }) {
@@ -302,12 +401,24 @@ function recordTrailPoint(p, now, speedKmh, placeName, areaName) {
     if (rideTrail.length > 150) rideTrail.shift();
   }
 }
-export const getRideTrail = () => rideTrail.slice().reverse();
 export const getRidePolyline = () => rideTrail.slice();
 
+// drop the fixes a phone gives when it only half knows where it is (a vague circle, or a jump no car could make)
+function plausible(p, now) {
+  if (!lastGood) return true;
+  const dt = Math.max(1, (now - lastGood.at) / 1000), dd = dist(lastGood, p);
+  if ((p.acc || 0) > 100 && now - lastGood.at < 120e3) return false;
+  if (dd > 150 && dd / dt > 70 && (p.acc || 0) > 30) return false;
+  return true;
+}
+const put = (path, body) => (BG.native() && document.visibilityState !== 'visible' ? BG.putJson(path, body) : api('PUT', path, body));
+
 async function onPos(pos) {
+  if (!S.me || !S.hid) return;
   const p = { lat: +pos.coords.latitude.toFixed(5), lng: +pos.coords.longitude.toFixed(5), acc: Math.round(pos.coords.accuracy || 0) };
   const now = Date.now();
+  if (!plausible(p, now)) return;
+  lastGood = { lat: p.lat, lng: p.lng, at: now };
   const speedMps = typeof pos.coords.speed === 'number' && !Number.isNaN(pos.coords.speed) ? Math.max(0, pos.coords.speed) : 0;
   const speedKmh = Math.round(speedMps * 3.6);
   const homeZone = checkHomeZone(p);
@@ -315,23 +426,34 @@ async function onPos(pos) {
   const fromHomeM = hp?.d?.lat != null ? Math.round(dist(p, hp.d)) : null;
 
   await checkLeaveHome(p);
+  checkPlaceTransitions(p, now).catch(() => {});
 
-  const geo = homeZone ? null : await reverseGeocode(p.lat, p.lng);
+  // the street name is looked up at most once per 120 m of travel
+  let geo = null;
+  if (!homeZone) {
+    if (geoMemo && dist(geoMemo, p) < 120) geo = geoMemo.out;
+    else { geo = await reverseGeocode(p.lat, p.lng); if (geo) geoMemo = { lat: p.lat, lng: p.lng, out: geo }; }
+  }
   const placeName = homeZone ? homeZone.name : (geo?.place || null);
   const areaName = homeZone ? '' : (geo?.area || '');
-  const kind = homeZone ? 'home' : (placeName ? 'place' : (speedKmh >= 5 ? 'ride' : 'move'));
+  const kind = homeZone ? (homeZone.kind === 'home' ? 'home' : 'place') : (placeName ? 'place' : (speedKmh >= 5 ? 'ride' : 'move'));
 
   await checkLocationReminders(p, placeName || '', areaName || '');
   recordTrailPoint(p, now, speedKmh, placeName, areaName);
 
   if (S.prefs.share) {
-    const live = { ...p, place: placeName, area: areaName, kind, sp: speedMps, speedKmh, fromHomeM };
+    const b = await BG.battery();
+    const live = { ...p, place: placeName, area: areaName, kind, sp: speedMps, speedKmh, fromHomeM, ...(b ? { bat: b.level, chg: b.charging ? 1 : 0 } : {}) };
     S.live.set(S.me.id, { ...live, at: now });
     await trackVisit(placeName, areaName, kind, now, p, speedKmh);
     emit();
     if (now - lastSent.at > 15000 || dist(p, lastSent) > 25) {
       lastSent = { at: now, ...p };
-      try { const s = await S.kr.sealHome(S.hid, live, 'live', S.me.id); wsSend({ t: 'loc', ct: s.ct, ver: s.ver }); } catch {}
+      try {
+        const s = await S.kr.sealHome(S.hid, live, 'live', S.me.id), body = { ct: s.ct, ver: s.ver };
+        // the open connection is the quick way; if it is closed or the app is hidden, send over plain HTTPS instead
+        if (!(document.visibilityState === 'visible' && wsSend({ t: 'loc', ct: s.ct, ver: s.ver }))) await BG.putJson(`/api/homes/${S.hid}/live`, body);
+      } catch {}
     }
   } else {
     emit();
@@ -362,7 +484,7 @@ async function trackVisit(placeName, areaName, kind, now, pt, speedKmh) {
   }
   if (now - lastUpload > 45000 || (cur && cur.a === now)) {
     lastUpload = now; await kv.set('visits:' + S.hid + ':' + day, segs);
-    try { const s = await S.kr.sealHome(S.hid, { segs }, 'visit', S.me.id, day); await api('PUT', `/api/homes/${S.hid}/visits/${day}`, { ct: s.ct, ver: s.ver }); } catch {}
+    try { const s = await S.kr.sealHome(S.hid, { segs }, 'visit', S.me.id, day); await put(`/api/homes/${S.hid}/visits/${day}`, { ct: s.ct, ver: s.ver }); } catch {}
     const mine = S.visits.find((v) => v.u === S.me.id && v.day === day); if (mine) mine.segs = segs; else S.visits.push({ u: S.me.id, day, segs });
   }
 }
@@ -388,13 +510,25 @@ export function locHistoryEntries(day) {
   return out.sort((x, y) => y.a - x.a);
 }
 
-export async function savePlace(name, kind, here) {
-  const pos = here || await new Promise((res, rej) => navigator.geolocation.getCurrentPosition((p) => res({ lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }), () => rej(new Error(t('Could not find where you are. Turn on location and try again.'))), { enableHighAccuracy: true, timeout: 20000 }));
-  const { putRecord } = await import('./state.js'), { uid } = await import('./util.js');
-  const old = kind === 'home' ? places().find((x) => x.d.kind === 'home') : null;
-  await putRecord('place', old?.id || uid('pl'), { name: name || t('Home'), kind: 'home', lat: pos.lat, lng: pos.lng, r: 200 }, { aud: 'home' });
-  wasAtHome = true; start();
+// home is one place; every other place is its own record. The plan limit is checked by the server (a 402 opens the upgrade sheet).
+export async function addPlace({ name, kind = 'other', lat, lng, r, alert, id }) {
+  if (lat == null || lng == null) throw new Error(t('Choose where this place is first.'));
+  const old = id ? S.rec.get(id) : (kind === 'home' ? homePlace() : null);
+  const d = { name: String(name || '').trim().slice(0, 60) || (kind === 'home' ? t('Home') : t('Place')), kind, lat: +(+lat).toFixed(5), lng: +(+lng).toFixed(5), r: Math.max(60, Math.min(1000, +r || (kind === 'home' ? 200 : R_DEF))), alert: alert || old?.d?.alert || (kind === 'home' ? 'both' : 'arrive') };
+  await putRecord('place', old?.id || uid('pl'), d, { aud: 'home' });
+  if (kind === 'home') wasAtHome = true;
+  start();
 }
+export async function savePlace(name, kind, here_) {
+  const pos = here_ || await whereAmI();
+  const old = kind === 'home' ? homePlace() : kind === 'work' ? places().find((x) => x.d.kind === 'work') : null;
+  await addPlace({ id: old?.id, name: name || (kind === 'home' ? t('Home') : t('Work')), kind, lat: pos.lat, lng: pos.lng, r: old?.d?.r, alert: old?.d?.alert });
+}
+export async function setPlaceAlert(id, alert) {
+  const r = S.rec.get(id); if (!r) return;
+  await putRecord('place', id, { ...r.d, alert }, { aud: 'home' });
+}
+export async function removePlace(id) { inside.delete(id); await deleteRecord(id); saveInside(); }
 
 let nudgeTimer;
 function watchForNudges() {

@@ -7,7 +7,7 @@ import { setLang, t } from './i18n.js';
 export const PALETTE = [
   { bg: '#FF5A1F', fg: '#FFFFFF' },
   { bg: '#111111', fg: '#FFFFFF' },
-  { bg: '#FFF1E6', fg: '#E0440D' },
+  { bg: '#FFF1E6', fg: '#C93A09' },
   { bg: '#FF8238', fg: '#FFFFFF' },
   { bg: '#2C2C2E', fg: '#FFFFFF' },
   { bg: '#FFE2CC', fg: '#111111' },
@@ -84,12 +84,6 @@ async function finishAuth(r) {
 }
 export async function verifyCode(phone, code) {
   return finishAuth(await api('POST', '/api/auth/verify', { phone, code, device: deviceName() }));
-}
-export async function loginWithPassword(login, password) {
-  return finishAuth(await api('POST', '/api/auth/login', { login, password, device: deviceName() }));
-}
-export async function registerWithPassword(login, password) {
-  return finishAuth(await api('POST', '/api/auth/register', { login, password, device: deviceName() }));
 }
 async function loadIdentity() {
   const [priv, pub] = await Promise.all([kv.get('priv'), kv.get('pub')]);

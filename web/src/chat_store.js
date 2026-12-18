@@ -63,7 +63,6 @@ export function setWallpaper(k) { const l = readLocal(); l.wallpaper = k; writeL
 export const getDraft = (tk) => readLocal().drafts[tk] || '';
 export function setDraft(tk, txt) { const l = readLocal(); if (txt) l.drafts[tk] = txt; else delete l.drafts[tk]; writeLocal(l); }
 export const isStarred = (id) => readLocal().starred.includes(id);
-export const starredIds = () => readLocal().starred;
 export function toggleStar(id) {
   const l = readLocal();
   const i = l.starred.indexOf(id);

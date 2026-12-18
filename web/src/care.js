@@ -983,7 +983,6 @@ export async function addShopExtra(name) { name = String(name || '').trim(); if 
 export async function removeShopExtra(id) { await saveCare('care_shop', { mod: 'shop', items: shopExtras().filter((x) => x.id !== id) }); }
 const DEFAULT_LEAVE = ['Turn off gas cylinder valve', 'Switch off geysers & AC mains', 'Lock balcony & back doors', 'Pause daily milk / newspaper delivery', 'Inform maid / helper', 'Water indoor plants', 'Pack daily medicines & chargers', 'Take house keys & ID cards'];
 export const leaveDoc = () => careById('care_leave')?.d || { mod: 'leave', items: DEFAULT_LEAVE.map((text, i) => ({ id: 'lc' + i, text, done: false })), away: null };
-export const awayActive = () => !!leaveDoc().away;
 export async function saveLeave(d) { await saveCare('care_leave', { mod: 'leave', items: d.items || [], away: d.away || null }); }
 export const stillThereList = (daysOld = 90) => D.things().filter((th) => (th.d.checkedAt || th.updated || th.created || 0) < Date.now() - daysOld * 864e5).sort((a, b) => (a.updated || 0) - (b.updated || 0));
 export function handoverText() {
@@ -1890,7 +1889,6 @@ export const scenesDoc = () => careById('care_scenes')?.d || {
   guest: null,  // { count, from, to, bumped: [{ id, oldQty }] }
 };
 export const isSickMode = () => !!scenesDoc().sick;
-export const isGuestMode = () => !!scenesDoc().guest;
 
 export async function activateAwayScene({ from = todayStr(), to = addDays(todayStr(), 3), pauseDeliveries = true } = {}) {
   const pausedIds = [];
@@ -2130,7 +2128,7 @@ export async function triggerEmergencySos({ kind = 'medical', whoId = '', whoNam
   const L = await import('./loc.js');
   // 1. Auto-enable live location sharing so family can track on Live Map
   try {
-    if (!S.prefs.share) await L.setSharing(true);
+    if (!S.prefs.share) await L.setSharing(true, true);
     else L.start();
   } catch {}
 

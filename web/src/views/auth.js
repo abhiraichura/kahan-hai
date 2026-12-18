@@ -13,7 +13,8 @@ const brand = () => `<div style="width:150px;height:130px;margin:0 auto">${house
 const hero = (title, sub) => `<div style="padding:calc(34px + env(safe-area-inset-top)) 26px 0;text-align:center">${brand()}<div class="h1 s" style="margin-top:6px">${title}</div><div class="sub" style="margin-top:8px">${sub}</div></div>`;
 const lang = () => `<div class="px" style="margin-top:18px">${seg('lang', [['en', 'English'], ['hi', 'हिन्दी']], S.prefs.lang)}</div>`;
 const inviteBanner = () => (sessionStorage.getItem('kh.invite') ? `<div class="banner" style="margin-top:16px">${esc(t('You were invited to a home. Sign in and the person who invited you will be asked to say yes.'))}</div>` : '');
-const privacy = () => `<div class="row cp" style="gap:10px;margin:22px 30px 0;align-items:flex-start"><span style="flex:none;margin-top:1px">${icon('shield', 17, 1.9)}</span><span>${esc(t('Everything you add is sealed on your phone before it is sent. We cannot read it, and we never sell it.'))}</span></div>`;
+const legal = (p) => (window.KAHAN_API || '') + p;
+const privacy = () => `<div class="row cp" style="gap:10px;margin:22px 30px 0;align-items:flex-start"><span style="flex:none;margin-top:1px">${icon('shield', 17, 1.9)}</span><span>${esc(t('Everything you add is sealed on your phone before it is sent. We cannot read it, and we never sell it.'))} <a href="${legal('/privacy')}" target="_blank" rel="noopener">${esc(t('Privacy policy'))}</a> · <a href="${legal('/terms')}" target="_blank" rel="noopener">${esc(t('Terms of use'))}</a></span></div>`;
 const step = () => S.ui.auth?.step || (S.stage === 'unlock' ? 'unlock' : S.stage === 'profile' ? 'name' : 'phone');
 const homeless = () => S.stage === 'ready' && !S.hid;
 
@@ -21,9 +22,10 @@ views.auth = (r) => {
   if (r.name === 'join' && r.p[0]) { sessionStorage.setItem('kh.invite', r.p[0]); if (S.stage === 'ready') { setTimeout(() => A.doJoin(), 0); } }
   const s = homeless() ? (S.homes.some((h) => h.status === 'pending') ? 'pending' : (S.ui.auth?.step === 'home' || S.ui.auth?.step === 'link' ? S.ui.auth.step : 'home')) : step();
   const pages = {
-    phone: () => `${hero(t('Kahan Hai'), t('Where is everything? Your family’s home, kept together.'))}${lang()}${inviteBanner()}
+    phone: () => `${hero(t('Loci'), t('Where is everything? Your family’s home, kept together.'))}${lang()}${inviteBanner()}
       <div class="px" style="margin-top:20px">${field(t('Your phone number'), input('phone', { type: 'tel', inputmode: 'tel', ph: '+91 98765 43210', auto: 'tel', enter: 'sendCode', def: '+91 ' }), t('We will send you a code to sign in. Include the country code.'))}
-      <div style="margin-top:18px">${btn(t('Send code'), 'sendCode', { cls: 'w', dis: S.ui.busy })}</div></div>${privacy()}${S.cfg?.otp === 'dev' ? `<div class="banner" style="margin-top:20px">${esc(t('Test mode: the code will be shown on screen. Add an SMS provider before real use.'))}</div>` : ''}`,
+      <div style="margin-top:18px">${btn(t('Send code'), 'sendCode', { cls: 'w', dis: S.ui.busy })}</div>
+      <div class="cp" style="margin-top:12px;text-align:center">${esc(t('By continuing you agree to the Terms and confirm you are 18 or older, or are using Loci with a parent or guardian.'))}</div></div>${privacy()}${S.cfg?.otp === 'dev' ? `<div class="banner" style="margin-top:20px">${esc(t('Test mode: the code will be shown on screen. Add an SMS provider before real use.'))}</div>` : ''}`,
     code: () => `${hero(t('Enter the code'), t('We sent a 6 digit code to {n}.', { n: F('phone') }))}
       <div class="px" style="margin-top:22px">${S.ui.auth?.dev ? `<button class="gl gs card s w" data-a="fillCode" type="button" style="width:100%;margin-bottom:14px"><div class="lbl">${esc(t('Test mode'))}</div><div class="t2">${esc(t('Your code is {c}. Tap to fill it in.', { c: S.ui.auth.dev }))}</div></button>` : ''}
       ${input('code', { inputmode: 'numeric', cls: 'code', ph: '••••••', max: 6, auto: 'one-time-code', enter: 'checkCode' })}
@@ -71,7 +73,7 @@ Object.assign(A, {
   }),
   makeKeys: () => busy(async () => { const n = F('name', '').trim(); if (!n) { toast(t('Please type your name.')); return; } const code = await createIdentity(n); resetF({}); setStep('recovery', { code }); }),
   copyCode: async () => { try { await navigator.clipboard.writeText(S.ui.auth.code); toast(t('Copied')); } catch { toast(t('Select the code and copy it.')); } },
-  shareCode: async () => { try { if (navigator.share) await navigator.share({ title: 'Kahan Hai recovery code', text: S.ui.auth.code }); else A.copyCode(); } catch {} },
+  shareCode: async () => { try { if (navigator.share) await navigator.share({ title: 'Loci recovery code', text: S.ui.auth.code }); else A.copyCode(); } catch {} },
   savedCode: () => busy(async () => {
     S.ui.auth = null; resetF({});
     if (sessionStorage.getItem('kh.invite')) { await afterSignIn(); S.ui.auth = null; return; }

@@ -8,6 +8,7 @@ import { mountLiveMap, setMapCenter } from '../art/map.js';
 import * as D from '../data.js';
 import * as L from '../loc.js';
 import * as C from '../care.js';
+import { placesSection, safetyCard } from './places.js';
 import * as J from '../journey.js';
 import * as LF from '../life.js';
 import { renderJourneysTab } from './family_journeys.js';
@@ -28,9 +29,10 @@ function statusOf(m) {
   const p = S.live.get(m.id), on = S.online.has(m.id) || m.id === S.me.id;
   if (p && fresh(p)) {
     const spd = p.speedKmh > 0 ? ` · ${p.speedKmh} km/h` : '';
-    return { dot: true, text: (p.place ? t('At {p}', { p: p.place }) : p.speedKmh >= 5 ? t('Riding') : t('Active')) + spd };
+    const bat = p.bat != null ? ` · ${p.chg ? '⚡' : ''}${p.bat}%` : '';
+    return { dot: true, text: (p.place ? t('At {p}', { p: p.place }) : p.speedKmh >= 5 ? t('Riding') : t('Active')) + spd + bat };
   }
-  if (p) return { dot: false, text: t('Seen {a}', { a: ago(p.at) }) };
+  if (p) return { dot: false, text: t('Seen {a}', { a: ago(p.at) }) + (p.bat != null ? ` · ${p.bat}%` : '') };
   if (on) return { dot: true, text: t('Online now') };
   return { dot: false, text: m.id === S.me.id ? t('Not sharing') : t('Not sharing yet') };
 }
@@ -139,7 +141,7 @@ views.family = () => {
         ${showDoneLr ? doneLocRems.map((r) => `<div class="gl card s" style="opacity:.68"><div class="row2"><div style="min-width:0;flex:1"><div class="t2" style="text-decoration:line-through">${esc(r.title)}</div><div class="cp">${esc(r.placeName)} · ${esc(t('Completed'))}</div></div><div class="row" style="gap:6px"><button class="btn s g" data-a="lrUndo" data-id="${r.id}" type="button" style="padding:0 10px">${esc(t('Undo'))}</button><button class="gb" data-a="lrDel" data-id="${r.id}" type="button" style="width:32px;height:32px">${icon('trash', 15, 2)}</button></div></div></div>`).join('') : ''}
       </div>`;
 
-    tabBody = mapCard + locRemSection;
+    tabBody = mapCard + safetyCard() + placesSection() + locRemSection;
   } else {
     // Location History tab
     const histDays = S.info?.limits?.historyDays || 2, fd = F('fd', 'today');
@@ -361,15 +363,22 @@ Object.assign(A, {
     if (r?.lat != null) { setF('fam_tab', 'map'); setMapCenter(r.lat, r.lng, 16); emit(); }
   },
   flipShare: async () => {
+    if (!S.prefs.share && L.needsBgConsent()) { S.prefs.bgNo = false; S.ui.sheet = null; L.askBgConsent('share'); return; }
     if (!S.prefs.share && !S.prefs.shareAsked) { openSheet('shareOpt'); return; }
     await L.setSharing(!S.prefs.share);
   },
+  bgYes: async (d) => {
+    setPref('bgConsent', true); setPref('bgNo', false); closeSheet();
+    if (d.then === 'share') { setPref('shareAsked', true); await L.setSharing(true); } else L.start();
+  },
+  bgNo: async () => { setPref('bgNo', true); closeSheet(); if (S.prefs.share) await L.setSharing(false); },
   shareYes: async () => { setPref('shareAsked', true); closeSheet(); await L.setSharing(true); },
   setHere: async (d) => { try { await L.savePlace(d.kind === 'home' ? t('Home') : t('Work'), d.kind); toast(t('Saved')); } catch (e) { toast(e.message); } },
   olderDays: () => { if (!(S.info?.limits?.historyDays > 2)) { S.ui.sheet = { name: 'upsell', msg: t('Plus keeps 30 days of where the family has been.') }; emit(); return; } openSheet('pickDay'); },
   pickedDay: () => { const v = F('pd', ''); if (!v) return; setF('fd', v); closeSheet(); },
 });
 sheets.pickDay = () => sheetFrame(`<div class="t1">${esc(t('Pick a day'))}</div><div style="margin-top:10px"><input class="inp" id="f_pd" data-f="pd" type="date" max="${dayKey()}" min="${dayKey(Date.now() - 29 * 864e5)}" value="${esc(F('pd', ''))}"></div><div style="margin-top:16px">${btn(t('Show this day'), 'pickedDay', { cls: 'w' })}</div>`);
+sheets.bgConsent = (sh) => sheetFrame(`<div class="ib" style="width:54px;height:54px;border-radius:18px">${icon('pin', 24, 1.9)}</div><div class="t1" style="margin-top:14px">${esc(t('Use your location when Loci is closed?'))}</div><div class="bd" style="margin-top:8px;color:var(--ink2)">${esc(t('Loci collects your location in the background, even when the app is closed or not in use. It is used to show you on the family map when you choose to share, to tell your family when you arrive at or leave places you saved, to start your Heading Out list when you leave home, and to ring place reminders.'))}</div><div class="bd" style="margin-top:8px;color:var(--ink2)">${esc(t('Only people in your home can see it, and your phone seals it first. You can turn it off any time in Settings.'))}</div><div class="row" style="gap:10px;margin-top:18px"><button class="btn ac" data-a="bgYes" data-then="${esc(sh.then || '')}" type="button" style="flex:1">${esc(t('Allow'))}</button><button class="btn g" data-a="bgNo" type="button" style="flex:1">${esc(t('Not now'))}</button></div>`);
 sheets.shareOpt = () => sheetFrame(`<div class="ib" style="width:54px;height:54px;border-radius:18px">${icon('pin', 24, 1.9)}</div><div class="t1" style="margin-top:14px">${esc(t('Share where you are?'))}</div><div class="bd" style="margin-top:8px;color:var(--ink2)">${esc(t('Your phone seals your location so only the people in this home can open it. We cannot read it, and we do not use a map company. You can switch it off any time.'))}</div><div class="bd" style="margin-top:8px;color:var(--ink2)">${esc(t('It shares while the app is open on this phone.'))}</div><div class="row" style="gap:10px;margin-top:18px"><button class="btn ac" data-a="shareYes" type="button" style="flex:1">${esc(t('Share with family'))}</button><button class="btn g" data-a="closeSheet" type="button" style="flex:1">${esc(t('Not now'))}</button></div>`);
 
 // ---------- actionable reminder for one person (supports categories + minute/hour intervals!)

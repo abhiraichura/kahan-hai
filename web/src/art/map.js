@@ -2,6 +2,9 @@
 import { esc } from '../util.js';
 
 const TILE_SIZE = 256;
+// {z} {x} {y} (and {s}) are filled in. Set KAHAN_TILES at build time to your own provider (MapTiler, Stadia, Geoapify, Mapbox…).
+const TILE_URL = (typeof window !== 'undefined' && window.KAHAN_TILES) || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTR = (typeof window !== 'undefined' && window.KAHAN_TILES_ATTR) || '© OpenStreetMap contributors';
 const state = {
   lat: 22.2916,
   lng: 70.7932,
@@ -36,6 +39,8 @@ export function setMapCenter(lat, lng, zoom) {
 export function mountLiveMap(container, opts) {
   if (!container) return;
   const { home, members = [], trail = [], reminders = [], onSelect } = opts || {};
+  // a tile that fails to load just stays blank (the page's security rules do not allow inline handlers, so listen from here)
+  if (!container._tileErr) { container._tileErr = 1; container.addEventListener('error', (e) => { if (e.target?.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true); }
 
   // Auto-center on active rider / user / home if user hasn't manually panned
   if (!state.userMoved) {
@@ -69,9 +74,8 @@ export function mountLiveMap(container, opts) {
       for (let ty = tMinY; ty <= tMaxY; ty++) {
         const px = Math.round(tx * TILE_SIZE - left);
         const py = Math.round(ty * TILE_SIZE - top);
-        const src = `https://tile.openstreetmap.org/${z}/${wrapX}/${ty}.png`;
-        const fallback = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${ty}/${wrapX}`;
-        tilesHtml += `<img src="${src}" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='${fallback}';}" alt="" draggable="false" style="position:absolute;left:${px}px;top:${py}px;width:${TILE_SIZE}px;height:${TILE_SIZE}px;pointer-events:none;user-select:none">`;
+        const src = TILE_URL.replace('{z}', z).replace('{x}', wrapX).replace('{y}', ty).replace('{s}', 'abc'[(wrapX + ty) % 3]);
+        tilesHtml += `<img src="${src}" alt="" draggable="false" style="position:absolute;left:${px}px;top:${py}px;width:${TILE_SIZE}px;height:${TILE_SIZE}px;pointer-events:none;user-select:none">`;
       }
     }
 
@@ -142,7 +146,7 @@ export function mountLiveMap(container, opts) {
           <button type="button" data-mctl="out" aria-label="Zoom out" style="width:34px;height:34px;border-radius:12px;background:rgba(255,255,255,.92);color:#1F1B2E;font-size:18px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center">−</button>
           <button type="button" data-mctl="center" aria-label="Recenter" style="width:34px;height:34px;border-radius:12px;background:rgba(255,255,255,.92);color:#6A55E8;font-size:15px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center">◎</button>
         </div>
-        <div style="position:absolute;left:8px;bottom:4px;z-index:6;font-size:9.5px;color:rgba(31,27,46,.55);background:rgba(255,255,255,.7);padding:1px 5px;border-radius:6px">© OpenStreetMap contributors</div>
+        <div style="position:absolute;left:8px;bottom:4px;z-index:6;font-size:9.5px;color:rgba(31,27,46,.55);background:rgba(255,255,255,.7);padding:1px 5px;border-radius:6px">${esc(TILE_ATTR)}</div>
       </div>`;
   }
 

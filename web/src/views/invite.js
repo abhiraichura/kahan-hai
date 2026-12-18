@@ -38,7 +38,7 @@ Object.assign(A, {
     if (m?.pub && S.kr && d.id !== S.me.id) { const n = await safetyNumber(S.kr.pub, m.pub); const el = document.getElementById('safety'); if (el) el.textContent = n; }
   },
   makeInvite: async () => { S.ui.invite = await inviteLink(F('inv_role', 'adult')); emit(); },
-  shareInvite: async () => { const u = S.ui.invite.url, text = t('Join our home on Kahan Hai: {u}', { u }); try { if (navigator.share) await navigator.share({ text, url: u }); else { await navigator.clipboard.writeText(u); toast(t('Link copied')); } } catch {} },
+  shareInvite: async () => { const u = S.ui.invite.url, text = t('Join our home on Loci: {u}', { u }); try { if (navigator.share) await navigator.share({ text, url: u }); else { await navigator.clipboard.writeText(u); toast(t('Link copied')); } } catch {} },
   copyInvite: async () => { try { await navigator.clipboard.writeText(S.ui.invite.url); toast(t('Link copied')); } catch { toast(t('Could not copy. Press and hold the link.')); } },
   setRole: async (d) => { await api('PUT', `/api/homes/${S.hid}/members/${d.id}/role`, { role: d.v }); await loadInfo(); toast(t('Saved')); },
   askRemove: (d) => { const m = memberById(d.id), self = d.id === S.me.id; openSheet('confirm', { title: self ? t('Leave this home?') : m.pending ? t('Not them?') : t('Remove {n}?', { n: m?.name }), sub: self ? t('You will not see this home any more.') : t('Their access ends now. We also change the home key so they cannot read anything new.'), act: 'doRemove', id: d.id, label: self ? t('Leave') : t('Remove') }); },

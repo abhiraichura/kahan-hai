@@ -56,7 +56,7 @@ export function renderJourneysTab() {
     ? `<div class="kh-hero kh-hero-amber" style="margin-top:10px;padding:12px 14px">
         <div class="row2">
           <div style="min-width:0;flex:1">
-            <div class="lbl" style="color:#E0440D">${esc(t('Check-in before notifying family'))}</div>
+            <div class="lbl" style="color:#C93A09">${esc(t('Check-in before notifying family'))}</div>
             <div class="t2" style="font-size:14.5px;margin-top:2px">${esc(t('You’ve been stopped 20+ min. Are you OK?'))}</div>
           </div>
           <button class="btn s ac" data-a="jImFine" data-id="${stopPrompt.id}" type="button" style="height:32px;padding:0 12px;font-size:12px">${esc(t('I’m OK'))}</button>
@@ -228,7 +228,7 @@ views.journey = (p) => {
               <div class="t2" style="font-size:15px">${esc(l.from || t('Start'))} → ${esc(l.to || t('Destination'))}</div>
               ${dets ? `<div class="cp" style="margin-top:2px;font-size:12px">${esc(dets)}</div>` : ''}
               <div class="cp" style="margin-top:2px;font-size:12px">${esc([l.estDep ? `Dep ${J.fmtLocalTime(l.estDep)}` : '', l.estArr ? `Arr ~${J.fmtLocalTime(l.estArr)}` : '', l.fromTz && l.toTz && l.fromTz !== l.toTz ? `${l.fromTz}→${l.toTz}` : ''].filter(Boolean).join(' · '))}</div>
-              ${delayTxt ? `<div class="cp" style="margin-top:3px;color:#E0440D;font-weight:700;font-size:12px">${esc(delayTxt)}</div>` : ''}
+              ${delayTxt ? `<div class="cp" style="margin-top:3px;color:#C93A09;font-weight:700;font-size:12px">${esc(delayTxt)}</div>` : ''}
               ${l.liveNote ? `<div class="cp" style="margin-top:2px;color:#FF5A1F;font-size:11.5px">${esc(l.liveNote)}</div>` : ''}
             </button>
             ${pill(t(l.state || 'scheduled'), l.state === 'arrived' ? 'ok' : l.state === 'cancelled' ? 'bad' : l.delayMin >= 10 ? 'mg' : 'ac')}
@@ -465,7 +465,7 @@ sheets.jImport = () => {
     ${parsed ? `<div class="kh-hero kh-hero-lav" style="margin:10px 0 0;padding:12px 14px">
       <div class="lbl">${esc(t('Detected {n} leg(s)', { n: parsed.legs.length }))}</div>
       <div class="t2" style="margin-top:2px">${esc(parsed.title)}</div>
-      ${parsed.dup ? `<div class="cp" style="color:#E0440D;font-weight:700;margin-top:4px">${esc(t('Duplicate booking detected: “{x}” is already active.', { x: parsed.dup.title }))}</div>` : ''}
+      ${parsed.dup ? `<div class="cp" style="color:#C93A09;font-weight:700;margin-top:4px">${esc(t('Duplicate booking detected: “{x}” is already active.', { x: parsed.dup.title }))}</div>` : ''}
       ${legRailHtml(parsed.legs)}
     </div>` : ''}
     <div style="margin-top:14px">${btn(t('Create multi-leg journey'), 'jImportSave', { cls: 'w ac' })}</div>`);
@@ -732,7 +732,7 @@ Object.assign(A, {
   },
   jShareOpen: async (d) => {
     const trip = J.journeyById(d.id); if (!trip) return;
-    if (!trip.watchUrl) await J.syncWatchShare(trip);
+    if (!trip.watchUrl) await J.syncWatchShare(trip, { create: true, rotate: true });   // making a link is the person's own choice
     openSheet('jShare', { id: d.id });
   },
   jCopyShare: async (d) => {

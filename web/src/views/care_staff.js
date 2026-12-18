@@ -8,6 +8,7 @@ const ST_STATE = { paid: ['ok', 'Paid'], partial: ['mg', 'Part paid'], due: ['ba
 const stPill = (st) => { const [c, l] = ST_STATE[st] || ST_STATE.none; return pill(esc(t(l)), c); };
 
 views.staff = () => {
+  ensureStaffStyle();
   const tab = F('st_tab', 'today'), ym = F('st_ym', C.ymOf(C.todayStr())), list = C.staffList(), active = list.filter((s) => s.active);
   const sel = list.find((s) => s.id === F('st_id')) || active[0] || list[0] || null;
   const today = C.todayStr();
@@ -20,8 +21,9 @@ views.staff = () => {
     const rows = active.map((s) => {
       const m = (C.staffAttDoc(s.id).days || {})[today] || '';
       const works = C.staffWorksOn(s, today);
-      const btns = [['P', 'P'], ['A', 'A'], ['H', '½'], ['L', 'L']].map(([k, l]) => `<button type="button" class="att-b ${k} ${m === k ? 'on' : ''}" data-a="stMark" data-id="${s.id}" data-ds="${today}" data-v="${m === k ? '' : k}">${l}</button>`).join('');
-      return `<div class="gl card s"><div class="row2"><div style="min-width:0"><div class="t2">${esc(s.name)}</div><div class="cp">${esc(s.job || t('Helper'))}${!works ? ` · ${esc(t('Off day'))}` : ''}</div></div><div class="att-btns">${btns}</div></div></div>`;
+      const words = { P: t('Present'), A: t('Absent'), H: t('Half day'), L: t('On leave') };
+      const btns = ['P', 'A', 'H', 'L'].map((k) => `<button type="button" class="att-b ${k} ${m === k ? 'on' : ''}" data-a="stMark" data-id="${s.id}" data-ds="${today}" data-v="${m === k ? '' : k}" aria-pressed="${m === k}">${esc(words[k])}</button>`).join('');
+      return `<div class="gl card s st-card"><div class="st-top"><span class="st-av" aria-hidden="true">${esc((s.name || '?').trim().charAt(0).toUpperCase())}</span><div style="min-width:0;flex:1"><div class="t2">${esc(s.name)}</div><div class="cp">${esc(s.job || t('Helper'))}${!works ? ` · ${esc(t('Off day'))}` : ''}</div></div><span class="st-state ${m || 'none'}">${esc(m ? words[m] : t('Not marked'))}</span></div><div class="att-seg">${btns}</div></div>`;
     }).join('');
     body = `<div class="px stat3" style="margin-top:14px">
         <div class="gl stat"><b>${C.unmarkedToday(today).length}</b><span>${esc(t('Unmarked'))}</span></div>
@@ -29,7 +31,7 @@ views.staff = () => {
         <div class="gl stat"><b>${C.money(tots.paid)}</b><span>${esc(t('Paid'))}</span></div>
       </div>
       <div class="px" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${rows}</div>
-      <div class="px cp" style="margin-top:10px">${esc(t('P = Present, A = Absent, ½ = Half day, L = Paid leave. Tap again to clear.'))}</div>`;
+      <div class="px cp" style="margin-top:10px">${esc(t('Tap a status again to clear it.'))}</div>`;
   } else if (tab === 'month' && sel) {
     const m = C.staffMonth(sel.id, ym, today), att = C.staffAttDoc(sel.id), nd = C.ymDays(ym), firstDow = C.dow(ym + '-01');
     const picker = `<div class="px scroll-x" style="margin-top:12px">${list.map((s) => `<button type="button" class="chip ${s.id === sel.id ? 'on' : ''}" data-a="pick" data-k="st_id" data-v="${s.id}">${esc(s.name)}</button>`).join('')}</div>`;
@@ -160,3 +162,21 @@ Object.assign(A, {
   stSaveOverride: async (d) => { closeSheet(); await C.setMonthPay(d.id, d.ym, F('so_amt', ''), F('so_note', '')); toast(t('Saved')); },
   stCopyStmt: async (d) => { const txt = C.staffStatement(d.id, d.ym); try { await navigator.clipboard.writeText(txt); toast(t('Statement copied')); } catch { toast(txt.slice(0, 120)); } },
 });
+
+let staffStyled = false;
+function ensureStaffStyle() {
+  if (staffStyled || typeof document === 'undefined') return; staffStyled = true;
+  const el = document.createElement('style'); el.id = 'kh-staff-att';
+  el.textContent = `
+.st-card{padding:14px 14px 12px !important}
+.st-top{display:flex;align-items:center;gap:12px}
+.st-av{flex:none;width:42px;height:42px;border-radius:50%;background:var(--kh-ac-soft);color:var(--kh-ac-dark);display:flex;align-items:center;justify-content:center;font:800 17px 'Outfit',sans-serif}
+.st-state{flex:none;padding:4px 10px;border-radius:999px;background:rgba(17,17,17,.06);color:var(--kh-ink2);font:700 11.5px 'Outfit',sans-serif}
+.st-state.P{background:#E3F3EE;color:#1D6A56}.st-state.A{background:#FDE9E0;color:#C2410C}.st-state.H{background:#FCEFD9;color:#B45309}.st-state.L{background:var(--kh-ink);color:#fff}
+.att-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.att-seg .att-b{height:44px;min-width:0;padding:0 4px;border-radius:14px;background:#F6F4F2;border:0;color:var(--kh-ink);font:700 12.5px 'Outfit',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.att-seg .att-b:active{transform:scale(.96)}
+.att-seg .att-b.on.P{background:#1D6A56;color:#fff}.att-seg .att-b.on.A{background:#C2410C;color:#fff}.att-seg .att-b.on.H{background:#B45309;color:#fff}.att-seg .att-b.on.L{background:var(--kh-ink);color:#fff}
+`;
+  document.head.appendChild(el);
+}

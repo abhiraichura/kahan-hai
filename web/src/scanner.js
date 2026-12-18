@@ -6,10 +6,11 @@ import { t } from './i18n.js';
 import * as C from './care.js';
 import * as B from './brain.js';
 
-const TESS_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-const TESS_WORKER = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js';
-const TESS_CORE = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5';
+const TESS_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const TESS_WORKER = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js';
+const TESS_CORE = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1';
 const TESS_LANG = 'https://tessdata.projectnaptha.com/4.0.0';
+const TESS_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';   // tesseract.js@5.1.1 dist/tesseract.min.js
 
 let tessLoadPromise = null;
 function loadTesseract() {
@@ -21,6 +22,8 @@ function loadTesseract() {
     sc.src = TESS_CDN;
     sc.async = true;
     sc.crossOrigin = 'anonymous';
+    // The exact file for version 5.1.1. If anything on the network changes even one byte, the browser refuses to run it.
+    sc.integrity = TESS_SRI;
     sc.onload = () => {
       if (window.Tesseract?.createWorker) resolve(window.Tesseract);
       else { tessLoadPromise = null; reject(new Error(t('OCR engine failed to initialize'))); }
