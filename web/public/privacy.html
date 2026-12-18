@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy policy – Loci</title><meta name="robots" content="index"><style>
+:root{--ink:#1d1b2e;--mut:#5f5b78;--bg:#f6f4fb;--card:#fff;--ac:#5a46c8;--ln:#e4e0f0}
+@media (prefers-color-scheme:dark){:root{--ink:#eceaf8;--mut:#a9a5c4;--bg:#14121f;--card:#1d1a2c;--ac:#a99bff;--ln:#2f2b45}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:30px;line-height:1.2;margin:8px 0 4px}h2{font-size:20px;margin:34px 0 6px}p,li{margin:8px 0}ul{padding-left:22px}
+.d{color:var(--mut);font-size:15px}a{color:var(--ac)}
+.box{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:6px 18px;margin:14px 0}
+nav{display:flex;gap:16px;font-size:15px}
+</style></head><body><main>
+<nav><a href="/">Loci</a><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a></nav>
+<h1>Privacy policy</h1>
+<p class="d">Loci, run by {{COMPANY}}. Last updated {{DATE}}. Questions: <a href="mailto:{{EMAIL}}">{{EMAIL}}</a></p>
+
+<p>Loci is a household app: it helps the people in one home keep track of where things are, who is where, reminders, medicines, bills, chores and household staff. This page says what we keep, who can see it, and who helps us run it. We wrote it in plain words on purpose.</p>
+
+<h2>The short version</h2>
+<div class="box"><ul>
+<li>What you add (things, notes, reminders, messages, photos, staff, money entries, your live location) is <b>sealed on your phone before it is sent</b>. We do not hold the key, so we cannot read it. Only the people in your home can.</li>
+<li>We do not sell your data, show ads, or track you across other apps or websites.</li>
+<li>You can delete your account in the app at any time. Your own things go with it.</li>
+</ul></div>
+
+<h2>What we hold</h2>
+<ul>
+<li><b>Your phone number.</b> We keep only a scrambled (hashed) form, to recognise you when you sign in. The real number is passed to our text-message provider once, to send you the sign-in code.</li>
+<li><b>Sealed content.</b> Everything listed above is stored as scrambled data that only members of your home can open. Your recovery code is the only way to open it again on a new phone, and we cannot reset it for you.</li>
+<li><b>The plain details the service needs to work.</b> Who is in which home, when a reminder is due and who it is for (so we can send it on time), what kind of record it is, file sizes, time stamps, your plan, and your phone's notification address. We cannot see what a reminder says.</li>
+<li><b>Your live location.</b> If you switch sharing on, your position is sealed and shared only with the people in your home. We keep only your latest position. It is removed when you stop sharing, and automatically if it has not been updated for 2 days. The history of places you visited is sealed too and is kept for 2 days on the Free plan and 30 days on Plus.</li>
+<li><b>Technical logs</b> such as your IP address, kept briefly by our hosting provider to run and protect the service.</li>
+</ul>
+
+<h2>Trip links and bill scanning</h2>
+<ul>
+<li><b>Trip watch links.</b> Only if you choose “share this trip” for a journey, a snapshot of that trip is stored on our server <b>readable, not sealed</b>, so that someone outside your home can open the link without an account. It holds the trip title, your first name, the route and any flight or train numbers and times, your position and the last place name, the expected arrival, and your battery level. Anyone who has the link can see it. The link stops showing your position when the trip ends, when you pause or stop sharing, after 6 hours without an update, or at once if you turn the link off (a turned-off link never works again; a new one has a new address). The snapshot is deleted when you delete your account, when you leave the home, and 30 days after its last update. You can see who opened the link and when. Names that viewers type in, and the notes they send, are kept for 30 days. The page shows a map from OpenStreetMap, so OpenStreetMap sees the viewer's IP address and the area shown. Safety reports you send about a link are kept for one year.</li>
+<li><b>Scanning a bill or photo.</b> The picture is read on your phone and is not uploaded. The first time you scan, the app downloads an open-source text-reading library and language file from a public software host (jsDelivr and the Tesseract project). That host can see that your phone asked for those files, but not your picture.</li>
+</ul>
+
+<h2>Location, in detail</h2>
+<ul>
+<li>You choose whether to share. Sharing is off until you switch it on. You can switch it off at any time and your family stops seeing you.</li>
+<li>In the phone apps, sharing keeps working when the app is closed so your family can see you are safe. Your phone shows a notice while this is on. If you do not allow “always” location, sharing works only while the app is open.</li>
+<li>To show a street or shop name instead of numbers, the app sends the coordinates of your position to a place-name service ({{GEO}}). To show the map, the app asks a map service ({{MAP}}) for map pictures, which tells them roughly which area is on your screen and your IP address. These services do not receive your name, your home, or anything else you add.</li>
+<li>Arrive and leave notes for saved places (like “Asha arrived at School”) are sealed and sent only to the people in your home.</li>
+</ul>
+
+<h2>Who helps us run the service</h2>
+<ul>
+<li><b>Cloudflare</b> hosts the service and the database.</li>
+<li><b>A text-message provider</b> ({{SMS}}) delivers sign-in codes to your number.</li>
+<li><b>Google Firebase Cloud Messaging and Apple/Web Push</b> wake up your phone for a reminder. These messages carry no private text: only a generic title like “Reminder” and an id.</li>
+<li><b>Payments.</b> On the web, Razorpay takes the payment and we never see your card. In the iPhone and Android apps, Apple or Google takes the payment and RevenueCat confirms it to us; RevenueCat sees an anonymous id for your home and your purchase receipt.</li>
+<li><b>Map and place-name providers</b> as described above.</li>
+<li><b>Trip helpers.</b> If you use route times, nearby stops, history notes or live flight position, the coordinates or flight number are sent through our server to public services (OpenStreetMap-based routing and place data, Wikipedia, OpenSky). No names or home details are sent.</li>
+<li><b>Family calls.</b> A call opens a room on Jitsi (meet.jit.si), a public video service. The room name is random and is shared only inside your home's chat. Jitsi sees your IP address and the call itself; we do not.</li>
+</ul>
+<p>We do not give your data to anyone else, except where the law requires it. Even then we can hand over only what we hold, which is the scrambled content and the plain details above.</p>
+
+<h2>Your choices</h2>
+<ul>
+<li><b>See and fix:</b> everything you added is in the app. You can edit or delete it.</li>
+<li><b>Delete your account:</b> Settings → Account → Delete my account. We remove your account, the private things you made, your chat messages, your trip links and your location. Things you shared with the whole home (a shared reminder, for example) stay in that home for the other members and are handed to the home's owner, so they are no longer tied to you. If you are the only person in a home you own, that home and its sealed content are removed too. If other people use a home you own, delete the home or hand it over first.</li>
+<li><b>Switch off:</b> notifications and location can be switched off in the app and in your phone settings.</li>
+<li><b>Ask us:</b> write to <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> for any request about your data, or to complain. This address is also our grievance contact; we answer within 30 days.</li>
+<li><b>Where data is kept:</b> on Cloudflare's network, which can include servers outside your country.</li>
+</ul>
+
+<h2>Children</h2>
+<p>You must be 18 or older to create a home. A child can join a household only when an adult invites them and approves them, and the adult who runs the home is responsible for the children in it. Loci is not directed at children, we do not show them ads, and we do not use their data for anything except running the home. A parent or guardian can ask us to delete a child's data at any time at <a href="mailto:{{EMAIL}}">{{EMAIL}}</a>.</p>
+
+<h2>How long we keep data</h2>
+<p>While your account exists. Chat messages, records and photos stay until you or a manager delete them, or the home is deleted. Your latest live position is kept for up to two days. Sealed location history older than your plan allows is removed automatically, and trip links are removed 30 days after their last update. When you delete your account, your data is removed from the live service straight away; copies in the provider's short-term database backups expire on the provider's own schedule, which can be up to 30 days.</p>
+
+<h2>Changes</h2>
+<p>If we change this page in a way that matters, we will tell you in the app before it starts to apply.</p>
+</main></body></html>
